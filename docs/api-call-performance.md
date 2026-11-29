@@ -12,6 +12,8 @@ On an Intel Xeon Platinum 8370C, C libtiff 4.7.1 had the lower median on **84 of
 
 The additional 21 workloads cover first-row reads, strip-height changes, default strip chopping, and eager and lazy metadata access. An independent set of 28 measurements times individual public calls with open and close outside the read timer. C had the lower median on 19 of those 28. [Individual call results](#one-public-call-at-a-time)
 
+A follow-up measured how much of the gap survives when the decoder keeps its validation and failure guarantees. [Full-image cost controls](full-image-cost.md)
+
 ## Which paths account for the gaps
 
 Times below are fresh-handle medians in milliseconds. Percentages are shares of each implementation’s own sampled CPU time on that row.
