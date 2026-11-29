@@ -27,7 +27,7 @@ pub fn read_word(s:&[u8],at:usize,bytes:usize,le:bool) -> (r:Result<u64,Error>)
     if !width_ok_exec(bytes) {return Err(Error::Unsupported);}
     if !checked_range(s.len(),at,bytes) {return Err(Error::Truncated);}
     if bytes==1 {Ok(s[at] as u64)}
-    else if bytes==2 {Ok(read16(s,at,le)? as u64)}
+    else if bytes==2 {let a=s[at] as u64;let b=s[at+1] as u64;Ok(if le {a+256*b} else {256*a+b})}
     else if bytes==4 {Ok(read32(s,at,le)? as u64)}
     else {
         let a=read32(s,at,le)? as u64;let b=read32(s,at+4,le)? as u64;
@@ -46,6 +46,21 @@ fn store(out:&mut [u8],at:usize,bytes:usize,le:bool,v:u64)
         forall|j:int| 0<=j<bytes ==> #[trigger] final(out)@[at as int+j]==f64model::digit(v as int,if le {j} else {bytes as int-1-j}),
         forall|k:int| 0<=k<old(out).len() && !(at<=k<at as int+bytes) ==> final(out)@[k]==old(out)@[k],
 {
+    if bytes==1 {out[at]=(v%256) as u8;return;}
+    if bytes==2 {
+        out[at]=if le {(v%256) as u8} else {((v/256)%256) as u8};
+        out[at+1]=if le {((v/256)%256) as u8} else {(v%256) as u8};
+        assert forall|j:int| 0<=j<bytes implies #[trigger] out@[at as int+j]==f64model::digit(v as int,if le {j} else {bytes as int-1-j}) by {if j==0 {} else {assert(j==1);}};
+        return;
+    }
+    if bytes==4 {
+        out[at]=if le {(v%256) as u8} else {((v/16777216)%256) as u8};
+        out[at+1]=if le {((v/256)%256) as u8} else {((v/65536)%256) as u8};
+        out[at+2]=if le {((v/65536)%256) as u8} else {((v/256)%256) as u8};
+        out[at+3]=if le {((v/16777216)%256) as u8} else {(v%256) as u8};
+        assert forall|j:int| 0<=j<bytes implies #[trigger] out@[at as int+j]==f64model::digit(v as int,if le {j} else {bytes as int-1-j}) by {if j==0 {} else if j==1 {} else if j==2 {} else {assert(j==3);}};
+        return;
+    }
     let mut j=0usize;
     while j<bytes
         invariant width_ok(bytes),j<=bytes,at as int+bytes<=out.len(),out.len()==old(out).len(),
@@ -66,6 +81,19 @@ pub closed spec fn converted(s:Seq<u8>,row:usize,ch:usize,bytes:usize,le:bool,pr
 }
 pub open spec fn valid(s:Seq<u8>,row_bytes:usize,ch:usize,bytes:usize) -> bool {
     width_ok(bytes) && 0<ch<=64 && row_bytes>0 && (row_bytes as int)%(ch as int*bytes)==0 && (s.len() as int)%(row_bytes as int)==0
+}
+proof fn next_counter(n:int,m:int,c:int)
+    requires n>=0,m>0,c==n%m,
+    ensures (n+1)%m==if c+1==m {0int}else{c+1},
+{
+    quotient_remainder(n,m);
+    if c+1==m {
+        assert(n+1==(n/m+1)*m) by(nonlinear_arith) requires n==m*(n/m)+c,c+1==m;
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(n+1,m,n/m+1,0);
+    }else {
+        assert(n+1==(n/m)*m+(c+1)) by(nonlinear_arith) requires n==m*(n/m)+c;
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(n+1,m,n/m,c+1);
+    }
 }
 /// Input/output are separate caller buffers. All source bits and row padding
 /// survive; prediction resets once per row and independently for each channel.
@@ -96,17 +124,19 @@ pub fn convert(raw:&[u8],row_bytes:usize,ch:usize,bytes:usize,le:bool,predict:bo
         assert(row>=ch) by(nonlinear_arith) requires row_bytes>0,row_bytes%step==0,step==ch*bytes,bytes>0,ch>0,row==row_bytes/bytes;
     }
     let modulo=if bytes==1 {256u128} else if bytes==2 {65536u128} else if bytes==4 {4294967296u128} else {18446744073709551616u128};
-    let mut previous=[0u64;64];let mut n=0usize;
+    let mut previous=[0u64;64];let mut n=0usize;let mut channel=0usize;let mut column=0usize;
     while n<raw.len()/bytes
         invariant valid(raw@,row_bytes,ch,bytes),row==row_bytes/bytes,row>=ch,raw.len()%bytes==0,
             modulo==modulus(bytes),0<modulo<=18446744073709551616,
+            channel==n%ch,column==n%row,channel<ch,column<row,
+            forall|j:int|0<=j<64 ==> previous@[j]<modulo,
             out.len()==old(out).len(),out.len()>=raw.len(),n<=raw.len()/bytes,
             forall|k:int| 0<=k<n as int*bytes ==> out@[k]==converted(raw@,row,ch,bytes,le,predict,out_le,k),
             forall|k:int| raw.len()<=k<out.len() ==> out@[k]==old(out)@[k],
             forall|j:int| 0<=j<n && n as int-ch<=j ==> previous@[j%(ch as int)]==sample(raw@,row,ch,bytes,le,predict,j),
         decreases raw.len()/bytes-n,
     {
-        let c=n%ch;let first=!predict || n%row<ch || n<ch;
+        let c=channel;let first=!predict || column<ch || n<ch;
         assert(n as int*bytes+bytes<=raw.len()) by(nonlinear_arith) requires n<raw.len()/bytes,bytes>0;
         let a=read_word(raw,n*bytes,bytes,le)?;
         let b=if first {0u64} else {previous[c]};
@@ -117,7 +147,13 @@ pub fn convert(raw:&[u8],row_bytes:usize,ch:usize,bytes:usize,le:bool,predict:bo
             }
             reveal_with_fuel(sample,1);
         }
-        let value=((a as u128+b as u128)%modulo) as u64;
+        let sum=a as u128+b as u128;
+        let value=(if sum>=modulo {sum-modulo} else {sum}) as u64;
+        proof {
+            if !first {reveal_with_fuel(sample,1);assert(0<=sample(raw@,row,ch,bytes,le,predict,n as int-ch)<modulus(bytes));}
+            assert(b<modulo);
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(sum as int,modulo as int,if sum>=modulo {1int} else {0int},value as int);
+        }
         assert(value as int==sample(raw@,row,ch,bytes,le,predict,n as int));
         store(out,n*bytes,bytes,out_le,value);
         assert forall|k:int| 0<=k<(n as int+1)*bytes implies out@[k]==converted(raw@,row,ch,bytes,le,predict,out_le,k) by {
@@ -133,6 +169,9 @@ pub fn convert(raw:&[u8],row_bytes:usize,ch:usize,bytes:usize,le:bool,predict:bo
                     requires j<n,n as int-ch<j,ch>0,j==ch*(j/(ch as int))+j%(ch as int),n==ch*((n as int)/(ch as int))+c;
             }
         }
+        proof {next_counter(n as int,ch as int,channel as int);next_counter(n as int,row as int,column as int);}
+        channel=if channel==ch-1 {0} else {channel+1};
+        column=if column==row-1 {0} else {column+1};
         n=n+1;
     }
     Ok(())

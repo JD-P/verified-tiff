@@ -1,0 +1,1237 @@
+{
+  "utc": "2026-10-21T23:37:56.980135+00:00",
+  "inputs_sha256": {
+    "Cargo.lock": "21aa6a99b089bf71654e66f3c5244f4bf2aef8c89feb9877cd3aca87d55003fa",
+    "Cargo.toml": "761ece12e3004503830c79851246f8a7ed2018b366d9d155da9ff99929ad94ae",
+    "compat/Cargo.toml": "8b1a225f425ff57e4665f3a7f62f32922ba4312f3ce73e6e1187a41022f7ea3b",
+    "compat/api.json": "a440e514890c882daf9dd87739e780dbc875c50e8f10dca394bb9b4f8a5c5490",
+    "compat/bridge.h": "90ce761ce7507a13dcf2709d88b9bd8bbd02eb7c519ca02f90b1e6e83d7d5a8c",
+    "compat/check_exports.py": "4036d12763243762d3dc264bc1a85978f02d6e1b6900f0eded9c552f4429abe0",
+    "compat/color_api.inc": "7f41965740d76a8b58bcb9a5438d0faa962882a32a843c64ed54cbab874d2dc0",
+    "compat/field_schemas.inc": "6c620456c8996867dbb7a1e3831e1ca816f4d28b0def37d7b58cb969d9f4d5dd",
+    "compat/fields.inc": "f9fb1e48aa6e439f854d6dc9028b4b28348f1f9f973b3b78748f042ad06f0aea",
+    "compat/generate_fields.py": "c623255ffb54fcff2fffdfcfc459870305a8ce34110cfea1f97b5f4915d8c430",
+    "compat/generate_stubs.py": "1252e1b3f3f541258ee3fb0adbfc54883c7127598bed61ec674c7d0bb77efbc6",
+    "compat/include/tiff.h": "ff8668357867cefdb31d7807a441fea04422bcff929303be09e16d99c7528fa6",
+    "compat/include/tiffconf.h": "657217fb9e8e3f396373481da9c5065f474ea15e92fed87efedf4494b4325179",
+    "compat/include/tiffio.h": "a277ca92dd3962012db24d1c38df68565e045290be43f0a84ad0edbfc8051ee1",
+    "compat/include/tiffvers.h": "504b746b8ddbad7b3f16ede22700372e7e42a7ea31d0fdf1be60001e75aa62bb",
+    "compat/include/verified_tiff.h": "31d342516dd2b486dcf492116c7ce681b9dd40a8cb5e55d7560eaad3b643ba9c",
+    "compat/logluv_api.inc": "52816f8eb517236bedcade02ef9b09237ce574aef7fee05bc7c6564ce25a05ce",
+    "compat/reader_api.inc": "d6ca0db5ab5977ca7e81f4c6125aebc2393d406dd1dbd217791bdfc96659b837",
+    "compat/src/color.rs": "3ff016f325dfa43efaca808cfced0648f66966d057f66dc3c14fcf5efa70984b",
+    "compat/src/decoder.rs": "27d3636497fff89fb51646b0e67332ae22a02580fe53a54761f1c57fdc6ec1c1",
+    "compat/src/directory.rs": "f3f652e69e6f1e7c0874d9c0fc9c4207ea911d80b8e6b9d37380bcca8b7878fa",
+    "compat/src/lerc.rs": "07d3cec1667c66efdf21843348fe46e7919750f63953baf5e142bcfcbf164841",
+    "compat/src/lib.rs": "91f91fe97b7642064f610b5291339aac0d6d2311900eaf38756447d825d699ee",
+    "compat/src/metadata.rs": "58318acd91111575cce5f530ce5c4eae7ce6cfe562545834130022e6d48abc30",
+    "compat/src/storage.rs": "481b49e70a3e3441125623daa4246623e1ee410111ed798c183c2d2f0b7a5f34",
+    "compat/src/stream.rs": "b35d0a53ce27762d15a28a2143fe9b153788494cb11b63544056a93578f09cbc",
+    "compat/src/webp.rs": "f6a1272bb2aefd8a1015dad8f96ef6c65b44f53a1057f08996717e17c92cc9d5",
+    "compat/src/writer.rs": "f7365da90fe120a4cbb60a36c2cd12907c6fc4b1c6ece0a7407e2eb3d6f0c55a",
+    "compat/tests/adapter_proofs.c": "2b977a66ef87e81d05abbf35d9d99c0e5c84dd564012a9e1aece6cbcf8f908d9",
+    "compat/tests/adapter_proofs.py": "983651b7f05d85718d8c8b46dd2f30696c76b2a45ee773f0438a38db31f43c27",
+    "compat/tests/api.c": "c8ec203c68f01ac349fcd3e201700b80f1f4bac80b6b7c359179a123c6107192",
+    "compat/tests/codec_malformed.py": "7fed96b6e994f5a70b057f7ff8b2dd34ba934da254e68aa08470876ba4234573",
+    "compat/tests/consumer_smoke.py": "6b7d37a9b471f8bba73143a15b2ea24873188d4933c90cd027572bf004568ee8",
+    "compat/tests/consumers.c": "7e275a686d676136b5449aab6b503b250286f327bc49e0751e644ff9573332ad",
+    "compat/tests/consumers.py": "ccb3de42d43b1ae8a8bb4325940e863b11f0d655257ea3b92f0aed3c4a5fd995",
+    "compat/tests/coverage.c": "0925b081289ad8b4a57861a2285014fc2c2f552a5d4df1a7b9c8b11d43c020ed",
+    "compat/tests/coverage.py": "836116f3bd1330c118f7726e5280770f0b15b5363c746dac33e361e511eb2ebe",
+    "compat/tests/dump.c": "b24d9297bfac93144191888b5f74cfc63f2801a163b3b94d271a80f1e5312099",
+    "compat/tests/lerc_compat.py": "ffd9354e534d953fa0c3f4352a1a66d49800a8d4ff7b8746a7ccf786dadb1d2c",
+    "compat/tests/logluv_oracle.c": "2f7aaf609e9ffa1d895c26ecfb9cf262dcbf10f1750351894f41277b0983c20d",
+    "compat/tests/metadata_contracts.c": "abf9ed78ee87c59dc7d2bcc3020258220eaba988829277bc0b336364e20d0f99",
+    "compat/tests/metadata_contracts.py": "f2181d1d1eca64145b024c470673899b0e122264762ab00933a09ba44c0c8d2e",
+    "compat/tests/mutate.c": "644c7c0e837e18dc5906e937fa37dc60c0c22258560cf17f8c24a77247f33f17",
+    "compat/tests/pillow_smoke.py": "e25af373ad35621085cf306d6d73f64f5193d0e0c4ea818ab72c52b72ee1382f",
+    "compat/tests/reader_features.c": "f813a8cc62ee1a22eed238c486a4e6ca2b311902ef478564de1254b98b8690f9",
+    "compat/tests/reader_features.py": "b05fadcd219e3def11310b8470818f97a4d3f4df4a24bc52cd21583d9a5c5c64",
+    "compat/tests/shim_hardening.c": "c9d1231d4111d76dfe30ada14e523ec3d6aed8338a2c866ac71baa3e87f01d38",
+    "compat/tests/test.py": "8fc3c8530d37e09a4d9ef1eb38d59f1c17cc1902ae54523c8ca5fcbf9066718d",
+    "compat/tests/webp_compat.py": "007b05ece630cf588e4f6f6ed0091d597f116e0e16caedbe3936cd11bedee986",
+    "compat/tests/zstd_compat.py": "27a3e34a0c25dd7cf33565da37c8074c898f80ed85bdc79cf6b4ac338691f4c0",
+    "compat/tiff_compat.c": "c7d6d487514c16f62113c2fd27b6991be0d4a5d6df8fa0d96951c89452096041",
+    "compat/uv_table.inc": "b3a324afe7de5407b5d3a64d053c2ffdffc3f60a6a90c6f7911568d096a78373",
+    "compat/writer.inc": "eb2c5e2a846690c1b7df13a09c954a841d71a8bb12f847647a694b7ae7bbbbfc",
+    "rust-toolchain.toml": "c3c3e6876fa0a0b594dc9af1373fea98986da764dd3dd3cb04f1a2ccf7999b5e",
+    "scripts/bootstrap.py": "c59de7ca4f3198ac4c1149e73d76136d13f965b38af400db989a096eb80629be",
+    "scripts/build-compat.sh": "0b6eed03b72c946952b2a87d83217deaeac69f24e3947b0dbd04dbc95611e2b6",
+    "scripts/env.sh": "6961db3598f6d411d287728cd6f8de8bd96816c7d3867bb54850fc7b7a8203f7",
+    "scripts/fuzz-smoke.sh": "ef97fea75435e143c54069af33c1639cda62b4c15b08363a83c0b8d93509b505",
+    "scripts/jpeg-dependency.py": "41413f116dff600f348729df45a86d3cc82cbd23578974afb081539bd44b0b93",
+    "scripts/lerc-dependency.py": "d4ebf44764d94dacf7a6952ae03181f418107a8a9bab2f6c808f91a98d5b8eef",
+    "scripts/lerc-tiff-dependency.py": "fa54744a2c7f39b62246de6b6903310837537778a5651e3fe7bcf79aef74a936",
+    "scripts/test-compat.sh": "0209c1677525aa96b85eab4e5f570702d1cde5e7b8097543dae1d6a9d42ea670",
+    "scripts/test-shim-hardening.sh": "566783916321d1b3eb007865b3051b538caa58cb78514d6714afeefc24a0e61e",
+    "scripts/test.sh": "b378f816f4961f53bb71126e6aec087cef1df3cd930e1555c052c49b8a79f160",
+    "scripts/upstream.py": "976c0170f48431d3f2e6207195a519ff179ac2d27b14af0273792e84b0d3c804",
+    "scripts/webp-dependency.py": "f22306a99dee54a93120f79f5340dcac9d5a9e8c02a37362d819e3a790730826",
+    "scripts/zstd-dependency.py": "a5bbe28aedfd4838f6f6858b9385bca25cc79a0f4e0f6076d1f42ac28b05e1c5",
+    "scripts/zstd-tiff-dependency.py": "b5756707ea716dbec35b7880e26ae35dfa501ad441c359fc8ba346c2cbc5a72c",
+    "src/adapter_bounds.rs": "fa02d6ead7f653d10ed6adb30c8bf9808667edb3fa46357ef9f1e9a1c52936e6",
+    "src/adapter_color.rs": "c3bc79a7e815fbdbe9b700437f04591785bc97a9bca08f9b3c07dffb3084a89a",
+    "src/adapter_geometry.rs": "f143d1e4debe77ad0962cec581c07e5c4501d3ecdadd6f4fe3b6371811447c5e",
+    "src/adapter_meta.rs": "a742c355947677ece189c4b21390b92ff9591d5029c2eea31b01825a65336ef3",
+    "src/adapter_window.rs": "27fcc87755797dbdb71c8689e7d4dde4bce2e1da663e2ecf07f592a8dff33b87",
+    "src/bit_window.rs": "6e6bd8a6460a71041c48bd17e450b9f0e2583df0fc223af0161b8b217011f711",
+    "src/container.rs": "e7afed6ae8a92b5eedbccf5155b3f4aede7666f0df88d1a8bbe537ed93e22756",
+    "src/deflate.rs": "e074dea22225a165828c9f27ba340851ae8e94ff7f91bdf64bbc9b3f5b15a8ee",
+    "src/deflate_bits.rs": "7413f06b5a949e0bcfa32c5246060ff09234670cc892760990763c0db45111d9",
+    "src/deflate_header.rs": "b28ad0bafe275e79d80ba87181f7010919888ef2e782f1931331cb4a78735f86",
+    "src/deflate_plane.rs": "b86b9a71cf77ed39e3281de41150869d7fb49548d5037650470c68f1ef2b996c",
+    "src/extended.rs": "25e6da90960b90d96a9bdb8b076b2f28c044ab6af4ab50bbe376b911582a082e",
+    "src/extended_image.rs": "63ecf6feb4eeafd608e5b553b73434ee8d82ebac352e5c7ce2e708ed90423da1",
+    "src/extended_witness.rs": "74155774be5410f18f9ad7f6168f53dad68f2ab976c35e01408355f7a004ffb0",
+    "src/fax.rs": "0e1a2ddd447a501389241f0edffb9745fed263f244c7f09f2f32bc21fa71cd6b",
+    "src/fax_bits.rs": "69c10eb804aecdc014244f31974df02ea54e69b3a44e8fad0e9746c6c2ece3a8",
+    "src/fax_format.rs": "fb78e1883ab545498170f48270049a4d97dd38397161675bed1d910060279e16",
+    "src/fax_frame.rs": "d8c838cfe153bf817ac2e92a084afe947fc1680e373e2f8aa93dbaa6f66abd04",
+    "src/fax_meta.rs": "8edbc10c2048ed922d469c6ffe51c4e6c0e58f8539d1eb4941c0bdfab91044f4",
+    "src/fax_row.rs": "3b6053b0cb6ae96e87b0c025bd0da61529021aa1de4f8681307f1ac22128f88f",
+    "src/fax_segment.rs": "9a1dacedcbb28e4543da38e3140682df3086cba20113077a0fe8932c63880711",
+    "src/fax_tables.rs": "6814dec5f07ac87617a295ce0ab941cee91f31ee92215f2ac748433a72ab78d5",
+    "src/fax_tiff.rs": "bf8147d5f74fce16cf2d391281701504debda020b2ff777e42970e8912c35f10",
+    "src/fax_witness.rs": "112ee2faf7e06e2c581b75eca19b543b00d1c06d6e31052ac23605a5e01339db",
+    "src/float64.rs": "d4861c176d364619ad24c7229fc78b3698b03e0bbb554fc498d7968b3f307f9b",
+    "src/float_witness.rs": "6f20fc8269a769571ef3724dbc26677590ad5d5f6c8fccaeb7cbebfe821cd483",
+    "src/jpeg.rs": "ad090653826bae62ee9e128aa2269860465299bb8d58ec8344dbffc0f26c84ba",
+    "src/jpeg_bits.rs": "2468d8778cf4a05bba49289ee8ac8167acca9fd975f45786cffb9f25f6bff8d4",
+    "src/jpeg_block.rs": "97bf52a7357cecd8b3f757df398261b595e576c00e4b66503cb319cb11c1d5a9",
+    "src/jpeg_color.rs": "9bbcf837d4135f488c513c9ecbb13bc2f12a13302dcc2bcbee98cc11ab60452e",
+    "src/jpeg_container.rs": "39c55e8eec3b799ff89b55feaa0febe5a1131b427f4cfedfd750185a976c2a42",
+    "src/jpeg_format.rs": "71e21e667740d371d295b403449502600661ac13a0490f0b77d39f96986ce554",
+    "src/jpeg_header.rs": "4c630dc9c471137383641158c34986ec507ef5121dc512be2c2faa448ab9a35a",
+    "src/jpeg_huffman.rs": "800f97cb9bb94c9b0aa5e1dcfbeb1c0e6b39281f03cf0e9be68a34597d867785",
+    "src/jpeg_layout.rs": "90b3d99c6ae1465ac517e2fc7ce8b8826e31b776728c6749fb3d69b07134b40d",
+    "src/jpeg_meta.rs": "44c72bc1f3c47f2ed62857f3bec3c3a3d247a4cb62028f1f52f3d7d45ca0f85f",
+    "src/jpeg_scan.rs": "71be97e50a3cf2b8713d03e3878d073ad3698165220616a043ec6cf942e897ec",
+    "src/jpeg_segment.rs": "815937b8e13b9cab8426f3f912991f5bb870b75a83c4065a268c0d15cec2b1f3",
+    "src/jpeg_tiff.rs": "2148c1a3d531dbf7f211ea3d8c83ee91bbac4185f5d349658d35af584f4bae2e",
+    "src/jpeg_transform.rs": "dbe314473cea51d1b52d3f46730b6341493b2665a40e54bbd90733451a76bdad",
+    "src/jpeg_witness.rs": "6b18f1e5547a9c2f85484bb99faad4477b735f33e7a9fc8fb14afeeaa30453f3",
+    "src/lerc_bits.rs": "82556c51bed003eacf8d00045b1f18c1ec3c72ef26450590929a53ff1fa34ce5",
+    "src/lerc_block.rs": "6eaa0d7641ba3472dd29720a799b4a056a2f81f9de90cd73ad64cc443da50955",
+    "src/lerc_byte_image.rs": "6bb1bba4cbe548c4e5c836cf307d68969886dfba08fe80f254ca11d0aa307873",
+    "src/lerc_checksum.rs": "aff1c258971618cb712794e18f8044972508d13c28417ee7608ebaa398ebbaac",
+    "src/lerc_header.rs": "602fdecf66838ac55f04898f5a29d8a0d859b4fddc83cd57b6fbe6b9aa58de21",
+    "src/lerc_huffman.rs": "fb0702e708b2b2be222992b7c37913caf081c94b5a5161f538cc70f2b9d3dd19",
+    "src/lerc_image.rs": "970a3fad6b90898be91f81064b6c8fdf79c9e0ec425ebe370f3ffbe1377a1b3c",
+    "src/lerc_mask.rs": "80eb0c86fbe4c7817b1f5e6902a358ab7d7ef81173c31d95dba7b58c93222a10",
+    "src/lerc_numeric.rs": "86f5723ab7c81f9103e4e2e5baedf96ef68bd1cfa49dfafdccb991be0396b032",
+    "src/lerc_planes.rs": "0e3b9625860f0094d02ae2ef1eb331d9d9a79543b1530b9a797058bf25db76c7",
+    "src/lerc_samples.rs": "17f3f86a2c67508a6172e23af9b5b4ea8697ad5ec59e8d4893d8ca8ea0d78dc6",
+    "src/lerc_word.rs": "f0c15e55fe7e1cb99bd292249a4f9690f4b5e4fdcdb77a659dcadfceaf55a6d7",
+    "src/lib.rs": "6ade97d0297a72cda0e57ae76a6404d49223ae6f0e79586b03c3420402b50ebd",
+    "src/logluv.rs": "c35364d1fc5849ee7fb67467fa86673806f5f69cafdf636c2206b10045401754",
+    "src/logluv_format.rs": "ec5183d23ec0ce4dcaf6453b009c1ef5ae732e4b3d44b0b3f0158bbc0429214b",
+    "src/logluv_segment.rs": "98bd9f3f4f2a4684138ea19620a051df84c62ed002f0e7021acf3d17e66bf4c6",
+    "src/logluv_tiff.rs": "213c524904c6121e59c8919c79dfadb0d212159cbd76a4e7d27a9facafcf5750",
+    "src/logluv_witness.rs": "17b892547a364218b5c7721eb404f1992f81350cae5481a2585e94acf83df2e4",
+    "src/main.rs": "a3848af93b457ac7caa985535ac70b221bfbe55b43c912c55154d3030a72ebaa",
+    "src/native.rs": "1f4193b7ee9377e983227f4218c2332245e57f866e2c82ea89828f387da44ccc",
+    "src/native_fp.rs": "266892cd073f0e2c3ffba9f6623028484c4a059e23da4f60a66e1b045e924357",
+    "src/native_lerc.rs": "1a6ac18eaab3a5bf706c4cada8317a12a919796d27dc43d2fd8517090e33c20f",
+    "src/native_rgba.rs": "44d99896ba0a11c3c98553856d7bb311251cb722aae36dc889aa13637c61ad8a",
+    "src/native_rle.rs": "1329a92250cdb53d148ed6c81dfda59b0a7caa0b081da210bee078acf943f8d5",
+    "src/native_samples.rs": "d1eab8ee5254320e751e2f9faf9b225e26ea01863b660ee8f03f4ca3911732cd",
+    "src/native_stream.rs": "32d725b1d9da6d0b42c8007feaff1db885e319a3b1dc6114979642534abe549f",
+    "src/native_vp8.rs": "b210e8d797091360404b80862db856d2c766c63dee688251e5af4078b61b14cb",
+    "src/native_webp.rs": "88d3918d8c35fdd397c637a54a8ec53f37542185544563cd5080faa954890901",
+    "src/native_zstd.rs": "fd8fa7db2ad51a1e9f4513f91812592138540052082b3a43495aa0de9240cb5d",
+    "src/raster_layout.rs": "9a5241f3bd12a7fd8ebd89e1bbef0edb1b4f378bae917e851b6491a2e6fbb47a",
+    "src/reader.rs": "958c539719631af8d6813450423861513c532593f97d1597a7131d41df460f13",
+    "src/vp8_bool.rs": "8f956b28bed4393274c4dfa166b0bdf05730f09bbbc411d553828fc04f67f899",
+    "src/vp8_coeff.rs": "6c6a83123e848ac87b8ce861b770f749cdc355bf0bcf80d28a5f5b469b9176f8",
+    "src/vp8_color.rs": "d15c9911ec16d274f9e631468c8b8c4e6bbd07799bb8992c46904e01bd61c7a1",
+    "src/vp8_edges.rs": "6f1bee956945a5c1899fa19af5b98cb21592dad5d74c6212cb12f2408456aae6",
+    "src/vp8_fields.rs": "662ab5207f811dedffb6a69f10ce0983021d9c1c6e24b5af9c7c02417fe80152",
+    "src/vp8_filter_info.rs": "f91b31cc1a4766d3b2e0c5615877132384ee3715c1a91a50e57f89c63d80dafb",
+    "src/vp8_filter_kernel.rs": "b0786ece267a00663fbed57085f5a816a7428d94aa65968f20c9cdd3ed19c952",
+    "src/vp8_filter_plane.rs": "3243b38f03080288466d9fc7469979f00910d314db77586202d370956923b5cb",
+    "src/vp8_filter_write.rs": "6f0b7610d551987fc33516e68d6f893239602d50268bcaf673b946c4d51134a4",
+    "src/vp8_frame.rs": "85275c9821a9af8f3626c17bae62f946ba52e4082d6692cf9aee375b4b7ad9a8",
+    "src/vp8_header.rs": "8275dc16d9d0b9be599eafadf0021f8861fdf572109517c59957f25fa2505078",
+    "src/vp8_image.rs": "b989eafd05d55ce6114129c4cde881d12c913c48704e55dfe9e726bd4d0d7b70",
+    "src/vp8_macroblock.rs": "1f5858991daa15673199d6d3e4bec2e452d35eea325133c1061d090564c6d2d0",
+    "src/vp8_modes.rs": "0595abe9eaf93443e536407809494a11d918a4c8bcf6dc8b60b58aea9aa31218",
+    "src/vp8_plane.rs": "7bea5eeec11300b2f34d12165185c305c9db0fba9462cd0c3cecb65fdbbbb647",
+    "src/vp8_postfilter.rs": "2c2d0410fa9afbfe931659856adbdb62d5f5764ca3afb6d4ef8301504375d9db",
+    "src/vp8_predict.rs": "bd846411ec5f0826f488d14704aa0b5878b92261e27acb6c3e5859588b68fac9",
+    "src/vp8_quant.rs": "e39f1ce758fde6ae399a793ada8f25901725052884faf431ad468a1fc0826108",
+    "src/vp8_render.rs": "71a57941b66aab8e7408abde0de53455ca74d2edcea77174eb1d35340bf57660",
+    "src/vp8_residual.rs": "c0dd20232b2e31ae904133bedc815c95bd00071f8497c83fa62fd2e22e7cc789",
+    "src/vp8_tables.rs": "56870dadff3c09aae737eb1aafd0be5b6156fd9ed8e002182fc1d6f37554fd40",
+    "src/vp8_transform.rs": "87d8e485f8c87e55a40d8cc4056a20cf176c80b3e483a643ecd6bff838d753d5",
+    "src/vp8_tree.rs": "8ae041e6aed28baf480a93e65b3fde789cbeaaa413553b4d8e93709aa91f7379",
+    "src/webp.rs": "2f87035d1c5455ee008221dcd23971dde48c0a762d0c629ee6981041c308c146",
+    "src/webp_alpha.rs": "90c0400d7057b251794f0f5fd1fe308d05ca513fadabc174f6ab0e96f764097b",
+    "src/webp_aux.rs": "9ef02b1f1c19402c0ea16b2b1f75afffe2a9c8601b36453963b50e453eacbf11",
+    "src/webp_container.rs": "3211f025aa211bdb3ed9096aeb2c5df6f05506673ee8f63785d427ee6961f358",
+    "src/webp_format.rs": "7d72ec152ed8d4b40bf1f7cb5f7e5ed67cbd60af10227ca04e3f24e8988ec702",
+    "src/webp_header.rs": "78b0e554f3c9e87319e21fb0f433301c4661dc2c9b07af3efcf2530221516279",
+    "src/webp_huffman.rs": "4bfdf13ae7325542e18cc284b522bc81fa47f73c51706c4c7652852b38a36e45",
+    "src/webp_inverse.rs": "54e52de737f8466a5270a90ed1bd097f0adefeb22f6596771fa6d02e2032bfa6",
+    "src/webp_pixels.rs": "f311e071de402e0cf01072dcfae5a8b327682b25c896eda45c2b2cb7901a4108",
+    "src/webp_predict.rs": "41d1aae38d4f59c3996a009b6e2398addfc5b4cba68742e1fbc05ddc5db61fa0",
+    "src/webp_prepare.rs": "5a1eb3af1d2f0a8a51c9b4d0a272a1a631d5663e80e4ab4466232b4901ab3a95",
+    "src/webp_riff.rs": "583012b20cade4fa7cda982e85d6f8ec65ed47b12434a2f7484a4280fba92929",
+    "src/webp_segment.rs": "263b4249b23eef2762039baec2869a95bbd9a8fdfa58fef4ab44707270225586",
+    "src/webp_simd.rs": "31dadb363244a5ebd34fa14f32075743a0ca125b4a3ce7e5ff3c457c83baf0c7",
+    "src/webp_spans.rs": "9f16e9d1a7059bf1e8597ffc3c3abcc5e7811edaec6d05dee85b6001acb99bb2",
+    "src/webp_tiff.rs": "81e5eac819850b9a2eff1d0f13017f1def7dc5bc173110368476d58ea728ae91",
+    "src/webp_token.rs": "0342a762d5a92256fd6a6a38d9d6d39b8f5ccc30191260769435e3b9659553a2",
+    "src/webp_transforms.rs": "a349754234b55ef4e9852621b2a4019780b547ceae482d1f94b2e2658ede9dee",
+    "src/webp_witness.rs": "b129f6354d238197579b0d58dee88d93249ad268edaae80b8600674b326b66f7",
+    "src/zstd_bits.rs": "710be66b42ae6ef8005baedcc403a05f07d48ea44e25fa0a98950cc590176307",
+    "src/zstd_checksum.rs": "86e430764fb2a8d2d94123ac177c35e6f659a534b979ccc68d7d21f199a3f356",
+    "src/zstd_description.rs": "374909a23a6f892d091415cdf427589b3dfdfb542eef22eeb20c2d843e46aa44",
+    "src/zstd_frame.rs": "b37f67fad7eb6a00313c311b38be680d4ac848dc0f037efae083a29b556dc3ec",
+    "src/zstd_fse.rs": "aee33ea20fda353505742850a5d7de82f07c60e27d51855a623e69ed51370823",
+    "src/zstd_huffman.rs": "66ed95e740a7974c89d586598868c45bd9f1bafdb49f22a4a943a354f2a264b7",
+    "src/zstd_literals.rs": "c056637e37113f3c175a17383391d6dfd961fd66459caa07fd6c25377e0fe826",
+    "src/zstd_output.rs": "502cf686e1754c8a498477dc2f35c075d59b8b7be5ff360ed1d1d71db51bba2a",
+    "src/zstd_sequence_tables.rs": "2cf68ff8c24dcd15b7ddd60ba44f9f95b54e270af781d1143d8621f2d21e72dc",
+    "src/zstd_sequence_token.rs": "3cb61abe2703af20317cfac1b545536b7e8a4095a5f2bffca5a68a57a1f68892",
+    "src/zstd_sequences.rs": "dd16bf8ff09dcfed9c594170bd8cc0b2f8c9f1f65f983540cce08dc6b0378a7a",
+    "src/zstd_table.rs": "246c122413bb968040abf3075adf3ef93440421dd251ad22adc74c79cb60e89e",
+    "src/zstd_weights.rs": "dfdd1e915473f00fb8af784e93ce4dca99e9c79dac4974146de94a9600ae914c",
+    "tests/acceptance_witness.py": "8b68f27473ede2114b24ea0a345ca0e9425696713460db4eafc591d689eba7e6",
+    "tests/adapter_contracts.rs": "a6bcd947fa90fa974310d9a0d3e9013600f52277dae5c53704ff539e8352ce83",
+    "tests/alpha.py": "38b66b20b502c34ece37a1015256ad8f4d0c994db581ac00f0b4e95a8c121ea7",
+    "tests/alpha_oracle.c": "85bcca1e8d674caa828d9cf64d067a6d2692913a5c6b2c25155f8c81613b12ec",
+    "tests/codec_bounds.rs": "2e6c88b239412f6bf4d293f0a51c2edb526d60bff3ba83d56ad796392fbad3e9",
+    "tests/core.rs": "eb1709c44957868c3c0a3cb7414ce2053beeec671ebb077b28e8b06a6f90432d",
+    "tests/corpus.py": "8e34c241b6ca317c8809d48730f41bef090a316d7a7c481ae540486da53b508e",
+    "tests/deflate.py": "cae9cc3e269f5a4a63c0bb7291d89650e6020ffcef94b2cb71c7a497df6b7928",
+    "tests/extended.py": "b2352130d30bfc40e41441c4f9ed95e1d9989c72dc985560f26cd01f83331482",
+    "tests/extended_api.rs": "5b8b32f8a4a0ddd5a8bfca67aa2396226fdc4b63f72462cffedadf90cfa6b4b3",
+    "tests/fax.py": "77b4a712da91fe6d7d10cc904c4f3db00d4f6141bbe73f21b1ea83372276e957",
+    "tests/fax_api.rs": "303c309a8e5ab09b69446c6e9cc7b788c8d33e5d21d1312d179dfd03726e8689",
+    "tests/fax_fixtures.py": "e3267d9fac9877bb5904b0b5ade6543e367287cc5ff5feae0f5294e20ca7257a",
+    "tests/fax_witness.py": "1a3060f46babf441c0a668b32f7fbf3c524c5ad6152ce5c1a744c128a57a6b16",
+    "tests/fixtures/stream-batch.json": "6ad53ad162fd904464bbbd9f28e8b229c739c0431acd9c8c6ee657496651e9e0",
+    "tests/fixtures.py": "849d95f3979ef5b7337ac5ec3f1a94aa955d86d73511d20ba6255b66d7db52dd",
+    "tests/float64.py": "d56bc1b98f0ae6233c06de6267448a59983a6f3efb9c46a78352ed07a9b89d56",
+    "tests/float_api.rs": "cb178a205369b06810731228c3279be3116d563c27936adb6ddbbef12a669955",
+    "tests/float_witness.py": "f500d292962ccd350bd5c2fcefb1cc29647f30cabb4149e5ae112ec10405aea1",
+    "tests/integration.py": "20c2270e57e3a93f4174e01e0bca0db5a504602e6bdbfb5768f73aafe9507ebd",
+    "tests/jpeg.py": "78d5769605fbc8cf1e21e4b0e14182be67cc6af8c17b5efa9b0dce0263def1ac",
+    "tests/jpeg_api.rs": "98a082ebc45e26ec58a8ec108ecf5af649713e238570ed2fb08e84de5e55abef",
+    "tests/jpeg_fixtures.py": "2be6586e5a76d17a89fa424d6985e53cbd39c8a9c9d53c919acd81950c279c4f",
+    "tests/jpeg_oracle.c": "ba65f9947a92b51b219a8a47affebce2884302235d526a9ff5c8301cdda1ee2d",
+    "tests/jpeg_saved_fixtures.py": "ce4d2ad67004eb1eff908b00ae397d3d1dbc186b4e3c929b29aeff571701d252",
+    "tests/jpeg_tiff_oracle.c": "ea5d0b33e8f8083b651f89013d12f34d41f827c998cc7410192dcdf54a33b760",
+    "tests/jpeg_witness.py": "77b9ae0a3a0aed232f32dae016fa6293ad37a9b22f83c773b27d62cd97d9dcdb",
+    "tests/lerc.py": "4339f4d7d3c98d060e803de21adf649027fc0103a997f0225f3c9ae6cf4c515a",
+    "tests/lerc_numeric.rs": "b65cf09a464cf1cfdc2cc67778b38bf96ca49c6f8c1078ae54bc74803ff59b0d",
+    "tests/lerc_reference.py": "3afecc23eed17811574641575cbe12201f4bc07fbd01230cb6321d15c9350fe3",
+    "tests/lerc_word.rs": "a2a1245c830fda719a99a89c631d343e435c76eb03780e3d669c9bd754da3c54",
+    "tests/logluv.py": "84c5146ae7934d444dc719408725a2ce95fa85571b891b71394623e2864a4852",
+    "tests/logluv_api.rs": "b884fe13b3e63d6f268a0830175ae0792262fac18cf089f45b6c63fe1c909e7a",
+    "tests/logluv_encoder.c": "b412de336e4c5aacf03ef3dcb8e18d9d920499575d246376df1bd041e7e36570",
+    "tests/logluv_fixtures.py": "6cba650dd120c12191d8fa2f5adead044a59de56eb0f827f5f5bf5cb9966d86d",
+    "tests/lzw_legacy.py": "f74fba9b12f449d12af64a14d7a48c4af8304e452a4f0982ebfc4e1c6d824757",
+    "tests/lzw_tail.py": "ed13078344b48b179b10653529a77d37ade017106d96fb8bf8f9659ab5c43fe3",
+    "tests/make_fax_cases.py": "89f86e6063c3c2795a0e1ed47c1954afd00e331a5e65cde23283d3e27914fa79",
+    "tests/native_api.rs": "465b6481e8fc11e28ed78ccfd2640c3f47ee2488618b3b01a3b149de9cfae939",
+    "tests/native_oracle.c": "bcaed1f296bf4c5edd074aaad9b82acd83f9c25a1e82d18cde52435b53cc2127",
+    "tests/oracle.c": "e6c61acf5c5e087331d54eea8bae81817a88f9c11eae528cee094e34c0e40586",
+    "tests/proof_failure/false_contract.rs": "6420e6af54e6d125ee5826e2f76eb8da123550e6654de3c369445300ab6daa8e",
+    "tests/reference/vp8_transform_scalar.rs": "cbd9ce27e8f460bbc893c76c4a7b20432b2c09710157abc492fc1485e18cbd25",
+    "tests/reference/webp_predict_scalar.rs": "41d1aae38d4f59c3996a009b6e2398addfc5b4cba68742e1fbc05ddc5db61fa0",
+    "tests/rgba_rows.rs": "3d5462a76b20bd91236478a1ac21628ae773289ed5f1e12848af7f609276856c",
+    "tests/run_kernels.rs": "a71db1d3718392342471a6090ef04c4fe91e0680d6dcebb45c3b519eeb083703",
+    "tests/stream_batch.rs": "598a3bd4eac6cdfe7d941b0497315101271ef9ab14fc22933330c14a30b09cad",
+    "tests/stream_fixtures.py": "8e1d267f01ee49e7695049952729b2fb1967c6dd483d6f6960af27f9e0c60d30",
+    "tests/upstream/manifest.json": "304308ac42ad462993b9abd75e17888fea6cc858c494249194beeb3f373421f2",
+    "tests/upstream.py": "efbc7c8b84ee718b942333632e36a4358d8d13fbb71cc81c092c19c05d5bc927",
+    "tests/vp8_native.py": "0c53905cfbf432abffc875a09e82ae7639fc1b37dd7024b49ed5a63818e6f63b",
+    "tests/vp8_primitives.c": "cd361a41c4393c1240219e143e0e677b00adc5d25095403c36f98ff16b038663",
+    "tests/vp8_primitives.rs": "c199ce3c9742039acd84e1f8a59444ff40bb88a77e6616cdebba4fba886ef24f",
+    "tests/vp8_yuv_oracle.c": "bea4cfa3c6ed8bab998caef86548b7600c59d70a86cd921deada52bead632e12",
+    "tests/webp.py": "bfcf6f6bc46dad1e1f99218c6573a3f3ce4e52bf5d102a80968402b610492208",
+    "tests/webp_api.rs": "41b4a7f697848323074bff01fb5399d34754e023824276869157642be6a20ca4",
+    "tests/webp_encode.c": "09f6f7a0b66711fe86967b03a80fa9b2c2cb0d618bbf435681c072cd2c9283ba",
+    "tests/webp_extended.py": "c2743f45e095fc5a7eedc0590905e50c6187425bca7ece9522f44bc85e7b7448",
+    "tests/webp_fixtures.py": "23edb88dae385c876107b3fd4998fc4a078eb5be58857a9ce2a553edc0e27aea",
+    "tests/webp_native.py": "c7ecd9172b8fbda4a9b3d3666168bb4fc7b93d8f64a93c5f1f5e983b26056a05",
+    "tests/webp_oracle.c": "8e7193ecb711a3faac9e9aa9a764ca33a4b40b9afdca67d5bcda03874ce2309b",
+    "tests/webp_simd.rs": "a0911b99001643fe8bb2e6d28af37500d0c2f15b677505dcbfebbd298a021cff",
+    "tests/zstd.py": "f497411693c12d153f1217d49b0fcb3b947cec0dd9d4b126ec1ab954e9c846fe",
+    "tests/zstd_api.rs": "06a97967139d5995e135e036a3b8f4477ebbc2a978ac1c2a88bd4fd5b9b05047",
+    "tests/zstd_reference.py": "71fb9b764f9d004081a0dc9b7b25111664ddbe9a63455a456a781f1b342cb22b",
+    "toolchain-lock.json": "aff20fc64f730f704cd723c6f41f5b83bef8676eed3c28617a4d61b82b0033ea",
+    "trusted-float/Cargo.toml": "645227f4daf02e38932e0dec20830e537dd897c77a45f75a421e9da7ccc07305",
+    "trusted-float/audit.json": "5e9051c09667cdb3fb592100c9f1ce16004f59b07b4f538e12482bdc558b83d7",
+    "trusted-float/examples/instructions.rs": "8066b72a89582badccb7ad7e7ef93634ec875e50275c214a043e448a11f3d5be",
+    "trusted-float/src/lib.rs": "1483e06d9d9a55c150d28e926687f300f60aa8afca190fc036841f2cc8c9700b",
+    "trusted-float/src/model.rs": "5c4a71a5db64792164fda9f0ede28ca9decd5ca02c430548c7303c20a264fad6",
+    "trusted-simd/Cargo.toml": "fb23b83de5aeb052c11a8bbcd07640cb9dbd96f7ad0c2262ac2acb27e00692ad",
+    "trusted-simd/audit.json": "fbb93969a7340d038cf1630c422ba13a1d2a97d5090ccc528d8450713e5aa299",
+    "trusted-simd/src/cpu.rs": "43a7f2eceb63f1f48e6d7f6350d8dac515ab6ec7b53607837d061505b7e965d3",
+    "trusted-simd/src/lib.rs": "fe43b0591fb70a1b2eaa9821829b01b74d002d5030acb3ea7efc5588cb5af3d7",
+    "trusted-simd/tests/lanes.rs": "6ca1d267b6123b40501f2979fe7dfad82454cd413a12daed3c9c0fa59b7ed109"
+  },
+  "driver_sha256": "74d535edb8819d17fb3e096064d127c05b3b3f5c610f2ff083e4d34a17cba214",
+  "plan": [
+    {
+      "key": "core-00",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 scripts/webp-dependency.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-01",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\ncargo test --locked --workspace"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-02",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\ncargo build --locked --bin verified-tiff"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-03",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/integration.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-04",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/lzw_tail.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-05",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/lzw_legacy.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-06",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/alpha.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-07",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/extended.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-08",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/deflate.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-09",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/jpeg.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-10",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/fax.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-11",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/float64.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-12",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/webp.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-13",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/logluv.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-14",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/upstream.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-15",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 scripts/zstd-dependency.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-16",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\ncargo build --locked --release --example zstd-native"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-17",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/zstd.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-18",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 scripts/lerc-dependency.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-19",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\ncargo build --locked --example lerc-native --example webp-native --example vp8-native"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-20",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/lerc.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-21",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/webp_native.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-22",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/webp_extended.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "core-23",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/vp8_native.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "compat-00",
+      "phase": "compat",
+      "command": [
+        "bash",
+        "scripts/test-compat.sh"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "sanitizers-00",
+      "phase": "sanitizers",
+      "command": [
+        "bash",
+        "scripts/test-compat.sh"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "clang",
+        "VTIFF_SANITIZE": "1",
+        "VTIFF_COMPAT_OUTPUT": "/run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/compat-asan",
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      }
+    },
+    {
+      "key": "corpus-00",
+      "phase": "corpus",
+      "command": [
+        "python3",
+        "tests/corpus.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    },
+    {
+      "key": "fuzz-00",
+      "phase": "fuzz",
+      "command": [
+        "bash",
+        "scripts/fuzz-smoke.sh",
+        "20000"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      }
+    }
+  ],
+  "results": [
+    {
+      "key": "core-00",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 scripts/webp-dependency.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 15.388639798999975,
+      "log": "target/run-runtime-steps/core-00.log",
+      "log_sha256": "0b33efe7f654f29f419cc966adc91d0acc293965b7a2a114c2efe0015324ddaa"
+    },
+    {
+      "key": "core-01",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\ncargo test --locked --workspace"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 72.15227781700003,
+      "log": "target/run-runtime-steps/core-01.log",
+      "log_sha256": "d47fc4b39a8e866f091c6a67954a59acb4983f85b203f2ab3736ebf764513a94"
+    },
+    {
+      "key": "core-02",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\ncargo build --locked --bin verified-tiff"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 0.6650635399998919,
+      "log": "target/run-runtime-steps/core-02.log",
+      "log_sha256": "8bb00db6785a0d0d2dde68cfdd88e870fb5d7a4c725f15e4e05e073a3d6294c3"
+    },
+    {
+      "key": "core-03",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/integration.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 222.44465296499993,
+      "log": "target/run-runtime-steps/core-03.log",
+      "log_sha256": "19c9819f5a2bffb79daf0a1ad1054ff8d6fe15223e0f801a26d4708b6ef2ec9b"
+    },
+    {
+      "key": "core-04",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/lzw_tail.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 20.125473765000038,
+      "log": "target/run-runtime-steps/core-04.log",
+      "log_sha256": "d2f60cdec26053ae044a2e44cc2ef4f995af3b3e132cbfa930b934409b39ce86"
+    },
+    {
+      "key": "core-05",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/lzw_legacy.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 24.00470838900003,
+      "log": "target/run-runtime-steps/core-05.log",
+      "log_sha256": "4bdaad69fbacf6e0aa611337026a4aed07d8195713b5b2dd4b0c2666a86cb48a"
+    },
+    {
+      "key": "core-06",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/alpha.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 72.89223796100009,
+      "log": "target/run-runtime-steps/core-06.log",
+      "log_sha256": "311d6b001c31ad967c77641a1eff37df6e7c9f538dbc33a6680b47a40229ab16"
+    },
+    {
+      "key": "core-07",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/extended.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 36.60121256499997,
+      "log": "target/run-runtime-steps/core-07.log",
+      "log_sha256": "e94ef8736a4c1f8590eddaf53cfb4b40f7efc5cd5d2e4704a97d9415b344284b"
+    },
+    {
+      "key": "core-08",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/deflate.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 40.10173489800002,
+      "log": "target/run-runtime-steps/core-08.log",
+      "log_sha256": "c41ed54367d361ae313fe4115744776b7382256e45d15848b5365c120971a8c3"
+    },
+    {
+      "key": "core-09",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/jpeg.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 56.711043249999875,
+      "log": "target/run-runtime-steps/core-09.log",
+      "log_sha256": "f3a45a3df8c782332edb112833e2db7e88b02a1b8cf1909519f5f78c111e6203"
+    },
+    {
+      "key": "core-10",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/fax.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 15.374367482000025,
+      "log": "target/run-runtime-steps/core-10.log",
+      "log_sha256": "453894cf4fc3c97e3675408d603820a17790a28d995b84491ae3ae16bb127841"
+    },
+    {
+      "key": "core-11",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/float64.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 18.036417391999976,
+      "log": "target/run-runtime-steps/core-11.log",
+      "log_sha256": "6a1be8590d6aacd3e75c6ba492dcd576c2dc66e9ab01dc4df19cd0426c8c8b1d"
+    },
+    {
+      "key": "core-12",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/webp.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 59.528047959000105,
+      "log": "target/run-runtime-steps/core-12.log",
+      "log_sha256": "8cba01d9815f540d385804d26db24e71f7429254c7f37f1c3081b185fa77d9b8"
+    },
+    {
+      "key": "core-13",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/logluv.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 9.801798357000052,
+      "log": "target/run-runtime-steps/core-13.log",
+      "log_sha256": "46546e9da994629966d682cbbe56bd6013b7bd308231168ed69f063b2f2cfbb8"
+    },
+    {
+      "key": "core-14",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/upstream.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 60.517842341999994,
+      "log": "target/run-runtime-steps/core-14.log",
+      "log_sha256": "f336168910550c7dd85a1f2fe22530b29cc63c9249d42a91adae5245f57aa9c1"
+    },
+    {
+      "key": "core-15",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 scripts/zstd-dependency.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 1.2792429270000412,
+      "log": "target/run-runtime-steps/core-15.log",
+      "log_sha256": "71c368f5a8f9daccaab6e72f2329ee7e1e6ce45be39f07f1cc9531d6ecb400e5"
+    },
+    {
+      "key": "core-16",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\ncargo build --locked --release --example zstd-native"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 167.13709837199985,
+      "log": "target/run-runtime-steps/core-16.log",
+      "log_sha256": "a800faa88b6786bf6b4a6776c60e81b15347ec4e14407a8229213789c0f58ac7"
+    },
+    {
+      "key": "core-17",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/zstd.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 16.59784705800007,
+      "log": "target/run-runtime-steps/core-17.log",
+      "log_sha256": "7b1dd2ea3763008cfa5c9425b251c3b4529d284d47f7b45be776fd7d4944acd5"
+    },
+    {
+      "key": "core-18",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 scripts/lerc-dependency.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 3.33775159899983,
+      "log": "target/run-runtime-steps/core-18.log",
+      "log_sha256": "6865e612c84cc29f8461d80689d2118bd5d77cd90b0595088ed29e348c500c6c"
+    },
+    {
+      "key": "core-19",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\ncargo build --locked --example lerc-native --example webp-native --example vp8-native"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 0.6646358989999044,
+      "log": "target/run-runtime-steps/core-19.log",
+      "log_sha256": "c43aea634290c619dde9a8af5b0df4bb1b412602ccbbd91e3f9e6b10a944fc7c"
+    },
+    {
+      "key": "core-20",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/lerc.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 44.68016551200003,
+      "log": "target/run-runtime-steps/core-20.log",
+      "log_sha256": "e1572356eaa94c0786c292771674618db9e75d1b230f3ad95ad4206fd4fe1386"
+    },
+    {
+      "key": "core-21",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/webp_native.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 46.92209759399998,
+      "log": "target/run-runtime-steps/core-21.log",
+      "log_sha256": "cb66d288e2c5eff915a0bf059d921195bd10f034ddfcb28c472d40e0d0bbf1dd"
+    },
+    {
+      "key": "core-22",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/webp_extended.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 8.785113196000111,
+      "log": "target/run-runtime-steps/core-22.log",
+      "log_sha256": "cb4d1b3270743f532d6645bce41dc31ef06d3f50a1206d4dea1401552a155063"
+    },
+    {
+      "key": "core-23",
+      "phase": "core",
+      "command": [
+        "bash",
+        "-c",
+        "set -euo pipefail\nsource scripts/env.sh\ncd \"$TIFF_ROOT\"\npython3 tests/vp8_native.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 17.161529707,
+      "log": "target/run-runtime-steps/core-23.log",
+      "log_sha256": "d7374c8ca00079b4e6422aceedcb19048bf060458e53f6277b1431417ba3c7cd"
+    },
+    {
+      "key": "compat-00",
+      "phase": "compat",
+      "command": [
+        "bash",
+        "scripts/test-compat.sh"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 593.6443640599998,
+      "log": "target/run-runtime-steps/compat-00.log",
+      "log_sha256": "41afbfedbcdcd49bf91d2f7edcf4c63c64ced027ba273e405566c425f17cb0bb"
+    },
+    {
+      "key": "sanitizers-00",
+      "phase": "sanitizers",
+      "command": [
+        "bash",
+        "scripts/test-compat.sh"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "clang",
+        "VTIFF_SANITIZE": "1",
+        "VTIFF_COMPAT_OUTPUT": "/run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/compat-asan",
+        "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1"
+      },
+      "exit_code": 0,
+      "seconds": 856.5383323350002,
+      "log": "target/run-runtime-steps/sanitizers-00.log",
+      "log_sha256": "ff2d04a52a72dfc00682e581204e31963b363096e6f9aaa1ee819204949a6d77"
+    },
+    {
+      "key": "corpus-00",
+      "phase": "corpus",
+      "command": [
+        "python3",
+        "tests/corpus.py"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 39.43250250100027,
+      "log": "target/run-runtime-steps/corpus-00.log",
+      "log_sha256": "4bb30fdd8127493fe02f52b2b259f07fe498e0b3e2440bb50b5ca5340a0b59d0"
+    },
+    {
+      "key": "fuzz-00",
+      "phase": "fuzz",
+      "command": [
+        "bash",
+        "scripts/fuzz-smoke.sh",
+        "20000"
+      ],
+      "environment": {
+        "CARGO_BUILD_JOBS": "1",
+        "CARGO_PROFILE_DEV_OPT_LEVEL": "3",
+        "VTIFF_UPSTREAM_TIMEOUT": "30",
+        "CC": "cc"
+      },
+      "exit_code": 0,
+      "seconds": 6.545111911999811,
+      "log": "target/run-runtime-steps/fuzz-00.log",
+      "log_sha256": "9c8b43e238da13592e6f9c41bacbf400dde5b573c0adaa01b9e2b3ecfdf7d6f3"
+    }
+  ],
+  "complete": true,
+  "inputs_changed": false
+}

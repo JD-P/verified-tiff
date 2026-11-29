@@ -24,7 +24,12 @@ pub(super) fn convert(y:u8,cb:u8,cr:u8,c:usize,limited:bool) -> (r:u8)
     } else {
         if c==0 {base+r*1402000} else if c==1 {base-b*344136-r*714136} else {base+b*1772000}
     };
-    let d=if limited {24528000000i64} else {1000000i64};let n=raw+d/2;
-    if n<=0 {0} else if n>=255*d {255} else {(n/d) as u8}
+    if limited {
+        let n=raw+12264000000i64;
+        if n<=0 {0} else if n>=255*24528000000i64 {255} else {(n/24528000000i64) as u8}
+    } else {
+        let n=raw+500000i64;
+        if n<=0 {0} else if n>=255000000i64 {255} else {(n/1000000i64) as u8}
+    }
 }
 }

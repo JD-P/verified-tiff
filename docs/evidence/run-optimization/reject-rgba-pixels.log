@@ -1,0 +1,84 @@
+warning: type `deflate::Model` is more private than the item `native_stream::Inflater::model`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/native_stream.rs:45:5
+   |
+45 |     pub closed spec fn model(&self)->Option<Model>{if self.live{Some(self.cursor.model())}else{None}}
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `native_stream::Inflater::model` is reachable at visibility `pub`
+   |
+note: but type `deflate::Model` is only usable at visibility `pub(crate)`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/deflate.rs:36:1
+   |
+36 | pub(super) struct Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `deflate::Model` is more private than the item `native_stream::Inflater::initial`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/native_stream.rs:46:5
+   |
+46 |     pub closed spec fn initial(s:Seq<u8>)->Option<Model>{crate::deflate::initial(s,0,s.len() as int)}
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function `native_stream::Inflater::initial` is reachable at visibility `pub`
+   |
+note: but type `deflate::Model` is only usable at visibility `pub(crate)`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/deflate.rs:36:1
+   |
+36 | pub(super) struct Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `deflate::Model` is more private than the item `native_stream::Inflater::batch_result`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/native_stream.rs:98:5
+   |
+98 |     pub closed spec fn batch_result(&self,s:Seq<u8>,at:usize,bit:usize,end:usize,space:usize,work:usize,last:bool)->Option<(Model,nat)> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `native_stream::Inflater::batch_result` is reachable at visibility `pub`
+   |
+note: but type `deflate::Model` is only usable at visibility `pub(crate)`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/deflate.rs:36:1
+   |
+36 | pub(super) struct Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+
+note: verifying module native_rgba (selected functions)
+
+error: invariant not satisfied at end of loop body
+   --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/native_rgba.rs:100:13
+    |
+100 | ...   forall|p:int,c:int|0<=p<i && 0<=c<4 ==> #[trigger] dest@[4*p+c]==component(source,if reverse {n as int-1-p} else {p},ch,wide,rgb,invert,alpha,premul,le,if le {c} else {3-c}),
+    |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: while loop has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/native_rgba.rs:95:5
+   |
+95 |     while i<n
+   |     ^^^^^^^^^
+
+note: while loop finished in 5 seconds
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/native_rgba.rs:95:5
+   |
+95 |     while i<n
+   |     ^^^^^^^^^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/native_rgba.rs:69:1
+   |
+69 | pub fn row(raw:&[u8],n:usize,ch:usize,wide:bool,rgb:bool,invert:bool,alpha:usize,premul:bool,le:bool,reverse:bool,out:&mut[u8]) -> (r:Result<(),Error>)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 2 seconds
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/native_rgba.rs:69:1
+   |
+69 | pub fn row(raw:&[u8],n:usize,ch:usize,wide:bool,rgb:bool,invert:bool,alpha:usize,premul:bool,le:bool,reverse:bool,out:&mut[u8]) -> (r:Result<(),Error>)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: recommendation not met
+   --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-rgba-pixels/native_rgba.rs:101:65
+    |
+101 |             forall|k:int|i as int*4<=k<dest.len() ==> dest@[k]==before_dest[k],
+    |                                                                 ^^^^^^^^^^^^^^
+    |
+   --> seq.rs:980:12
+    |
+    = note: recommendation not met
+
+verification results:: 7 verified, 1 errors (partial verification with `--verify-*`)
+error: aborting due to 1 previous error; 3 warnings emitted
+

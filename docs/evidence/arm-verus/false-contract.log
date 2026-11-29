@@ -1,0 +1,11 @@
+verification results:: 0 verified, 1 errors
+error: postcondition not satisfied
+ --> /home/user/Projects/verified-tiff/tests/proof_failure/false_contract.rs:4:13
+  |
+4 |     ensures v == 1,
+  |             ^^^^^^ failed this postcondition
+5 | { 0 }
+  |   - at the end of the function body
+
+error: aborting due to 1 previous error
+

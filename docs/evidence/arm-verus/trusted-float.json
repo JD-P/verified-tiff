@@ -1,0 +1,10 @@
+{
+  "key": "369cee6f4723ff1d867c96ccaf826287b2f9e5763d1907521eeeca8e3166e3f9",
+  "trust": "Five native primitive contracts are assumed; bodies are not verified.",
+  "source_sha256": {
+    "trusted-float/src/lib.rs": "1483e06d9d9a55c150d28e926687f300f60aa8afca190fc036841f2cc8c9700b",
+    "trusted-float/src/model.rs": "5c4a71a5db64792164fda9f0ede28ca9decd5ca02c430548c7303c20a264fad6"
+  },
+  "rlib_sha256": "8b441412119f1829dcfdb6884b183a99e8fcca9a587cc5d8b59c1d5f393b8faa",
+  "vir_sha256": "7012b254f0bc93d71d052b632aa0a392a7142df8b5e203afed5f24b0a2057b65"
+}

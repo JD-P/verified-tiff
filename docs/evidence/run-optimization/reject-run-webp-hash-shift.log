@@ -1,0 +1,72 @@
+warning: type `deflate::Model` is more private than the item `native_stream::Inflater::model`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-run-webp-hash-shift/native_stream.rs:45:5
+   |
+45 |     pub closed spec fn model(&self)->Option<Model>{if self.live{Some(self.cursor.model())}else{None}}
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `native_stream::Inflater::model` is reachable at visibility `pub`
+   |
+note: but type `deflate::Model` is only usable at visibility `pub(crate)`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-run-webp-hash-shift/deflate.rs:36:1
+   |
+36 | pub(super) struct Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `deflate::Model` is more private than the item `native_stream::Inflater::initial`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-run-webp-hash-shift/native_stream.rs:46:5
+   |
+46 |     pub closed spec fn initial(s:Seq<u8>)->Option<Model>{crate::deflate::initial(s,0,s.len() as int)}
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function `native_stream::Inflater::initial` is reachable at visibility `pub`
+   |
+note: but type `deflate::Model` is only usable at visibility `pub(crate)`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-run-webp-hash-shift/deflate.rs:36:1
+   |
+36 | pub(super) struct Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `deflate::Model` is more private than the item `native_stream::Inflater::batch_result`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-run-webp-hash-shift/native_stream.rs:98:5
+   |
+98 |     pub closed spec fn batch_result(&self,s:Seq<u8>,at:usize,bit:usize,end:usize,space:usize,work:usize,last:bool)->Option<(Model,nat)> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `native_stream::Inflater::batch_result` is reachable at visibility `pub`
+   |
+note: but type `deflate::Model` is only usable at visibility `pub(crate)`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-run-webp-hash-shift/deflate.rs:36:1
+   |
+36 | pub(super) struct Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+
+note: verifying module webp (selected functions)
+
+note: function body check: not all errors may have been reported; rerun with a higher value for --multiple-errors to find other potential errors in this function
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-run-webp-hash-shift/webp.rs:12:1
+   |
+12 | pub(super) fn hash(p:[u8;4],cb:usize) -> (r:usize)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: postcondition not satisfied
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-run-webp-hash-shift/webp.rs:13:32
+   |
+13 |     requires 1<=cb<=11,ensures r as int==bucket(p,cb as int),r<wc::cache_size(cb as int),r<2048,
+   |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+64 |     (mixed>>(shift+1)) as usize
+   |     ------------------ at the end of the function body
+
+error: postcondition not satisfied
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-run-webp-hash-shift/webp.rs:13:62
+   |
+13 |     requires 1<=cb<=11,ensures r as int==bucket(p,cb as int),r<wc::cache_size(cb as int),r<2048,
+   |                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+64 |     (mixed>>(shift+1)) as usize
+   |     ------------------ at the end of the function body
+
+note: recommendation not met: value may be out of range of the target type (use `#[verifier::truncate]` on the cast to silence this warning)
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-run-webp-hash-shift/webp.rs:64:5
+   |
+64 |     (mixed>>(shift+1)) as usize
+   |     ^^^^^^^^^^^^^^^^^^
+
+verification results:: 13 verified, 1 errors (partial verification with `--verify-*`)
+error: aborting due to 2 previous errors; 3 warnings emitted
+

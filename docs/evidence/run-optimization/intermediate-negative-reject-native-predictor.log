@@ -1,0 +1,95 @@
+warning: type `deflate::Model` is more private than the item `native_stream::Inflater::model`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/native_stream.rs:45:5
+   |
+45 |     pub closed spec fn model(&self)->Option<Model>{if self.live{Some(self.cursor.model())}else{None}}
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `native_stream::Inflater::model` is reachable at visibility `pub`
+   |
+note: but type `deflate::Model` is only usable at visibility `pub(crate)`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/deflate.rs:36:1
+   |
+36 | pub(super) struct Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `deflate::Model` is more private than the item `native_stream::Inflater::initial`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/native_stream.rs:46:5
+   |
+46 |     pub closed spec fn initial(s:Seq<u8>)->Option<Model>{crate::deflate::initial(s,0,s.len() as int)}
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function `native_stream::Inflater::initial` is reachable at visibility `pub`
+   |
+note: but type `deflate::Model` is only usable at visibility `pub(crate)`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/deflate.rs:36:1
+   |
+36 | pub(super) struct Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `deflate::Model` is more private than the item `native_stream::Inflater::batch_result`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/native_stream.rs:98:5
+   |
+98 |     pub closed spec fn batch_result(&self,s:Seq<u8>,at:usize,bit:usize,end:usize,space:usize,work:usize,last:bool)->Option<(Model,nat)> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `native_stream::Inflater::batch_result` is reachable at visibility `pub`
+   |
+note: but type `deflate::Model` is only usable at visibility `pub(crate)`
+  --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/deflate.rs:36:1
+   |
+36 | pub(super) struct Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+
+note: verifying module native_samples (selected functions)
+
+note: assert_nonlinear_by has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/native_samples.rs:169:17
+    |
+169 |                 assert(j%(ch as int)!=c) by(nonlinear_arith)
+    |                 ^^^^^^
+
+note: assert_nonlinear_by finished in 962 seconds
+   --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/native_samples.rs:169:17
+    |
+169 |                 assert(j%(ch as int)!=c) by(nonlinear_arith)
+    |                 ^^^^^^
+
+error: assert_nonlinear_by: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/native_samples.rs:169:17
+    |
+169 |                 assert(j%(ch as int)!=c) by(nonlinear_arith)
+    |                 ^^^^^^
+
+note: while loop has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/native_samples.rs:129:5
+    |
+129 |     while n<raw.len()/bytes
+    |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+note: while loop finished in 271 seconds
+   --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/native_samples.rs:129:5
+    |
+129 |     while n<raw.len()/bytes
+    |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: while loop: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/native_samples.rs:129:5
+    |
+129 |     while n<raw.len()/bytes
+    |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: postcondition not satisfied
+   --> /run/media/user/58c8d267-db6f-4f2c-ad67-f7da48815b10/Projects/verified-tiff/target/reject-native-predictor/native_samples.rs:105:9
+    |
+105 |           r.is_ok() ==> forall|k:int| 0<=k<raw.len() ==> final(out)@[k]==converted(raw@,row_bytes/bytes,ch,bytes,le,predict,out_le,k),
+    |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+106 |           forall|k:int| raw.len()<=k<old(out).len() ==> final(out)@[k]==old(out)@[k],
+107 | / {
+108 | |     reveal(converted);
+109 | |     if !width_ok_exec(bytes) || ch==0 || ch>64 || row_bytes==0 {return Err(Error::Unsupported);}
+110 | |     let step=ch*bytes;
+...   |
+178 | |     Ok(())
+179 | | }
+    | |_- at the end of the function body
+
+verification results:: 4 verified, 3 errors (partial verification with `--verify-*`)
+error: aborting due to 3 previous errors; 3 warnings emitted
+

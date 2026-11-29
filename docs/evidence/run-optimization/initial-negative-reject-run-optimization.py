@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Semantic rejection gates for independently implemented run optimizations."""
+import argparse, concurrent.futures, hashlib, json, os, pathlib, re, shutil, subprocess
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+# name, file, exact production operation, deliberate defect, module, function,
+# optional anchor limiting a repeated operation to its owning implementation.
+CHANGES=[
+('stored-stream-output','native_stream.rs','output[written]=value;written=written+1;left=left-1;i=i+1;','output[written]=value^1u8;written=written+1;left=left-1;i=i+1;','native_stream','Inflater::pull'),
+('stored-stream-work','native_stream.rs','// Reserve stored bytes once.\n                spend(budget,2*n)?;','// Reserve stored bytes once.\n                spend(budget,n)?;','native_stream','Inflater::pull','if c.mode==1 && c.left>0'),
+('match-segment-output','deflate.rs','copy_byte_run(&self.ring,src,out,base,n,false);','copy_byte_run(&self.ring,src,out,base,n,true);','deflate','Cursor::copy_run'),
+('stored-segment-output','deflate.rs','copy_byte_run(s,self.bits.at,out,base,n,false);','copy_byte_run(s,self.bits.at,out,base,n,true);','deflate','Cursor::copy_run'),
+('stored-byte','deflate.rs','let byte=s[self.bits.at];self.bits.at=self.bits.at+1;self.left=self.left-1;','let byte=s[self.bits.at]^1u8;self.bits.at=self.bits.at+1;self.left=self.left-1;','deflate','Cursor::stored_byte'),
+('ring-destination','deflate.rs','copy_byte_run(bytes,0,&mut self.ring,dst,n,false);','copy_byte_run(bytes,0,&mut self.ring,0,n,false);','deflate','Cursor::append_block'),
+('adler-fold','deflate.rs','self.a=self.a+byte as usize;self.b=self.b+self.a;self.pending=self.pending+1;','self.a=self.a+byte as usize;self.b=self.b;self.pending=self.pending+1;','deflate','Cursor::append_block','fn append_block('),
+('stored-source','deflate.rs','copy_byte_run(s,self.bits.at,out,base,n,false);','copy_byte_run(s,if self.bits.at>0{self.bits.at-1}else{0},out,base,n,false);','deflate','Cursor::copy_run'),
+('stored-advance','deflate.rs','if self.mode==1{self.bits.at=self.bits.at+n;}','if self.mode==1{self.bits.at=self.bits.at;}','deflate','Cursor::copy_run'),
+('fax-inversion','fax_tiff.rs','copy_strip(g,k,pixels,output,f.photo==0);','copy_strip(g,k,pixels,output,f.photo!=0);','fax_tiff','scatter_segment'),
+('jpeg-strip-inversion','jpeg_tiff.rs','copy_strip(g,k,pixels,output,false);','copy_strip(g,k,pixels,output,true);','jpeg_tiff','scatter_segment'),
+('fax-bit-order','fax_bits.rs','let n=if b.lsb!=0 {b.pos%8} else {7-b.pos%8};','let n=if b.lsb==0 {b.pos%8} else {7-b.pos%8};','fax_bits','bit'),
+('webp-order','webp_huffman.rs','symbols[base+rank]=i as u16;','symbols[base+rank]=0;','webp_huffman','ordered'),
+('webp-unused-count','webp_huffman.rs','counts[0]=counts[0]+2328-alphabet;','counts[0]=counts[0];','webp_huffman','Huff::build'),
+('webp-lookahead','webp_huffman.rs','let bit=(look>>(n-1))&1;','let bit=(look>>(n-1))&0;','webp_huffman','Huff::read_window'),
+('webp-hash-shift','webp.rs','(mixed>>shift) as usize','(mixed>>(shift+1)) as usize','webp','hash'),
+('webp-prefix-length','webp_huffman.rs','let length=(entry/4096) as usize;','let length=(entry/4096) as usize+1;','webp_huffman','Huff::read_window'),
+('webp-prefix-symbol','webp_huffman.rs','let found=(entry%4096) as usize;','let found=(entry%4096) as usize+1;','webp_huffman','Huff::read_window'),
+('rgba-last-byte','native_rgba.rs','dest[d+3]=if le {a} else {r};','dest[d+3]=0;','native_rgba','row'),
+('rgba-exact-fit','native_rgba.rs','if n>raw.len()/stride||n>out.len()/4','if n>=raw.len()/stride||n>out.len()/4','native_rgba','row'),
+('span-mirror','adapter_geometry.rs','let p=if fx {n-1-i} else {i};','let p=if fx {i} else {i};','adapter_geometry','span_pixel'),
+('packbits-repeat','lib.rs','fill_byte_run(out,base,n,s[self.data]);','fill_byte_run(out,base,n,0);','','PbCursor::take'),
+('packbits-literal','lib.rs','else {copy_byte_run(s,self.data,out,base,n,false);self.data=self.data+n;}','else {copy_byte_run(s,self.data,out,base,n,true);self.data=self.data+n;}','','PbCursor::take'),
+('packbits-advance','lib.rs','self.data=self.data+n;','self.data=self.data;','','PbCursor::take'),
+('fill-value','lib.rs','out[base+i]=value;i=i+1;','out[base+i]=0;i=i+1;','','fill_byte_run'),
+('lzw-tail-reject','lib.rs','if produced==needed && table.prev!=256 && bits.at_tail(){return Ok(());}','if produced==needed && table.prev!=256 && bits.at_tail(){return Err(Error::Invalid);}','','lz_decode_once'),
+('lzw-tail-premature','lib.rs','if produced==needed && table.prev!=256 && bits.at_tail(){return Ok(());}','if table.prev!=256 && bits.at_tail(){return Ok(());}','','lz_decode_once'),
+('lzw-literal','lib.rs','if code<256{output[produced]=code as u8;}','if code<256{output[produced]=0;}','','lz_decode_once'),
+('lzw-position','lib.rs','positions[next]=previous_start as u32;','positions[next]=produced as u32;','','lz_decode_once'),
+('lzw-special-tail','lib.rs','output[produced+old_len]=output[previous_start];','output[produced+old_len]=0;','','lz_decode_once'),
+('lzw-copy','lib.rs','dest.copy_from_slice(source);','dest.copy_from_slice(source);if n>0{dest[0]=dest[0]^1u8;}','','lz_copy','fn lz_copy('),
+('lzw-skip-length','native_stream.rs','else{self.table.data(c,self.legacy)}','else{let n=self.table.data(c,self.legacy)?;Ok(n-1)}','native_stream','Lzw::skip'),
+('lzw-copy-prefix','lib.rs','dest.copy_from_slice(source);','dest.copy_from_slice(source);if dst>0{prefix[dst-1]=0;}','','lz_copy','fn lz_copy('),
+('lzw-needed-frame','lib.rs','if n>needed-produced{return Err(Error::Invalid);}','if n>needed-produced{if needed<output.len(){output[needed]=0;}return Err(Error::Invalid);}','','lz_decode_once'),
+('jpeg-prefix-length','jpeg_huffman.rs','let entry=n*256+value;','let entry=(n+1)*256+value;','jpeg_huffman','prefix_entry'),
+('jpeg-prefix-symbol','jpeg_huffman.rs','let symbol=(entry%256) as u8;','let symbol=((entry%256) as u8)^1u8;','jpeg_huffman','decode_fast'),
+('jpeg-equal-buffer','jpeg_bits.rs','if n<=b.left{','if n<b.left{','jpeg_bits','read_fast'),
+('jpeg-huffman-stuffing','jpeg_huffman.rs','return Ok((symbol,next));','return Ok((symbol,Bits{at:if next.byte==255 && next.at>0{next.at-1}else{next.at},..next}));','jpeg_huffman','decode_fast'),
+('jpeg-amplitude','jpeg_bits.rs','return Ok((value,Bits{left:b.left-n,..b}));','return Ok((value^1usize,Bits{left:b.left-n,..b}));','jpeg_bits','read_fast'),
+('jpeg-amplitude-stuffing','jpeg_bits.rs','return Ok((prefix*factor+tail,Bits{at:b.at+advance,byte,left:8-take,..b}));','return Ok((prefix*factor+tail,Bits{at:b.at+1,byte,left:8-take,..b}));','jpeg_bits','read_fast'),
+('jpeg-captured-sample','jpeg_scan.rs','output[i*64+j]=values[j];j=j+1;','output[i*64+j]=values[j]^1u8;j=j+1;','jpeg_scan','decode_checked','fn decode_checked('),
+('jpeg-captured-ending','jpeg_scan.rs','if c.end(s,legacy){Ok(())}else{Err(Error::Invalid)}','Ok(())','jpeg_scan','decode_checked','fn decode_checked('),
+('jpeg-captured-reject','jpeg.rs','if capture{js::decode_checked(s,v,bits,count,legacy,scratch)?;}','if capture{return Err(Error::Invalid);}','jpeg','prepare_into'),
+('float-plane','native_fp.rs','let plane=if out_le{bytes-1-r}else{r};','let plane=r;','native_fp','unshuffle'),
+('word-byte-store','native_samples.rs','if bytes==1 {out[at]=(v%256) as u8;return;}','if bytes==1 {out[at]=0;return;}','native_samples','store'),
+]
+
+def mutated(change):
+ name,file,before,after,module,function,*anchor=change
+ source=(ROOT/'src'/file).read_text();start=source.index(anchor[0]) if anchor else 0
+ tail=source[start:]
+ assert tail.count(before)==1,(name,'mutation target count',tail.count(before))
+ return source[:start]+tail.replace(before,after,1)
+
+def hashes():
+ return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT/'src').glob('*.rs'))}
+
+def main():
+ parser=argparse.ArgumentParser();parser.add_argument('--only',action='append',default=[]);parser.add_argument('--check-targets',action='store_true')
+ parser.add_argument('--resume',action='store_true');parser.add_argument('--jobs',type=int,default=int(os.environ.get('VTIFF_REJECT_JOBS','1')));args=parser.parse_args()
+ assert 1<=args.jobs<=4
+ assert len(CHANGES)==45
+ selected=[c for c in CHANGES if not args.only or c[0] in args.only]
+ assert len(selected)==len(args.only) if args.only else len(selected)==45
+ for c in selected:mutated(c)
+ if args.check_targets:print(f'{len(selected)} unique semantic mutation targets');return
+ initial=hashes();results=[];receipt=ROOT/'target/run-optimization-gates.json'
+ inputs={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in
+  [ROOT/'toolchain-lock.json',pathlib.Path(__file__),ROOT/'scripts/verus-core.py',
+   *sorted((ROOT/'trusted-float/src').glob('*.rs')),*sorted((ROOT/'trusted-simd/src').glob('*.rs'))]}
+ if args.resume and receipt.exists():
+  saved=json.loads(receipt.read_text())
+  assert saved['core_sources_sha256']==initial and saved['inputs_sha256']==inputs,'Resume sources changed; rerun without --resume.'
+  for result in saved['results']:
+   log=ROOT/'target'/('reject-run-'+result['name']+'.log')
+   assert hashlib.sha256(log.read_bytes()).hexdigest()==result['log_sha256'],result['name']
+   if result['name'] in {c[0] for c in selected}:results.append(result)
+ def save():
+  assert initial==hashes(),'Sources changed during the rejection run; rerun on the final source.'
+  ordered=sorted(results,key=lambda r:next(i for i,c in enumerate(CHANGES) if c[0]==r['name']))
+  temp=receipt.with_suffix('.tmp')
+  with temp.open('w') as out:
+   out.write(json.dumps({'core_sources_sha256':initial,'inputs_sha256':inputs,'results':ordered,'complete':len(ordered)==45},indent=2)+'\n');out.flush();os.fsync(out.fileno())
+  temp.replace(receipt)
+  fd=os.open(receipt.parent,os.O_RDONLY)
+  try:os.fsync(fd)
+  finally:os.close(fd)
+ def run(c):
+  name,file,_,_,module,function,*_=c;dest=ROOT/'target'/('reject-run-'+name)
+  shutil.copytree(ROOT/'src',dest,dirs_exist_ok=True);(dest/file).write_text(mutated(c))
+  log=ROOT/'target'/('reject-run-'+name+'.log')
+  command=[os.environ['VERUS'],'--crate-type','lib','--triggers-mode','silent','--rlimit','100']
+  command+=['--verify-only-module',module] if module else ['--verify-root']
+  command+=['--verify-function',function,str(dest/'lib.rs')]
+  with log.open('w') as out:
+   result=subprocess.run(command,cwd=ROOT,stdout=out,stderr=subprocess.STDOUT)
+   out.flush();os.fsync(out.fileno())
+  report=log.read_text();assert result.returncode!=0 and not re.search(r'resource limit(?:\s+\(rlimit\))?\s+exceeded',report,re.I) and any(reason in report for reason in ['postcondition not satisfied','invariant not satisfied','assertion failed']),(name,report)
+  return {'name':name,'exit_code':result.returncode,'log_sha256':hashlib.sha256(log.read_bytes()).hexdigest()}
+ done={r['name'] for r in results}
+ with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+  pending=[pool.submit(run,c) for c in selected if c[0] not in done]
+  for future in concurrent.futures.as_completed(pending):
+   result=future.result();results.append(result);save()
+   print('Run optimization gate: rejected broken '+result['name'],flush=True)
+ save()
+if __name__=='__main__':main()

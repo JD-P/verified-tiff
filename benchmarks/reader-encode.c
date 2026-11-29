@@ -74,9 +74,12 @@ int main(int argc, char **argv) {
           }
       uint32_t index =
           tiled ? TIFFComputeTile(t, x0, y0, 0, 0) : TIFFComputeStrip(t, y0, 0);
-      assert((tiled ? TIFFWriteEncodedTile(t, index, block, (tmsize_t)n)
-                    : TIFFWriteEncodedStrip(t, index, block, (tmsize_t)n)) ==
-             (tmsize_t)n);
+      /* Strips contain only real rows, including an odd-height final strip.
+         Tiles retain their full padded extent. */
+      size_t used = tiled ? n : stride * (h - y0 < bh ? h - y0 : bh);
+      assert((tiled ? TIFFWriteEncodedTile(t, index, block, (tmsize_t)used)
+                    : TIFFWriteEncodedStrip(t, index, block, (tmsize_t)used)) ==
+             (tmsize_t)used);
     }
   free(block);
   TIFFClose(t);

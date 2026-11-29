@@ -15,6 +15,12 @@ This feature changes only dispatch in the trusted dependency; both branches
 of the same decoder implementation are checked by Verus. ARM/32-bit x86
 execution is not established by forced-scalar testing on x86-64.
 
+The later [PinePhone run](arm.md#pinephone-execution-evidence) executes the
+existing scalar implementation on actual aarch64/musl hardware. Its dispatch
+test explicitly rejects SSE2 availability there. The primitive oracle retains
+upstream's C DSP for wide-coefficient comparisons; full-image libwebp oracles
+keep native dispatch. The decoder and audited SIMD boundary sources are unchanged.
+
 ## Trusted operations
 
 `trusted-simd/src/lib.rs` declares eleven fixed-size integer operation contracts

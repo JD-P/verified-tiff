@@ -1,0 +1,5 @@
++ apk verify /home/user/Projects/verified-tiff/.tools/z3-apk/z3-4.16.0-r1.apk
+/home/user/Projects/verified-tiff/.tools/z3-apk/z3-4.16.0-r1.apk: OK
++ apk extract --no-chown --destination /home/user/Projects/verified-tiff/.tools/z3-apk/extract-neodiyg5 /home/user/Projects/verified-tiff/.tools/z3-apk/z3-4.16.0-r1.apk
+Extracting /home/user/Projects/verified-tiff/.tools/z3-apk/z3-4.16.0-r1.apk...
+Z3 version 4.16.0 - 64 bit

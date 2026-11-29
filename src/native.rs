@@ -61,8 +61,22 @@ pub fn decode(s:&[u8],codec:u16,stride:usize,needed:usize,cap:usize,
                 forall|k:int| 0<=k<i ==> output@[k]==pb_byte(s@,0,s.len() as int,k),
                 forall|k:int| needed<=k<output.len() ==> output@[k]==old(output)@[k],
             decreases needed-i,
-        {let byte=cursor.next(s);output[i]=byte;i=i+1;}
+        {
+            let ghost base=i;let ghost before_output=output@;
+            let n=cursor.take(s,output,i,needed-i);i=i+n;
+            assert forall|k:int|0<=k<i implies output@[k]==pb_byte(s@,0,s.len() as int,k) by{
+                if k<base{
+                    assert(output@[k]==before_output[k]);
+                    assert(before_output[k]==pb_byte(s@,0,s.len() as int,k));
+                }else{
+                    assert(output@[base as int+(k-base)]==pb_byte(s@,0,s.len() as int,base as int+(k-base)));
+                }
+            };
+        }
         assert forall|k:int| 0<=k<needed implies output@[k]==decoded_byte(s@,codec,cap,k) by {}
+    } else if codec==5 && needed<=u32::MAX as usize {
+        lz_decode_once(s,needed,output)?;
+        assert forall|k:int|0<=k<needed implies output@[k]==decoded_byte(s@,codec,cap,k) by {};
     } else if codec==5 {
         let mut probe=Budget {remaining:s.len()};
         lz_validate(s,0,s.len(),needed,&mut probe)?;

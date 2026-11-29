@@ -59,6 +59,11 @@ flags or custom compilation replacing those semantics are outside this contract.
 Other architectures require validating these assumptions before claiming the
 same assurance. Parsing and integer-only codecs do not use this new boundary.
 
+The [PinePhone execution receipt](arm.md#pinephone-execution-evidence) adds
+aarch64/musl software-reference differential tests under the default floating
+environment and pinned Rust 1.98.1. The five primitive bodies remain trusted;
+this execution evidence adds no proof of those bodies or changed assumption.
+
 ## Verification and audit
 
 The user authorized this trust-boundary change on 2026-10-15. The former blanket

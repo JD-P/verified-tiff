@@ -15,6 +15,8 @@ if not cmake:
     if not cmake.exists():
         with (target/'cmake-install.log').open('w') as log:subprocess.run([sys.executable,'-m','pip','install','--target',str(tools/'cmake'),'cmake=='+lock['cmake']],stdout=log,stderr=subprocess.STDOUT,check=True)
 build=target/'lerc-reference'
-for name,args in [('configure',['-S',str(source),'-B',str(build),'-DCMAKE_BUILD_TYPE=Release','-DBUILD_SHARED_LIBS=ON']),('build',['--build',str(build),'-j4'])]:
+# The native model rounds multiplication and addition separately. Keep the
+# independent reference on that evaluation policy on ARM as well as x86.
+for name,args in [('configure',['-S',str(source),'-B',str(build),'-DCMAKE_BUILD_TYPE=Release','-DBUILD_SHARED_LIBS=ON','-DCMAKE_C_FLAGS=-ffp-contract=off','-DCMAKE_CXX_FLAGS=-ffp-contract=off']),('build',['--build',str(build),'-j4'])]:
     with (target/f'lerc-reference-{name}.log').open('w') as log:subprocess.run([str(cmake),*args],stdout=log,stderr=subprocess.STDOUT,check=True)
 print(f'LERC {version} test reference: {build}/libLerc.so; no production linkage')

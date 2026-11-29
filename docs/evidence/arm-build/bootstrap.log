@@ -1,0 +1,9 @@
+Host: aarch64-unknown-linux-musl; Rust 1.98.1
+info: syncing channel updates for 1.98.1-aarch64-unknown-linux-musl
+
+  1.98.1-aarch64-unknown-linux-musl unchanged - rustc 1.98.1 (48a229cea 2026-09-01)
+
+info: checking for self-update (current version: 1.29.1)
+Build toolchain ready. Run bash scripts/build.sh.
+Proofs have NOT been run: the pinned Verus binary requires Linux x86-64/glibc.
+Run bash scripts/verify.sh on that host to check the unchanged core.

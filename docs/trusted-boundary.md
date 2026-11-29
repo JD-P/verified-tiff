@@ -1,5 +1,23 @@
 # Trusted boundary
 
+[ARM build tooling](arm.md) compiles these same audited sources on aarch64.
+Native [Verus source builds](arm.md#native-verus) retain the pinned compiler,
+solver and vstd versions. ARM build and differential-test results are execution
+evidence, not a new proof of the trusted primitive bodies. The aarch64/musl
+source-build route uses the SHA-256-pinned, signature-checked Alpine Z3 package
+instead of the solver bundled with the x86-64 release.
+
+The [run optimizations](run-optimization.md) add no trusted operation or native
+codec dependency. Prefix tables are derived from checked input; original
+independent models remain the reference. Exact-copy LZW preserves the suffix on
+error; JPEG combined decode protects caller output on every failure. Ordinary
+Rust adapter staging, allocation, color presentation and I/O composition retain
+their residual boundary.
+The [run evidence](evidence/run-optimization/summary.json) pins both imported
+boundaries and the current decoder sources. Its ARM execution, full proof,
+negative checks and C sanitizer results do not prove the trusted primitive
+bodies or end-to-end C/FFI composition.
+
 The [adapter proof extension](adapter-proofs.md) moves local metadata, geometry,
 window, accounting, output-initialization and color-index decisions into checked
 executable code. It adds no project assumptions. C pointer validity, ownership

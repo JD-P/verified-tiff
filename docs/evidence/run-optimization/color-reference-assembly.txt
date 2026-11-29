@@ -1,0 +1,25 @@
+
+.tools/tiff-4.7.1/libtiff/tif_luv.o:     file format elf64-littleaarch64
+
+
+Disassembly of section .text:
+
+0000000000002b00 <LogL10toY>:
+    2b00:	35000060 	cbnz	w0, 2b0c <LogL10toY+0xc>
+    2b04:	2f00e400 	movi	d0, #0x0
+    2b08:	d65f03c0 	ret
+    2b0c:	1e620000 	scvtf	d0, w0
+    2b10:	1e6c101e 	fmov	d30, #5.000000000000000000e-01
+    2b14:	90000000 	adrp	x0, 0 <Luv32toLuv48>
+			2b14: R_AARCH64_ADR_PREL_PG_HI21	.rodata.cst8+0xb0
+    2b18:	fd40001f 	ldr	d31, [x0]
+			2b18: R_AARCH64_LDST64_ABS_LO12_NC	.rodata.cst8+0xb0
+    2b1c:	90000000 	adrp	x0, 0 <Luv32toLuv48>
+			2b1c: R_AARCH64_ADR_PREL_PG_HI21	.rodata.cst8+0xb8
+    2b20:	1e7e281e 	fadd	d30, d0, d30
+    2b24:	fd400000 	ldr	d0, [x0]
+			2b24: R_AARCH64_LDST64_ABS_LO12_NC	.rodata.cst8+0xb8
+    2b28:	1e7f0bdf 	fmul	d31, d30, d31
+    2b2c:	1e603be0 	fsub	d0, d31, d0
+    2b30:	14000000 	b	0 <exp>
+			2b30: R_AARCH64_JUMP26	exp

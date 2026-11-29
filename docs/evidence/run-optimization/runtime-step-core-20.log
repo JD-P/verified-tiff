@@ -1,0 +1,7 @@
+..
+----------------------------------------------------------------------
+Ran 2 tests in 43.493s
+
+OK
+LERC edge/depth cases: 32 exact sample comparisons
+LERC: 864 upstream encoded/decoded cases matched exact native samples and masks

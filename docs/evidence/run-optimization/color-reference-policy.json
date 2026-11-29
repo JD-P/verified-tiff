@@ -1,0 +1,9 @@
+{
+  "before_after_exact": true,
+  "reference_exact": true,
+  "cases": 4096,
+  "output_bytes": 258048,
+  "output_sha256": "af2282c08c59607dde2f80693a16d393343cda5f6924be2b6e799b4015e39ce8",
+  "reference_flags": "-g -O2 -ffp-contract=off -Wall -W",
+  "reason": "GNU-mode ARM FMA contraction in the initial reference; the C11 production helper uses separate rounding."
+}

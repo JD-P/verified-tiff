@@ -38,6 +38,13 @@ class JPEG(unittest.TestCase):
             opts=dict(profile,w=w,h=h,mode=mode,optimize=mode=='self')
             with self.subTest(options=opts):self.check(opts);n+=1
         print(f'JPEG edge/optimized-table matrix: {n}')
+    def test_prefix_tables_large_single_scan_stuffing_and_restarts(self):
+        # Every scan has well over 64 coefficient blocks, so the reusable
+        # short-code tables are active. The writer supplies independent pixels.
+        for profile,mode,restart,quality in itertools.product([dict(ch=1,hs=1,vs=1),dict(ch=3,hs=2,vs=2),dict(ch=3,hs=4,vs=1)],['self','shared'],[0,7],[30,95]):
+            options=dict(profile,w=129,h=131,strip_rows=131,mode=mode,restart=restart,quality=quality,optimize=mode=='self',seed=29)
+            with self.subTest(options=options):self.check(options)
+
     def test_original_fixtures(self):
         names=['quad-tile.jpg.tiff','ojpeg_chewey_subsamp21_multi_strip.tiff','ojpeg_zackthecat_subsamp22_single_strip.tiff','ojpeg_single_strip_no_rowsperstrip.tiff']
         report=[]

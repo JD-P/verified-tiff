@@ -1,0 +1,12 @@
+test_all_truncations_and_strict_trailing_policy (__main__.Zstandard.test_all_truncations_and_strict_trailing_policy) ... ok
+test_checksum_content_size_reserved_and_dictionary (__main__.Zstandard.test_checksum_content_size_reserved_and_dictionary) ... ok
+test_deterministic_mutations_match_reference_when_accepted (__main__.Zstandard.test_deterministic_mutations_match_reference_when_accepted) ... ok
+test_independent_literal_and_table_streams (__main__.Zstandard.test_independent_literal_and_table_streams) ... ok
+test_pinned_reference_matrix (__main__.Zstandard.test_pinned_reference_matrix) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 15.424s
+
+OK
+Zstandard mutations: 1500, accepted comparisons: 117
+Zstandard: 260 reference-encoded frames, all block/literal/table modes exercised

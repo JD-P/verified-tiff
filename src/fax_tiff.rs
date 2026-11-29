@@ -305,6 +305,19 @@ fn scatter_segment(f:jf::Format,k:usize,pixels:&[u8],output:&mut [u8]) -> (r:Res
         forall|q:int| f.output<=q<old(output).len() ==> final(output)@[q]==old(output)@[q],
 {
     let g=make_fax_geometry(f);
+    if !f.tiled{
+        proof{
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse((f.w as int)-1,f.w as int,0,(f.w as int)-1);
+            strip_rows_value(g,k as int);
+        }
+        assert(f.across==1);
+        assert(f.segments as int==(f.h as int-1)/(f.bh as int)+1) by(nonlinear_arith)
+            requires f.segments as int==f.across as int*((f.h as int-1)/(f.bh as int)+1),f.across==1;
+        assert(strip_rows(g,k as int)==seg::rows(f,k as int));
+        assert(pixels.len()==strip_rows(g,k as int)*g.width*g.channels) by(nonlinear_arith)
+            requires pixels.len()==f.bw as int*seg::rows(f,k as int),g.width==f.bw,g.channels==1,strip_rows(g,k as int)==seg::rows(f,k as int);
+        copy_strip(g,k,pixels,output,f.photo==0);return Ok(());
+    }
     assert(f.bw as int*1usize<=65536) by(nonlinear_arith) requires f.bw<=65536,1usize<=3;
     let stride=f.bw*1usize;let mut i=0usize;
     while i<pixels.len()

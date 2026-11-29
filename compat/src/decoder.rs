@@ -66,7 +66,7 @@ impl Handle{
             let count=product(m.bw,rows)?;let mut pixels=Buf::zeros(count,self.limits.max_output,mem)?;
             verified_tiff::native_rle::decode(&encoded,m.bw,rows,m.fill==2,&mut pixels,budget).map_err(err)?;
             let mut out=Buf::zeros(needed,self.limits.max_output,mem)?;
-            for y in 0..rows{for x in 0..m.bw{out[y*row+x/8]|=(pixels[y*m.bw+x]/255)<<(7-x%8);}}out
+            pack_bilevel(&pixels,m.bw,rows,false,&mut out)?;out
         }else{self.special(k,&encoded,budget)?};
         if output.len()!=needed{return Err((NOTIMPL,"special codec native layout mismatch"));}
         Ok(output)
@@ -202,6 +202,7 @@ impl Handle{
     fn special(&mut self,k:usize,encoded:&[u8],budget:&mut Budget)->R<Buf<u8>>{
         if !matches!(self.meta.compression,3|4|6|7|50001|34676){return Err((NOTIMPL,"compression not implemented"));}
         let source=self.synthetic(k,encoded,budget)?;
+        if matches!(self.meta.compression,6|7){if let Some(pixels)=self.jpeg_combined(k,&source,budget)?{return Ok(pixels);}}
         let image=inspect_raster(&source,0,&self.limits,budget).map_err(err)?;
         let mut pixels=Buf::zeros(image.output_len(),self.limits.max_output,&self.source.mem)?;
         let mut scratch=Buf::zeros(image.scratch_len(),self.limits.max_output,&self.source.mem)?;
@@ -210,7 +211,7 @@ impl Handle{
         if m.bits==1{
             let rows=m.segment_rows(k)?;let row=m.row_bytes(m.bw)?;
             let mut out=Buf::zeros(product(row,rows)?,self.limits.max_output,&self.source.mem)?;
-            for y in 0..rows{for x in 0..m.bw{let v=pixels[y*m.bw+x]/255;let v=if m.photo==0{1-v}else{v};out[y*row+x/8]|=v<<(7-x%8);}}Ok(out)
+            pack_bilevel(&pixels,m.bw,rows,m.photo==0,&mut out)?;Ok(out)
         }else if m.compression==34676 && !self.logluv16{
             let mut out=Buf::zeros(product(pixels.len(),2)?,self.limits.max_output,&self.source.mem)?;
             for (p,q) in pixels.chunks_exact(6).zip(out.chunks_exact_mut(12)){
@@ -229,6 +230,23 @@ impl Handle{
             let mut out=Buf::zeros(pixels.len(),self.limits.max_output,&self.source.mem)?;
             ns::convert(&pixels,m.row_bytes(m.bw)?,m.ch,2,true,false,false,&mut out).map_err(err)?;Ok(out)
         }else{Ok(pixels)}
+    }
+    fn jpeg_combined(&self,k:usize,source:&[u8],budget:&mut Budget)->R<Option<Buf<u8>>>{
+        let rows=self.meta.segment_rows(k)?;let m=&self.meta;
+        let buffers=(||->R<(Buf<u8>,Buf<u8>)>{
+            let n=product(product(m.bw,rows)?,m.ch)?;
+            let columns=(m.bw-1)/8+1;let lines=(rows-1)/8+1;
+            let blocks=product(columns.checked_add(3).ok_or((LIMIT,"JPEG scratch extent"))?,lines.checked_add(3).ok_or((LIMIT,"JPEG scratch extent"))?)?;
+            let samples=product(product(blocks,m.ch)?,64)?;
+            let scratch=samples.checked_add(n).ok_or((LIMIT,"JPEG scratch estimate"))?.min(self.limits.max_output);
+            Ok((Buf::zeros(n,self.limits.max_output,&self.source.mem)?,Buf::zeros(scratch,self.limits.max_output,&self.source.mem)?))
+        })();
+        let Ok((mut pixels,mut scratch))=buffers else{return Ok(None);};
+        match verified_tiff::decode_jpeg_into(source,0,&self.limits,&mut pixels,&mut scratch,budget){
+            Ok(image) if image.output_len()==pixels.len()=>Ok(Some(pixels)),
+            Ok(_)|Err(Error::OutputTooSmall)=>Ok(None),
+            Err(e)=>Err(err(e)),
+        }
     }
     fn synthetic(&mut self,k:usize,encoded:&[u8],budget:&mut Budget)->R<Buf<u8>>{
         let first_offset=self.meta.offsets.get(&mut self.source,0)?;
@@ -305,11 +323,22 @@ impl Handle{
 
 // Presentation-only byte expansion, in the same unverified adapter boundary
 // as palette selection and the former scalar packed-pixel conversion.
+#[inline(always)]
+fn packed_chunks<const N:usize>(bytes:&[u8],table:&[[u8;32];256],out:&mut[u8]){
+    for (value,dest) in bytes.iter().zip(out.chunks_exact_mut(N)){dest.copy_from_slice(&table[*value as usize][..N]);}
+}
 fn packed_rgba_row(data:&[u8],start:usize,n:usize,bits:usize,table:&[[u8;32];256],reverse:bool,out:&mut[u8]){
     let per=8/bits;let mut x=0;
     if !reverse{
         while x<n&&(start+x)%per!=0{let p=start+x;let j=p%per*4;out[x*4..x*4+4].copy_from_slice(&table[data[p/per] as usize][j..j+4]);x+=1;}
-        while n-x>=per{let p=start+x;out[x*4..(x+per)*4].copy_from_slice(&table[data[p/per] as usize][..per*4]);x+=per;}
+        let count=(n-x)/per;
+        let src=&data[(start+x)/per..(start+x)/per+count];let target=&mut out[x*4..(x+count*per)*4];
+        match bits{
+            1=>packed_chunks::<32>(src,table,target),2=>packed_chunks::<16>(src,table,target),
+            4=>packed_chunks::<8>(src,table,target),8=>packed_chunks::<4>(src,table,target),
+            _=>{for (value,dest) in src.iter().zip(target.chunks_exact_mut(per*4)){dest.copy_from_slice(&table[*value as usize][..per*4]);}},
+        }
+        x+=count*per;
     }
     while x<n{let p=start+x;let j=p%per*4;let to=if reverse{n-1-x}else{x}*4;out[to..to+4].copy_from_slice(&table[data[p/per] as usize][j..j+4]);x+=1;}
 }
@@ -318,13 +347,13 @@ fn rgba_row(raw:&[u8],n:usize,ch:usize,bits:usize,rgb:bool,invert:bool,alpha:Opt
     let le=cfg!(target_endian="little");let a=alpha.map_or(ch,|(a,_)|a);let premul=rgb&&alpha.is_some_and(|(_,kind)|kind==2);
     // Constant layout arguments specialize the hot loops; unusual extra-channel
     // layouts use the same proved kernel with a dynamic stride.
-    let r=match (bits,ch,rgb,invert,a){
-        (8,3,true,false,3)=>row(raw,n,3,false,true,false,3,false,le,reverse,out),
-        (8,4,true,false,3)=>row(raw,n,4,false,true,false,3,premul,le,reverse,out),
-        (8,1,false,false,1)=>row(raw,n,1,false,false,false,1,false,le,reverse,out),
-        (8,1,false,true,1)=>row(raw,n,1,false,false,true,1,false,le,reverse,out),
-        (16,3,true,false,3)=>row(raw,n,3,true,true,false,3,false,le,reverse,out),
-        (16,1,false,false,1)=>row(raw,n,1,true,false,false,1,false,le,reverse,out),
+    let r=match (bits,ch,rgb,invert,a,reverse){
+        (8,3,true,false,3,false)=>row(raw,n,3,false,true,false,3,false,le,false,out),
+        (8,4,true,false,3,false)=>row(raw,n,4,false,true,false,3,premul,le,false,out),
+        (8,1,false,false,1,false)=>row(raw,n,1,false,false,false,1,false,le,false,out),
+        (8,1,false,true,1,false)=>row(raw,n,1,false,false,true,1,false,le,false,out),
+        (16,3,true,false,3,false)=>row(raw,n,3,true,true,false,3,false,le,false,out),
+        (16,1,false,false,1,false)=>row(raw,n,1,true,false,false,1,false,le,false,out),
         _=>row(raw,n,ch,bits==16,rgb,invert,a,premul,le,reverse,out),
     };r.map_err(err)
 }
@@ -355,5 +384,44 @@ impl Builder{
         for (i,(key,kind,count,v)) in self.tags[..self.n].iter().enumerate(){let p=10+12*i;
             self.bytes[p..p+2].copy_from_slice(&if self.le{key.to_le_bytes()}else{key.to_be_bytes()});self.bytes[p+2..p+4].copy_from_slice(&if self.le{kind.to_le_bytes()}else{kind.to_be_bytes()});self.bytes[p+4..p+8].copy_from_slice(&if self.le{count.to_le_bytes()}else{count.to_be_bytes()});self.bytes[p+8..p+12].copy_from_slice(v);
         }Ok(self.bytes)
+    }
+}
+
+// Set bit 7-i exactly when sample i is 255, including non-binary inputs.
+#[inline(always)]
+fn pack8(g:&[u8])->u8{
+    let x=u64::from_le_bytes([g[0],g[1],g[2],g[3],g[4],g[5],g[6],g[7]]);
+    const LOW:u64=0x7f7f7f7f7f7f7f7f;
+    let m=!x;let high=!(((m&LOW)+LOW)|m|LOW);
+    ((high>>7).wrapping_mul(0x8040201008040201)>>56) as u8
+}
+fn pack_bilevel(pixels:&[u8],width:usize,rows:usize,invert:bool,out:&mut[u8])->R<()>{
+    if width==0{return Err((INVALID,"empty bilevel row"));}
+    let stride=(width-1)/8+1;
+    if pixels.len()!=product(width,rows)?||out.len()<product(stride,rows)?{return Err((INVALID,"bilevel buffer extent"));}
+    for (source,dest) in pixels.chunks_exact(width).zip(out.chunks_exact_mut(stride)){
+        for (g,d) in source.chunks_exact(8).zip(dest.iter_mut()){
+            let v=pack8(g);*d=if invert{!v}else{v};
+        }
+        let tail=width%8;
+        if tail!=0{
+            let mut v=0;for i in 0..tail{let bit=(source[width-tail+i]==255) as u8;v|=(bit^(invert as u8))<<(7-i);}
+            dest[stride-1]=v;
+        }
+    }
+    Ok(())
+}
+#[cfg(test)]
+mod packing_tests{
+    use super::*;
+    #[test]
+    fn every_sample_value_and_tail_matches_exact_white_predicate(){
+        for lane in 0..8{for v in 0..=255{let mut a=[255;8];a[lane]=v;let expected=(0..8).fold(0u8,|b,i|b|(((a[i]==255) as u8)<<(7-i)));assert_eq!(pack8(&a),expected);}}
+        for width in 1..=31{for invert in [false,true]{
+            let pixels:Vec<_>=(0..width*3).map(|i|[0,1,254,255][i%4]).collect();let stride=(width+7)/8;let mut actual=vec![0xa5;stride*3];
+            pack_bilevel(&pixels,width,3,invert,&mut actual).unwrap();let mut expected=vec![0;actual.len()];
+            for y in 0..3{for x in 0..width{expected[y*stride+x/8]|=((((pixels[y*width+x]==255)^invert) as u8)<<(7-x%8));}}
+            assert_eq!(actual,expected);
+        }}
     }
 }

@@ -7,8 +7,11 @@ Use at your own risk.**
 This is an attempt at a formally verified replacement library for
 [libtiff](https://en.wikipedia.org/wiki/LibTIFF) written in
 [Rust](https://rust-lang.org/) and [Verus](https://www.cs.cmu.edu/~csd-phd-blog/2023/rust-verification-with-verus/).
-It is currently about 5x slower than the C libtiff, but can presumably be brought
-up to parity with further optimization of either the library itself or Verus.
+The previous x86-64 benchmark was about 5x slower than C libtiff.
+The independently implemented run optimizations are 1.69× faster than the local
+baseline across 95 main decode workloads on the PinePhone, using the geometric
+mean of measured ratios. The optimized reader takes about 3.05× libtiff's time
+on that population. Results from different CPUs should not be compared as a speedup.
 I have minimal experience with Rust and zero experience with Verus, so I'm left
 in the strange position of having this artifact but not really knowing if it's any
 good or not. I guess I'll find out.
@@ -26,11 +29,60 @@ improvements, hardening, bug fixes and test coverage (especially in the C shim,
 which is currently the weak point of the whole library), and implementing more of
 the libtiff API. My goal is to eventually reach full parity with the C libtiff.
 
-The library is about 5x slower overall, but it's uneven and some parts of it are
-slower than others, you can consult the benchmark numbers below to get a sense
-of whether you'd like to try this or not:
+Performance varies considerably by codec and operation. The historical
+benchmark below records the reader before the run optimizations; see
+[the current ARM report](docs/evidence/run-optimization/performance-report.md)
+for all 116 measured workloads and [the optimization notes](docs/run-optimization.md)
+for validation status.
 
-## Full Benchmark
+## Current ARM benchmark
+
+The 2026-10-22 comparison rebuilt the trusted local baseline and optimized reader
+on the same PinePhone. Seven shuffled serial batches per workload were pinned to
+one CPU. Every before/after output byte matched, including JPEG.
+
+| Population | Workloads | Baseline/final time | Final/libtiff time |
+| --- | ---: | ---: | ---: |
+| Main decode operations | 95 | 1.687× | 3.053× |
+| All decode operations | 106 | 1.736× | 2.995× |
+| All workloads, including metadata | 116 | 1.713× | 2.517× |
+
+Ratios are geometric means; baseline/final above one means an improvement.
+No measured workload slowed by more than 10%, and none increased median peak RSS
+by more than 0.5 MiB. All individual results, including smaller slowdowns, are in
+the linked report. Against independent libtiff, 114 outputs matched exactly and
+two JPEG outputs differed by at most one channel value.
+
+## Building on ARM Linux
+
+On aarch64 Linux, including a PinePhone running postmarketOS:
+
+```bash
+python3 scripts/bootstrap.py
+bash scripts/build.sh
+target/release/verified-tiff input.tif output.pnm
+# Optional libtiff-compatible C reader:
+bash scripts/build-compat.sh
+```
+
+The bootstrap installs the pinned Rust toolchain locally under `.tools`, with
+glibc and musl ARM hosts supported. The CLI is `target/release/verified-tiff`;
+the C library is `target/compat/libtiff.so.6`. See [ARM build notes](docs/arm.md)
+for prerequisites and validation. To build the pinned Verus verifier for ARM
+and verify its standard library:
+
+```bash
+python3 scripts/bootstrap.py --verus-from-source
+source scripts/env.sh
+"$VERUS" --version
+# Full decoder proof and existing negative gates:
+bash scripts/verify.sh
+```
+
+An ordinary Cargo build does not run the proofs. Native Verus uses the same
+pinned source, Rust and Z3 versions as the x86-64 verification tooling.
+
+## Historical x86-64 benchmark (before run optimizations)
 
 (AI text follows)
 

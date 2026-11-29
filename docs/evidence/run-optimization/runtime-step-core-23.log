@@ -1,0 +1,7 @@
+test_matrix (__main__.NativeVP8.test_matrix) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 16.066s
+
+OK
+Lossy VP8: 140 complete images matched exact libwebp YUV and RGBA

@@ -3,7 +3,7 @@ use super::*;
 use crate::deflate_bits as db;
 verus! {
 #[inline(always)]
-pub(super) fn power(n:usize) -> (r:usize) requires n<=16, ensures r==db::pow(n as int),1<=r<=65536, {
+pub(super) fn power(n:usize) -> (r:usize) requires n<=16, ensures r==db::pow(n as int),r==(1usize<<n),1<=r<=65536,n<=8 ==> r<=256, {
     proof {crate::bit_window::powers(n as u32);}
     assert((1usize<<n)==(1u32<<(n as u32)) as usize) by(bit_vector) requires n<=16;
     1usize<<n
@@ -53,7 +53,7 @@ pub(super) open spec fn field(s:Seq<u8>,b:Bits,n:nat) -> Option<(usize,Bits)> de
             if c.is_none() {None} else {Some(((2*v+c.unwrap().0) as usize,c.unwrap().1))}}
     }
 }
-proof fn properties(s:Seq<u8>,b:Bits,n:nat)
+pub(super) proof fn properties(s:Seq<u8>,b:Bits,n:nat)
     requires b.valid(s),n<=16,
     ensures field(s,b,n).is_some() ==> field(s,b,n).unwrap().1.valid(s) && field(s,b,n).unwrap().0<db::pow(n as int),
     decreases n,
@@ -61,7 +61,7 @@ proof fn properties(s:Seq<u8>,b:Bits,n:nat)
     reveal_with_fuel(field,1);reveal(one);
     if n>0 {properties(s,b,(n-1) as nat);db::pow_bound(n as int-1);}
 }
-proof fn join(s:Seq<u8>,b:Bits,i:nat,n:nat)
+pub(super) proof fn join(s:Seq<u8>,b:Bits,i:nat,n:nat)
     requires b.valid(s),i+n<=16,field(s,b,i).is_some(),
     ensures field(s,b,i+n)==match field(s,field(s,b,i).unwrap().1,n) {
         None=>None,
@@ -98,7 +98,7 @@ pub(super) proof fn shift_power(value:usize,shift:usize)
     assert((1usize<<shift)==(1u32<<(shift as u32)) as usize) by(bit_vector) requires shift<=16;
     assert((value>>shift)==value/(1usize<<shift)) by(bit_vector) requires shift<=16;
 }
-proof fn buffered(s:Seq<u8>,b:Bits,n:u32)
+pub(super) proof fn buffered(s:Seq<u8>,b:Bits,n:u32)
     requires b.valid(s),n<=b.left,
     ensures field(s,b,n as nat)==Some((((b.byte as u32>>((b.left-n) as u32))&(((1u32<<n)-1) as u32)) as usize,
         Bits {left:(b.left-n) as usize,..b})),
@@ -176,4 +176,97 @@ proof fn field_failure(s:Seq<u8>,b:Bits,i:nat,n:nat)
     reveal_with_fuel(field,1);
     if n>i+1 {field_failure(s,b,i,(n-1) as nat);}
 }
+proof fn fresh(s:Seq<u8>,b:Bits,v:u8,advance:usize,n:u32)
+    requires b.valid(s),b.left==0,b.at<b.end,0<n<=8,
+        v==s[b.at as int],advance==if v==255{2usize}else{1usize},
+        v==255 ==> b.at as int+1<b.end && s[b.at as int+1]==0,
+    ensures field(s,b,n as nat)==Some(((v as u32>>((8-n) as u32)) as usize,Bits{at:(b.at+advance) as usize,byte:v,left:(8-n) as usize,..b})),
+    decreases n,
+{
+    reveal_with_fuel(field,1);reveal(one);
+    if n==1{
+        shift_power(v as usize,7);
+        assert((v as u32>>7) as usize==(v as usize>>7)) by(bit_vector);
+    }else{
+        fresh(s,b,v,advance,(n-1) as u32);crate::bit_window::powers((8-n) as u32);
+        assert((v as u32>>((8-n) as u32))==2*(v as u32>>((9-n) as u32))+(v as u32/(1u32<<((8-n) as u32)))%2) by(bit_vector) requires 1<n<=8;
+    }
+}
+#[inline(always)]
+pub(super) fn read_fast(s:&[u8],b:Bits,n:usize)->(r:Result<(usize,Bits),Error>)
+    requires b.valid(s@),n<=16,
+    ensures r.is_ok()==field(s@,b,n as nat).is_some(),
+        r.is_ok() ==> r.unwrap()==field(s@,b,n as nat).unwrap(),
+        r.is_ok() ==> r.unwrap().1.valid(s@) && r.unwrap().0<db::pow(n as int),
+{
+    if n<=b.left{
+        let mask=power(n)-1;let value=((b.byte as usize)>>(b.left-n))&mask;
+        proof{
+            buffered(s@,b,n as u32);properties(s@,b,n as nat);
+            let byte=b.byte;let left=b.left;
+            assert(value<=255) by(bit_vector)
+                requires n<=left<=8,mask<=255,value==((byte as usize)>>((left-n) as usize))&mask;
+            assert(value as u32==((byte as u32>>((left-n) as u32))&(((1u32<<(n as u32))-1) as u32))) by(bit_vector)
+                requires n<=left<=8,mask==(1usize<<n)-1,value==((byte as usize)>>((left-n) as usize))&mask;
+        }
+        return Ok((value,Bits{left:b.left-n,..b}));
+    }
+    if n-b.left<=8 && b.at<b.end{
+        let byte=s[b.at];
+        if byte!=255 || (b.end-b.at>=2 && s[b.at+1]==0){
+            let advance=if byte==255{2usize}else{1usize};let take=n-b.left;
+            let mask=power(b.left)-1;let prefix=(b.byte as usize)&mask;let factor=power(take);
+            let tail=(byte as usize)>>(8-take);
+            proof{
+                buffered(s@,b,b.left as u32);
+                let previous=b.byte;let left=b.left;
+                assert(prefix<=255) by(bit_vector) requires mask<=255,prefix==(previous as usize)&mask;
+                assert(tail<=255) by(bit_vector) requires 0<take<=8,tail==(byte as usize)>>((8-take) as usize);
+                assert(prefix==(((previous as u32>>0u32)&(((1u32<<(left as u32))-1) as u32)) as usize)) by(bit_vector)
+                    requires left<=8,prefix==(previous as usize)&(((1usize<<left)-1) as usize);
+                assert(field(s@,b,left as nat)==Some((prefix,Bits{left:0,..b})));
+                fresh(s@,Bits{left:0,..b},byte,advance,take as u32);
+                assert(tail==((byte as u32>>((8-take) as u32)) as usize)) by(bit_vector) requires 0<take<=8,tail==(byte as usize)>>((8-take) as usize);
+                assert(field(s@,Bits{left:0,..b},take as nat)==Some((tail,Bits{at:(b.at+advance) as usize,byte,left:(8-take) as usize,..b})));
+                join(s@,b,b.left as nat,take as nat);properties(s@,b,n as nat);
+                assert(prefix*factor+tail<65536) by(nonlinear_arith)
+                    requires prefix<256,tail<256,factor<=256;
+                assert(field(s@,b,n as nat)==Some(((prefix*factor+tail) as usize,Bits{at:(b.at+advance) as usize,byte,left:(8-take) as usize,..b})));
+            }
+            return Ok((prefix*factor+tail,Bits{at:b.at+advance,byte,left:8-take,..b}));
+        }
+    }
+    read(s,b,n)
+}
+pub(super) proof fn prefix_exists(s:Seq<u8>,b:Bits,n:nat,all:nat)
+    requires b.valid(s),n<=all<=16,field(s,b,all).is_some(),
+    ensures field(s,b,n).is_some(),decreases all-n,
+{
+    if all>n{reveal_with_fuel(field,1);prefix_exists(s,b,n,(all-1) as nat);}
+}
+pub(super) proof fn high_prefix(s:Seq<u8>,b:Bits,n:nat,all:nat)
+    requires b.valid(s),n<=all<=16,field(s,b,all).is_some(),
+    ensures field(s,b,n).is_some(),field(s,b,n).unwrap().0==field(s,b,all).unwrap().0 as int/db::pow((all-n) as int),
+{
+    prefix_exists(s,b,n,all);properties(s,b,n);join(s,b,n,(all-n) as nat);
+    assert(field(s,field(s,b,n).unwrap().1,(all-n) as nat).is_some());
+    properties(s,field(s,b,n).unwrap().1,(all-n) as nat);db::pow_bound((all-n) as int);db::pow_bound(n as int);
+    let tail=field(s,field(s,b,n).unwrap().1,(all-n) as nat).unwrap();
+    let head=field(s,b,n).unwrap().0 as int;let divisor=db::pow((all-n) as int);
+    assert(0<=head*divisor+tail.0<=4294967295) by(nonlinear_arith)
+        requires 0<=head<65536,1<=divisor<=65536,0<=tail.0<65536;
+    assert(field(s,b,all).unwrap().0 as int==head*divisor+tail.0);
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(field(s,b,all).unwrap().0 as int,db::pow((all-n) as int),field(s,b,n).unwrap().0 as int,tail.0 as int);
+}
+pub(super) proof fn prefix_digit(s:Seq<u8>,b:Bits,n:nat)
+    requires b.valid(s),n<8,field(s,b,8).is_some(),
+    ensures one(s,field(s,b,n).unwrap().1).is_some(),
+        one(s,field(s,b,n).unwrap().1).unwrap().0==(field(s,b,8).unwrap().0 as int/db::pow(7-n as int))%2,
+        one(s,field(s,b,n).unwrap().1).unwrap().1==field(s,b,n+1).unwrap().1,
+{
+    high_prefix(s,b,n,8);high_prefix(s,b,n+1,8);properties(s,b,n);reveal_with_fuel(field,1);reveal(one);
+    let a=field(s,b,n).unwrap().0 as int;let next=one(s,field(s,b,n).unwrap().1).unwrap().0 as int;
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(field(s,b,n+1).unwrap().0 as int,2,a,next);
+}
+
 }

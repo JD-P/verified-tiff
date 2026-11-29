@@ -1,0 +1,11 @@
+{
+  "total_workloads": 116,
+  "main_decode_workloads": 95,
+  "decode_before_over_after": 1.6866552154442858,
+  "all_decode_workloads": 106,
+  "all_decode_before_over_after": 1.736409649131207,
+  "all_before_over_after": 1.7125891104043025,
+  "decode_after_over_libtiff": 3.0526378037819555,
+  "regressions": [],
+  "rss_growth": []
+}

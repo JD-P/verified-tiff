@@ -1,0 +1,7 @@
+test_lossless_matrix (__main__.NativeWebP.test_lossless_matrix) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 45.891s
+
+OK
+General VP8L: 192 encoder/reference cases matched exact RGBA pixels

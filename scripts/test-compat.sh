@@ -9,7 +9,12 @@ bash scripts/build-compat.sh
 # Build that executable here so a clean compatibility-only run is reproducible.
 cargo build --locked --bin verified-tiff
 extra=()
-if [ "${VTIFF_SANITIZE:-0}" = 1 ]; then extra=(-fsanitize=address,undefined,float-cast-overflow -fno-omit-frame-pointer -no-pie); fi
+if [ "${VTIFF_SANITIZE:-0}" = 1 ]; then extra=(-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all -fno-omit-frame-pointer -ffp-contract=off -no-pie); fi
+if [ "${VTIFF_SANITIZE:-0}" = 1 ] && "$compiler" --version | head -1 | grep -qi clang; then
+    # Existing compact test loops trigger Clang's indentation diagnostic.
+    # Keep it visible without applying this test-only exception to the shim.
+    extra+=(-Wno-error=misleading-indentation -shared-libsan "-Wl,-rpath,$("$compiler" --print-runtime-dir)")
+fi
 "$compiler" -std=c11 -O2 -g -Wall -Wextra -Werror "${extra[@]}" -Icompat/include compat/tests/api.c -L"$output" -Wl,-rpath,"$output" -ltiff -lpthread -o "$output/api-test"
 "$compiler" -std=c11 -O2 -g -Wall -Wextra -Werror "${extra[@]}" -Icompat/include "$output/stub_smoke.c" -L"$output" -Wl,-rpath,"$output" -ltiff -o "$output/stub-test"
 # Compile the consumer against the real pinned public headers, not our copy.

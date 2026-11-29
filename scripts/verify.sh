@@ -5,7 +5,7 @@ cd "$TIFF_ROOT"
 test -x "$VERUS"
 "$VERUS" --version | tee target/verus-version.txt
 python3 scripts/audit.py
-"$VERUS" --crate-type lib --triggers-mode silent --rlimit 100 --output-json src/lib.rs > target/verification.json
+"$VERUS" --crate-type lib --triggers-mode silent --rlimit 100 --trace --output-json src/lib.rs > target/verification.json
 python3 scripts/check-verification.py target/verification.json
 if "$VERUS" --crate-type lib tests/proof_failure/false_contract.rs > target/false-contract.log 2>&1; then
     echo 'ERROR: verifier accepted the intentionally false contract' >&2
@@ -229,3 +229,5 @@ VERUS="$VERUS" python3 scripts/reject-webp-simd.py
 VERUS="$VERUS" python3 scripts/reject-webp-spans.py
 
 VERUS="$VERUS" python3 scripts/reject-adapter.py
+
+VERUS="$VERUS" python3 scripts/reject-run-optimization.py

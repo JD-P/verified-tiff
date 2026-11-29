@@ -34,6 +34,7 @@ pub(super) fn render(ends:&[u32;65538],n:usize,w:usize,base:usize,output:&mut [u
         forall|k:int| 0<=k<w ==> final(output)@[base as int+k]==pixel(ends@.subrange(0,n as int),k,n as nat),
         forall|k:int| 0<=k<old(output).len() && !(base<=k<base as int+w) ==> final(output)@[k]==old(output)@[k],
 {
+    if n>65538 || base>output.len() || w>output.len()-base{return Ok(());}
     let mut j=0usize;let mut x=0usize;let ghost rows=ends@.subrange(0,n as int);
     while j<n
         invariant j<=n,n<=65538,x<=w,base as int+w<=output.len(),output.len()==old(output).len(),
@@ -42,7 +43,7 @@ pub(super) fn render(ends:&[u32;65538],n:usize,w:usize,base:usize,output:&mut [u
             forall|k:int| 0<=k<output.len() && !(base<=k<base as int+x) ==> output@[k]==old(output)@[k],
         decreases n-j,
     {
-        let end=ends[j] as usize;let v=if j%2==0 {0u8} else {255u8};
+        let end=(ends[j] as usize).min(w);let v=if j%2==0 {0u8} else {255u8};
         assert(rows[j as int]<=w);if j>0 {assert(rows[j as int-1]<=rows[j as int]);}assert(x<=end<=w);
         while x<end
             invariant j<n,n<=65538,x<=end<=w,base as int+w<=output.len(),output.len()==old(output).len(),

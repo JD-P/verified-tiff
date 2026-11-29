@@ -63,6 +63,18 @@ pub fn crop_span(w:usize,h:usize,vw:usize,vh:usize,x:usize,y:usize,n:usize,fx:bo
         requires ty<h,tx as int+n<=w,w>0;}
     let at=(ty*w+tx)*4;let count=n*4;Ok((at,count))
 }
+/// Offset inside an already validated crop span, equal to one-pixel placement.
+#[inline(always)]
+pub fn span_pixel(w:usize,h:usize,vw:usize,vh:usize,x:usize,y:usize,n:usize,fx:bool,fy:bool,i:usize)->(r:usize)
+    requires span_valid(w,h,vw,vh,x,y,n),i<n,
+    ensures r as int==(if fx {n as int-1-i} else {i as int})*4,
+        r as int+4<=n as int*4,
+        span_at(w,h,vw,vh,x,y,n,fx,fy)+r==span_at(w,h,vw,vh,(x+i) as usize,y,1,fx,fy),
+{
+    let p=if fx {n-1-i} else {i};
+    proof {assert(n as int*4<=w as int*h*4) by(nonlinear_arith) requires n<=vw,vw<=w,h>0;}
+    p*4
+}
 pub fn orientation(source:usize,target:usize)->(r:Result<(bool,bool),Error>)
     ensures r.is_ok()==(1<=source<=8 && 1<=target<=8),
         r.is_ok() ==> r.unwrap().0==(((source-1)%4==1||(source-1)%4==2)!=((target-1)%4==1||(target-1)%4==2)),

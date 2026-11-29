@@ -1,0 +1,172 @@
+test_16bit_matrix (extended.Extended.test_16bit_matrix) ... ok
+test_invalid_new_metadata (extended.Extended.test_invalid_new_metadata) ... ok
+test_pages_and_limits (extended.Extended.test_pages_and_limits) ... ok
+test_palette_matrix (extended.Extended.test_palette_matrix) ... ok
+test_separate_8bit_matrix (extended.Extended.test_separate_8bit_matrix) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 46.498s
+
+OK
+test_bilevel_all_byte_patterns (integration.Integration.test_bilevel_all_byte_patterns) ... ok
+test_bilevel_defaults_and_pages (integration.Integration.test_bilevel_defaults_and_pages) ... ok
+test_bilevel_invalid_and_truncated (integration.Integration.test_bilevel_invalid_and_truncated) ... ok
+test_bilevel_limits (integration.Integration.test_bilevel_limits) ... ok
+test_bilevel_matrix (integration.Integration.test_bilevel_matrix) ... ok
+test_cycle_bounded (integration.Integration.test_cycle_bounded) ... ok
+test_defaults (integration.Integration.test_defaults) ... ok
+test_limits (integration.Integration.test_limits) ... ok
+test_lzw_code_boundaries_and_resets (integration.Integration.test_lzw_code_boundaries_and_resets) ... ok
+test_lzw_defaults_pages_and_limits (integration.Integration.test_lzw_defaults_pages_and_limits) ... ok
+test_lzw_malformed_and_truncated (integration.Integration.test_lzw_malformed_and_truncated) ... ok
+test_lzw_matrix (integration.Integration.test_lzw_matrix) ... ok
+test_lzw_random_and_libtiff_encoder (integration.Integration.test_lzw_random_and_libtiff_encoder) ... ok
+test_malformed (integration.Integration.test_malformed) ... ok
+test_packbits_defaults_and_pages (integration.Integration.test_packbits_defaults_and_pages) ... ok
+test_packbits_malformed (integration.Integration.test_packbits_malformed) ... ok
+test_packbits_matrix (integration.Integration.test_packbits_matrix) ... ok
+test_packbits_repeats_and_controls (integration.Integration.test_packbits_repeats_and_controls) ... ok
+test_packbits_work_and_output_limits (integration.Integration.test_packbits_work_and_output_limits) ... ok
+test_pages (integration.Integration.test_pages) ... ok
+test_profile_matrix (integration.Integration.test_profile_matrix) ... ok
+test_truncation (integration.Integration.test_truncation) ... ok
+test_unsupported (integration.Integration.test_unsupported) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 236.750s
+
+OK
+test_code_widths_padding_and_dictionary (lzw_tail.LzwTail.test_code_widths_padding_and_dictionary) ... ok
+test_format_matrix (lzw_tail.LzwTail.test_format_matrix) ... ok
+test_original_single_strip (lzw_tail.LzwTail.test_original_single_strip) ... ok
+test_reject_incomplete_pixels_and_extra_bytes (lzw_tail.LzwTail.test_reject_incomplete_pixels_and_extra_bytes) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 21.113s
+
+OK
+test_format_matrix (lzw_legacy.LegacyLzw.test_format_matrix) ... ok
+test_mixed_segments (lzw_legacy.LegacyLzw.test_mixed_segments) ... ok
+test_original_quad (lzw_legacy.LegacyLzw.test_original_quad) ... ok
+test_reject_malformed_and_hybrid_streams (lzw_legacy.LegacyLzw.test_reject_malformed_and_hybrid_streams) ... ok
+test_widths_padding_clear_and_full_table (lzw_legacy.LegacyLzw.test_widths_padding_clear_and_full_table) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 25.344s
+
+OK
+test_all_color_alpha_pairs (alpha.Alpha.test_all_color_alpha_pairs) ... ok
+test_alpha_matrix (alpha.Alpha.test_alpha_matrix) ... ok
+test_explicit_alpha_semantics (alpha.Alpha.test_explicit_alpha_semantics) ... ok
+test_independent_libtiff_encoder (alpha.Alpha.test_independent_libtiff_encoder) ... ok
+test_invalid_alpha_metadata (alpha.Alpha.test_invalid_alpha_metadata) ... ok
+test_pages_formats_and_limits (alpha.Alpha.test_pages_formats_and_limits) ... ok
+test_truncated_alpha_storage (alpha.Alpha.test_truncated_alpha_storage) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 79.943s
+
+OK
+test_block_kinds_history_and_window (deflate.Deflate.test_block_kinds_history_and_window) ... ok
+test_expansion_caps_and_metadata (deflate.Deflate.test_expansion_caps_and_metadata) ... ok
+test_format_matrix (deflate.Deflate.test_format_matrix) ... ok
+test_malformed_streams (deflate.Deflate.test_malformed_streams) ... ok
+test_multipage (deflate.Deflate.test_multipage) ... ok
+test_padded_final_strip (deflate.Deflate.test_padded_final_strip) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 34.505s
+
+OK
+test_directory_compatibility_and_padding (jpeg.JPEG.test_directory_compatibility_and_padding) ... ok
+test_edges_and_optimized_tables (jpeg.JPEG.test_edges_and_optimized_tables) ... ok
+test_format_matrix (jpeg.JPEG.test_format_matrix) ... ok
+test_legacy_headers_and_range (jpeg.JPEG.test_legacy_headers_and_range) ... ok
+test_malformed_markers_and_entropy (jpeg.JPEG.test_malformed_markers_and_entropy) ... ok
+test_original_fixtures (jpeg.JPEG.test_original_fixtures) ... ok
+test_resources_and_container_rejections (jpeg.JPEG.test_resources_and_container_rejections) ... ok
+test_restart_sequence (jpeg.JPEG.test_restart_sequence) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 37.281s
+
+OK
+test_format_matrix (fax.Fax.test_format_matrix) ... ok
+test_independent_libtiff_encoder (fax.Fax.test_independent_libtiff_encoder) ... ok
+test_malformed_streams (fax.Fax.test_malformed_streams) ... ok
+test_original_fixtures (fax.Fax.test_original_fixtures) ... ok
+test_resources (fax.Fax.test_resources) ... ok
+test_runs_edges_pages (fax.Fax.test_runs_edges_pages) ... ok
+test_termination_and_zero_runs (fax.Fax.test_termination_and_zero_runs) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 13.935s
+
+OK
+test_format_matrix (float64.Float64.test_format_matrix) ... ok
+test_invalid_metadata_and_truncation (float64.Float64.test_invalid_metadata_and_truncation) ... ok
+test_original_float64_regressions (float64.Float64.test_original_float64_regressions) ... ok
+test_rows_tiles_pages_and_limits (float64.Float64.test_rows_tiles_pages_and_limits) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 16.912s
+
+OK
+test_all_plane_distance_codes (webp.WebpTests.test_all_plane_distance_codes) ... ok
+test_cache_and_copy_history (webp.WebpTests.test_cache_and_copy_history) ... ok
+test_canonical_huffman_rejections (webp.WebpTests.test_canonical_huffman_rejections) ... ok
+test_code_length_repetitions_and_token_limit (webp.WebpTests.test_code_length_repetitions_and_token_limit) ... ok
+test_format_matrix (webp.WebpTests.test_format_matrix) ... ok
+test_long_distance_and_normal_single_leaf (webp.WebpTests.test_long_distance_and_normal_single_leaf) ... ok
+test_multi_page_and_metadata_rejections (webp.WebpTests.test_multi_page_and_metadata_rejections) ... ok
+test_original_opaque_alpha (webp.WebpTests.test_original_opaque_alpha) ... ok
+test_truncation_dimensions_container_and_stream_rejections (webp.WebpTests.test_truncation_dimensions_container_and_stream_rejections) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 64.479s
+
+OK
+test_all_chroma_values_and_luminance_signs (logluv.LogluvTests.test_all_chroma_values_and_luminance_signs) ... ok
+test_format_matrix (logluv.LogluvTests.test_format_matrix) ... ok
+test_libtiff_encoded_strips (logluv.LogluvTests.test_libtiff_encoded_strips) ... ok
+test_limits_and_original (logluv.LogluvTests.test_limits_and_original) ... ok
+test_malformed_streams (logluv.LogluvTests.test_malformed_streams) ... ok
+test_packet_boundaries_and_pages (logluv.LogluvTests.test_packet_boundaries_and_pages) ... ok
+test_unsupported_metadata (logluv.LogluvTests.test_unsupported_metadata) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 8.871s
+
+OK
+test_adopted_images (upstream.UpstreamFixtures.test_adopted_images) ... ok
+test_cyclic_requests_are_bounded (upstream.UpstreamFixtures.test_cyclic_requests_are_bounded) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 58.790s
+
+OK
+16-bit matrix: 576; native oracle=True
+palette matrix: 288; native oracle=True
+8-bit separate matrix: 324; native oracle=True
+bilevel matrix: 320 cases; oracle=True
+LZW matrix: 320 cases; oracle=True
+PackBits matrix: 640 cases; oracle=True
+profile matrix: 96 cases; oracle=True
+LZW tail width/padding/dictionary cases: 135
+LZW tail profile matrix: 64 cases; independent pixels and live libtiff exact
+Legacy LZW profile matrix: 128 cases; independent pixels and live libtiff exact
+Legacy width/padding/dictionary cases: 284
+alpha exhaustive conversion: 6 images, 65536 color/alpha pairs per color channel
+alpha matrix: 576 cases; native libtiff oracle=True
+Deflate matrix: 816; live oracle=True
+JPEG edge/optimized-table matrix: 120
+JPEG matrix: 384; independent libjpeg native components; maximum channel error <=3
+JPEG legacy/header/reference-range matrix: 46
+Fax format matrix: 192; exact known pixels and independent libtiff rendering
+Fax independent libtiff encodings: 40; exact known pixels
+Fax edge/long-run/page cases: 126
+float64 matrix: 256; bit-exact native oracle=True
+float64 page/edge cases: 16
+WebP profile matrix: 192 cases; libtiff/native exact
+LogLuv format matrix: 96; exact rational reference and libtiff native components
+upstream fixtures: 31; live oracle=True

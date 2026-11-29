@@ -1,0 +1,14 @@
+{
+  "baseline_full_proof": "Historical x86-64 full-crate receipt, reused by exact source hashes.",
+  "historical_receipt": "docs/evidence/metadata-contracts/verification-summary.json",
+  "historical_sha256": "552ec4651dbdf4063901a6a41555a03050ed8b745afb458a357b16bb7a11ec2c",
+  "native_attempt": {
+    "encountered-error": true,
+    "encountered-vir-error": false,
+    "success": false,
+    "verified": 1808,
+    "errors": 1,
+    "is-verifying-entire-crate": true
+  },
+  "native_limitation": "vp8_transform::pass4 exceeded rlimit 100; no successful fresh ARM full-crate proof is claimed."
+}

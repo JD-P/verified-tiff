@@ -33,6 +33,7 @@ fn wide_lanes_boundaries_and_random() {
 fn dispatch_configuration() {
     if cfg!(feature="force-scalar") {assert!(!available());}
     else if cfg!(target_arch="x86_64") {assert!(available());}
+    else if !cfg!(target_arch="x86") {assert!(!available());}
 }
 #[test]
 fn lossless_integer_operations() {

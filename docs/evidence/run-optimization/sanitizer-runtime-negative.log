@@ -1,0 +1,45 @@
+=================================================================
+==4==ERROR: AddressSanitizer: heap-buffer-overflow on address 0xfc1f8c460011 at pc 0xaaaab37d0f30 bp 0xffffc9cb5290 sp 0xffffc9cb5288
+WRITE of size 1 at 0xfc1f8c460011 thread T0
+    #0 0xaaaab37d0f2c  (/tmp/verified-tiff-sanitizer-runtime+0xf2c) (BuildId: 156132832d9a5c7ea00a8f8013094b49a089cf79)
+    #1 0xffff8d91fdf4  (/lib/ld-musl-aarch64.so.1+0x1fdf4) (BuildId: 5933c076c6985fe4dcf9c8d9f0e87c37931afd4f)
+
+0xfc1f8c460011 is located 0 bytes after 1-byte region [0xfc1f8c460010,0xfc1f8c460011)
+allocated by thread T0 here:
+    #0 0xffff8cce6a9c  (/usr/lib/llvm22/lib/clang/22/lib/aarch64-alpine-linux-musl/libclang_rt.asan-aarch64.so+0xe6a9c) (BuildId: 7a0c66bc4fc2c0862d4893c9186d21ad4587e9d2)
+    #1 0xaaaab37d0ebc  (/tmp/verified-tiff-sanitizer-runtime+0xebc) (BuildId: 156132832d9a5c7ea00a8f8013094b49a089cf79)
+    #2 0xffff8d91fdf4  (/lib/ld-musl-aarch64.so.1+0x1fdf4) (BuildId: 5933c076c6985fe4dcf9c8d9f0e87c37931afd4f)
+
+SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/verified-tiff-sanitizer-runtime+0xf2c) (BuildId: 156132832d9a5c7ea00a8f8013094b49a089cf79) 
+Shadow bytes around the buggy address:
+  0xfc1f8c45fd80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0xfc1f8c45fe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0xfc1f8c45fe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0xfc1f8c45ff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0xfc1f8c45ff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0xfc1f8c460000: fa fa[01]fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0xfc1f8c460080: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0xfc1f8c460100: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0xfc1f8c460180: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0xfc1f8c460200: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0xfc1f8c460280: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==4==ABORTING

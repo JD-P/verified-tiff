@@ -64,6 +64,31 @@ pub(super) open spec fn finish(s:Seq<u8>,v:Seq<usize>,m:Model,n:nat,legacy:bool)
     if n==0 {if terminated(s,m.bits,legacy) {Some(m)} else {None}}
     else {let a=step(s,v,m);if a.is_none() {None} else {finish(s,v,a.unwrap(),(n-1) as nat,legacy)}}
 }
+pub(super) struct Tables{pub dc:[[u16;256];3],pub ac:[[u16;256];3]}
+impl Tables{
+    pub(super) open spec fn valid(&self,s:Seq<u8>,v:Seq<usize>)->bool{
+        forall|c:int|0<=c<v[14] ==> crate::jpeg_huffman::ready(s,Huff{base:v[4+v[23+c] as int]},self.dc@[c]@)
+            && crate::jpeg_huffman::ready(s,Huff{base:v[8+v[26+c] as int]},self.ac@[c]@)
+    }
+    fn new(s:&[u8],v:[usize;32],count:usize)->(r:Self)
+        requires scan_ok(s@,v@),ensures r.valid(s@,v@),
+    {
+        let mut dc=[[0u16;256];3];let mut ac=[[0u16;256];3];let mut c=0usize;
+        while c<v[14] && count>=64
+            invariant scan_ok(s@,v@),c<=v@[14],v@[14]<=3,
+                forall|i:int|0<=i<v@[14] ==> crate::jpeg_huffman::ready(s@,Huff{base:v@[4+v@[23+i] as int]},dc@[i]@)
+                    && crate::jpeg_huffman::ready(s@,Huff{base:v@[8+v@[26+i] as int]},ac@[i]@),
+            decreases v[14]-c,
+        {
+            dc[c]=if c>0 && v[23+c]==v[23]{dc[0]}else if c>1 && v[23+c]==v[24]{dc[1]}
+                else{crate::jpeg_huffman::prefix_table(s,Huff{base:v[4+v[23+c]]})};
+            ac[c]=if c>0 && v[26+c]==v[26]{ac[0]}else if c>1 && v[26+c]==v[27]{ac[1]}
+                else{crate::jpeg_huffman::prefix_table(s,Huff{base:v[8+v[26+c]]})};
+            c=c+1;
+        }
+        Self{dc,ac}
+    }
+}
 pub(super) struct Cursor {pub bits:Bits,pub pred:[i64;3],pub produced:usize,pub history:Ghost<Seq<Seq<i64>>>}
 impl Cursor {
     pub(super) open spec fn model(&self) -> Model {Model {bits:self.bits,pred:self.pred@,blocks:self.history@}}
@@ -78,8 +103,8 @@ impl Cursor {
         let out=Cursor {bits,pred:[0i64;3],produced:0,history:Ghost(Seq::empty())};
         assert(out.pred@ =~= seq![0i64,0,0]);out
     }
-    pub(super) fn next(&mut self,s:&[u8],v:[usize;32]) -> (r:Result<[i64;64],Error>)
-        requires old(self).valid(s@),scan_ok(s@,v@),old(self).produced<usize::MAX,
+    pub(super) fn next(&mut self,s:&[u8],v:[usize;32],tables:&Tables) -> (r:Result<[i64;64],Error>)
+        requires old(self).valid(s@),scan_ok(s@,v@),old(self).produced<usize::MAX,tables.valid(s@,v@),
         ensures r.is_ok()==step(s@,v@,old(self).model()).is_some(),
             r.is_ok() ==> final(self).valid(s@) && final(self).model()==step(s@,v@,old(self).model()).unwrap(),
             r.is_ok() ==> final(self).produced==old(self).produced+1 && final(self).history@==old(self).history@.push(r.unwrap()@),
@@ -95,7 +120,7 @@ impl Cursor {
         let mut pred=self.pred;
         if self.produced>0 && self.produced%per==0 && v[29]>0 && (self.produced/per)%v[29]==0 {pred=[0i64;3];}
         assert(pred@==if reset(v@,self.produced as int) {seq![0i64,0,0]} else {self.pred@});
-        let out=b::block(s,bits,qt,dc,ac,pred[c])?;
+        let out=b::block(s,bits,qt,dc,ac,pred[c],&tables.dc[c],&tables.ac[c])?;
         self.pred=pred;
         self.bits=out.bits;self.pred[c]=out.pred;self.produced=self.produced+1;
         proof {self.history=Ghost(self.history@.push(out.coef@));}
@@ -113,15 +138,15 @@ pub(super) fn validate(s:&[u8],v:[usize;32],bits:Bits,count:usize,legacy:bool) -
     requires scan_ok(s@,v@),bits.valid(s@),
     ensures r.is_ok()==finish(s@,v@,initial(bits),count as nat,legacy).is_some(),
 {
-    let mut c=Cursor::new(bits);let mut i=0usize;
+    let tables=Tables::new(s,v,count);let mut c=Cursor::new(bits);let mut i=0usize;
     let ghost result=finish(s@,v@,initial(bits),count as nat,legacy);
     while i<count
-        invariant c.valid(s@),i==c.produced,i<=count,scan_ok(s@,v@),
+        invariant c.valid(s@),i==c.produced,i<=count,scan_ok(s@,v@),tables.valid(s@,v@),
             result==finish(s@,v@,initial(bits),count as nat,legacy),
             result==finish(s@,v@,c.model(),(count-i) as nat,legacy),
         decreases count-i,
     {
-        reveal_with_fuel(finish,1);c.next(s,v)?;i=i+1;
+        reveal_with_fuel(finish,1);c.next(s,v,&tables)?;i=i+1;
     }
     reveal_with_fuel(finish,1);
     if c.end(s,legacy) {Ok(())} else {Err(Error::Invalid)}
@@ -149,11 +174,11 @@ pub(super) fn decode_blocks(s:&[u8],v:[usize;32],bits:Bits,count:usize,legacy:bo
         forall|k:int| 0<=k<count as int*64 ==> final(output)@[k]==crate::jpeg_transform::sample(finish(s@,v@,initial(bits),count as nat,legacy).unwrap().blocks[k/64],k%64),
         forall|k:int| count as int*64<=k<old(output).len() ==> final(output)@[k]==old(output)@[k],
 {
-    let mut c=Cursor::new(bits);let mut i=0usize;
+    let tables=Tables::new(s,v,count);let mut c=Cursor::new(bits);let mut i=0usize;
     let ghost result=finish(s@,v@,initial(bits),count as nat,legacy);
     let outlen=output.len();
     while i<count
-        invariant c.valid(s@),i==c.produced,i<=count,scan_ok(s@,v@),count as int*64<=output.len(),output.len()==old(output).len(),
+        invariant c.valid(s@),i==c.produced,i<=count,scan_ok(s@,v@),tables.valid(s@,v@),count as int*64<=output.len(),output.len()==old(output).len(),
             result==finish(s@,v@,initial(bits),count as nat,legacy),result.is_some(),
             result==finish(s@,v@,c.model(),(count-i) as nat,legacy),
             forall|k:int| 0<=k<i as int*64 ==> output@[k]==crate::jpeg_transform::sample(result.unwrap().blocks[k/64],k%64),
@@ -161,7 +186,7 @@ pub(super) fn decode_blocks(s:&[u8],v:[usize;32],bits:Bits,count:usize,legacy:bo
         decreases count-i,
     {
         reveal_with_fuel(finish,1);
-        let coef=c.next(s,v)?;
+        let coef=c.next(s,v,&tables)?;
         assert(result==finish(s@,v@,c.model(),(count-i-1) as nat,legacy));
         proof {finish_prefix(s@,v@,c.model(),(count-i-1) as nat,legacy);}
         assert(c.history@[i as int]==coef@);
@@ -182,5 +207,49 @@ pub(super) fn decode_blocks(s:&[u8],v:[usize;32],bits:Bits,count:usize,legacy:bo
         i=i+1;
     }
     Ok(())
+}
+// Retain IDCT samples while validating; a later stream failure may change scratch.
+pub(super) fn decode_checked(s:&[u8],v:[usize;32],bits:Bits,count:usize,legacy:bool,output:&mut [u8]) -> (r:Result<(),Error>)
+    requires scan_ok(s@,v@),bits.valid(s@),count as int*64<=old(output).len(),
+    ensures r.is_ok()==finish(s@,v@,initial(bits),count as nat,legacy).is_some(),final(output).len()==old(output).len(),
+        r.is_ok() ==> forall|k:int| 0<=k<count as int*64 ==> final(output)@[k]==crate::jpeg_transform::sample(finish(s@,v@,initial(bits),count as nat,legacy).unwrap().blocks[k/64],k%64),
+        forall|k:int| count as int*64<=k<old(output).len() ==> final(output)@[k]==old(output)@[k],
+{
+    let tables=Tables::new(s,v,count);let mut c=Cursor::new(bits);let mut i=0usize;
+    let ghost result=finish(s@,v@,initial(bits),count as nat,legacy);
+    let outlen=output.len();
+    while i<count
+        invariant c.valid(s@),i==c.produced,i<=count,scan_ok(s@,v@),tables.valid(s@,v@),count as int*64<=output.len(),output.len()==old(output).len(),
+            result==finish(s@,v@,initial(bits),count as nat,legacy),
+            result==finish(s@,v@,c.model(),(count-i) as nat,legacy),
+            result.is_some() ==> forall|k:int| 0<=k<i as int*64 ==> output@[k]==crate::jpeg_transform::sample(result.unwrap().blocks[k/64],k%64),
+            forall|k:int| i as int*64<=k<output.len() ==> output@[k]==old(output)@[k],
+        decreases count-i,
+    {
+        reveal_with_fuel(finish,1);
+        let coef=c.next(s,v,&tables)?;
+        assert(result==finish(s@,v@,c.model(),(count-i-1) as nat,legacy));
+        proof{if result.is_some(){
+            finish_prefix(s@,v@,c.model(),(count-i-1) as nat,legacy);
+            assert(c.history@[i as int]==coef@);
+            assert(result.unwrap().blocks[i as int]==c.history@[i as int]);
+            assert(result.unwrap().blocks[i as int]==coef@);
+        }}
+        let values=crate::jpeg_transform::idct(coef);let mut j=0usize;
+        while j<64
+            invariant j<=64,i<count,count as int*64<=output.len(),output.len()==old(output).len(),
+                result.is_some() ==> forall|k:int| 0<=k<i as int*64 ==> output@[k]==crate::jpeg_transform::sample(result.unwrap().blocks[k/64],k%64),
+                result.is_some() ==> forall|k:int| 0<=k<64 ==> values@[k]==crate::jpeg_transform::sample(result.unwrap().blocks[i as int],k),
+                forall|k:int| 0<=k<j ==> output@[i as int*64+k]==values@[k],
+                forall|k:int| i as int*64+j<=k<output.len() ==> output@[k]==old(output)@[k],
+            decreases 64-j,
+        {output[i*64+j]=values[j];j=j+1;}
+        assert forall|k:int| result.is_some() && 0<=k<(i as int+1)*64 implies output@[k]==crate::jpeg_transform::sample(result.unwrap().blocks[k/64],k%64) by {
+            if k>=i as int*64 {assert(k/64==i && k%64==k-i as int*64) by(nonlinear_arith) requires i as int*64<=k<(i as int+1)*64;}
+        }
+        i=i+1;
+    }
+    reveal_with_fuel(finish,1);
+    if c.end(s,legacy){Ok(())}else{Err(Error::Invalid)}
 }
 }

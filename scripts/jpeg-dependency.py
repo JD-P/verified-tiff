@@ -15,7 +15,7 @@ if not cmake:
     if not cmake.exists():
         with (target/'cmake-install.log').open('w') as log:subprocess.run([sys.executable,'-m','pip','install','--target',str(tools/'cmake'),'cmake=='+lock['cmake']],stdout=log,stderr=subprocess.STDOUT,check=True)
 if not (prefix/'lib/libjpeg.a').exists():
-    for name,args in [('configure',['-S',str(source),'-B',str(build),'-DCMAKE_INSTALL_PREFIX='+str(prefix),'-DENABLE_SHARED=OFF','-DENABLE_STATIC=ON','-DWITH_SIMD=OFF']),('build',['--build',str(build),'-j4']),('install',['--install',str(build)])]:
+    for name,args in [('configure',['-S',str(source),'-B',str(build),'-DCMAKE_INSTALL_PREFIX='+str(prefix),'-DCMAKE_INSTALL_LIBDIR=lib','-DENABLE_SHARED=OFF','-DENABLE_STATIC=ON','-DWITH_SIMD=OFF']),('build',['--build',str(build),'-j4']),('install',['--install',str(build)])]:
         with (target/f'jpeg-{name}.log').open('w') as log:subprocess.run([str(cmake),*args],stdout=log,stderr=subprocess.STDOUT,check=True)
 subprocess.run(['cc','-O2','-I',str(prefix/'include'),str(root/'tests/jpeg_oracle.c'),str(prefix/'lib/libjpeg.a'),'-o',str(target/'jpeg-oracle')],check=True)
 print(f'JPEG test oracle: libjpeg-turbo {version}; static, scalar C, integer IDCT, nearest chroma upsampling')

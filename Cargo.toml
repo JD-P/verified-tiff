@@ -37,4 +37,6 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_keep_ghost)', 'cfg(v
 
 [workspace]
 members = ["compat", "trusted-float", "trusted-simd"]
+# Upstream vstd is a standalone package inside the local Verus tool checkout.
+exclude = [".tools/verus-native-source/source/vstd"]
 resolver = "2"

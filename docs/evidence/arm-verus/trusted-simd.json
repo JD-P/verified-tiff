@@ -1,0 +1,10 @@
+{
+  "key": "32ad1bf1c2fb55e7f87337d920aaeacb7ce874c21669a2ecb9e9c06a6d89d256",
+  "trust": "Eleven fixed-size SIMD integer operation contracts and CPU dispatch are trusted; bodies are not verified.",
+  "source_sha256": {
+    "trusted-simd/src/lib.rs": "fe43b0591fb70a1b2eaa9821829b01b74d002d5030acb3ea7efc5588cb5af3d7",
+    "trusted-simd/src/cpu.rs": "43a7f2eceb63f1f48e6d7f6350d8dac515ab6ec7b53607837d061505b7e965d3"
+  },
+  "rlib_sha256": "692f89019afd0144b47d9b821dfc7c5a6c7a9c5221d72a746b2fb1dddb76b383",
+  "vir_sha256": "270baf3b12528e651563376e50a3931d21e86a659799885f45943e48ad2afb2c"
+}

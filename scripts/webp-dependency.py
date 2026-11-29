@@ -19,7 +19,13 @@ print(f'WebP test oracle: libwebp {version}; independent RGBA decode')
 
 for name,filename,internal,encoder in [('webp-encode','webp_encode.c',False,True),('vp8-primitives-oracle','vp8_primitives.c',True,False),('vp8-yuv-oracle','vp8_yuv_oracle.c',False,False)]:
     args=['cc','-O2','-I',str(prefix/'include')]
-    if internal:args+=['-I',str(source)]
+    if internal:
+        # This oracle requests scalar DSP with VP8GetCPUInfo=NULL. ARM64's
+        # archive omits the C DSP by default and dispatches NEON unconditionally;
+        # its narrow intermediates differ for the extreme-coefficient tests.
+        # Link the unchanged upstream C DSP explicitly, retaining its scalar
+        # functions. Other oracles keep the normal library's native dispatch.
+        args+=['-I',str(source),'-DHAVE_CONFIG_H','-DWEBP_DSP_OMIT_C_CODE=0',str(source/'src/dsp/dec.c')]
     args+=[str(root/'tests'/filename),str(prefix/'lib/libwebp.a')]
     if encoder:args+=[str(prefix/'lib/libsharpyuv.a')]
     subprocess.run(args+['-lm','-o',str(target/name)],check=True)

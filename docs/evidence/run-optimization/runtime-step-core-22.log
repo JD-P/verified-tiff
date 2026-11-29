@@ -1,0 +1,7 @@
+test_explicit_transform_and_group_cases (__main__.ExtendedWebP.test_explicit_transform_and_group_cases) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 7.646s
+
+OK
+General VP8L: 50 independent transform/group bitstreams matched libwebp

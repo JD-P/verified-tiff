@@ -22,7 +22,46 @@ pub(super) fn hash(p:[u8;4],cb:usize) -> (r:usize)
     }
     let mixed=(color*506832829)%4294967296;
     assert(mixed as int/(divisor as int)<sz) by(nonlinear_arith) requires mixed<4294967296,divisor>0,divisor as int*sz==4294967296;
-    (mixed/divisor) as usize
+    let shift=32-cb;
+    proof{
+        // Constant divisors keep the bit-vector proof bounded as well.
+        if cb==1{
+            assert(divisor==2147483648u64);
+            assert((mixed>>31usize)==mixed/2147483648u64) by(bit_vector);
+        }else if cb==2{
+            assert(divisor==1073741824u64);
+            assert((mixed>>30usize)==mixed/1073741824u64) by(bit_vector);
+        }else if cb==3{
+            assert(divisor==536870912u64);
+            assert((mixed>>29usize)==mixed/536870912u64) by(bit_vector);
+        }else if cb==4{
+            assert(divisor==268435456u64);
+            assert((mixed>>28usize)==mixed/268435456u64) by(bit_vector);
+        }else if cb==5{
+            assert(divisor==134217728u64);
+            assert((mixed>>27usize)==mixed/134217728u64) by(bit_vector);
+        }else if cb==6{
+            assert(divisor==67108864u64);
+            assert((mixed>>26usize)==mixed/67108864u64) by(bit_vector);
+        }else if cb==7{
+            assert(divisor==33554432u64);
+            assert((mixed>>25usize)==mixed/33554432u64) by(bit_vector);
+        }else if cb==8{
+            assert(divisor==16777216u64);
+            assert((mixed>>24usize)==mixed/16777216u64) by(bit_vector);
+        }else if cb==9{
+            assert(divisor==8388608u64);
+            assert((mixed>>23usize)==mixed/8388608u64) by(bit_vector);
+        }else if cb==10{
+            assert(divisor==4194304u64);
+            assert((mixed>>22usize)==mixed/4194304u64) by(bit_vector);
+        }else if cb==11{
+            assert(divisor==2097152u64);
+            assert((mixed>>21usize)==mixed/2097152u64) by(bit_vector);
+        }
+        assert((mixed>>shift)==mixed/divisor);
+    }
+    (mixed>>shift) as usize
 }
 pub(super) struct State {pub pos:int,pub left:usize,pub dist:usize,pub pixels:Seq<[u8;4]>,pub cache:Seq<[u8;4]>}
 pub(super) open spec fn initial(p:int) -> State {State {pos:p,left:0,dist:0,pixels:Seq::empty(),cache:Seq::new(2048,|i:int|[0u8,0,0,0])}}

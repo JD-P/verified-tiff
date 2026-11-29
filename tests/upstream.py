@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-import json,pathlib,subprocess,tempfile,unittest
+import json,os,pathlib,subprocess,tempfile,unittest
 from fixtures import canonical_alpha
 from extended import pixels
 from jpeg_fixtures import oracle as jpeg_oracle
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BIN=ROOT/'target/debug/verified-tiff';ORACLE=ROOT/'target/libtiff-oracle'
+TIMEOUT=float(os.environ.get('VTIFF_UPSTREAM_TIMEOUT','5'))
 
 class UpstreamFixtures(unittest.TestCase):
     def test_adopted_images(self):
@@ -14,7 +15,7 @@ class UpstreamFixtures(unittest.TestCase):
             for case in manifest['fixtures']:
                 with self.subTest(file=case['file']):
                     source=ROOT/'tests/upstream'/case['file'];out=temp/'ours.pnm'
-                    p=subprocess.run([str(BIN),str(source),str(out)],capture_output=True,timeout=5)
+                    p=subprocess.run([str(BIN),str(source),str(out)],capture_output=True,timeout=TIMEOUT)
                     self.assertEqual(p.returncode,0,p.stderr)
                     metadata=json.loads(p.stdout)
                     self.assertEqual([metadata['width'],metadata['height'],metadata['channels']],case['shape'])
@@ -30,7 +31,7 @@ class UpstreamFixtures(unittest.TestCase):
                     elif ORACLE.exists():
                         ref=temp/'reference.ppm'
                         oracle=ROOT/'target/native-oracle' if case.get('native_oracle') else ROOT/'target/alpha-oracle' if alpha else ORACLE
-                        q=subprocess.run([str(oracle),str(source),str(ref),'0'],capture_output=True,timeout=5)
+                        q=subprocess.run([str(oracle),str(source),str(ref),'0'],capture_output=True,timeout=TIMEOUT)
                         self.assertEqual(q.returncode,0,q.stderr)
                         if case.get("native_oracle"):
                             expected=ref.read_bytes()
@@ -45,9 +46,9 @@ class UpstreamFixtures(unittest.TestCase):
             print(f"upstream fixtures: {len(manifest['fixtures'])}; live oracle={ORACLE.exists()}")
     def test_cyclic_requests_are_bounded(self):
         for name in ['test_ifd_loop_to_self.tif','test_ifd_loop_to_first.tif']:
-            p=subprocess.run([str(BIN),str(ROOT/'tests/upstream'/name),'--inspect','--page','1024'],capture_output=True,timeout=5)
+            p=subprocess.run([str(BIN),str(ROOT/'tests/upstream'/name),'--inspect','--page','1024'],capture_output=True,timeout=TIMEOUT)
             self.assertEqual(p.returncode,2);self.assertIn(b'Limit',p.stderr)
-            p=subprocess.run([str(BIN),str(ROOT/'tests/upstream'/name),'--inspect','--page','100','--work','10'],capture_output=True,timeout=5)
+            p=subprocess.run([str(BIN),str(ROOT/'tests/upstream'/name),'--inspect','--page','100','--work','10'],capture_output=True,timeout=TIMEOUT)
             self.assertEqual(p.returncode,2);self.assertIn(b'Limit',p.stderr)
 
 if __name__=='__main__':unittest.main(verbosity=2)

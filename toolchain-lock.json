@@ -3,11 +3,23 @@
   "rust": "1.98.1",
   "rustup": "1.29.1",
   "rustup_sha256": "dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71",
+  "build_hosts": {
+    "aarch64-unknown-linux-gnu": "15f6e4ce9f583b929c996c91562bad6d4454f3281de858b02cdfdef615fac433",
+    "aarch64-unknown-linux-musl": "1ddf36182ac5d1782dbeefcb9bea7f5f9412d88f4a0d5047b1564a223624e8c6"
+  },
   "verus": "0.2026.10.04.426d8b0",
   "verus_commit": "426d8b01e7ffb910a36c15e1f870ff985bb61eef",
+  "verus_source_sha256": "40be6fb66e457ca71210cb85b3febf3f43fce106df8db3caf3c18df349ab0b93",
   "verus_sha256": "624018662868563a7bec0dd07be5e4dd0c3d61124b4b55105765884bf2d4d1a0",
   "vstd": "0.0.0-2026-10-04-0306",
   "z3": "4.16.0",
+  "z3_source_sha256": "c68c3e5e4810b16126b8cb4c47eee85c1ac3e24a81914c8e371b40de9dd33ac7",
+  "z3_native_packages": {
+    "aarch64-unknown-linux-musl": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/aarch64/z3-4.16.0-r1.apk",
+      "sha256": "e1c1400de2ffd6e67013053ec372ea33b990bf5bbd3461eecd6d8808210312ac"
+    }
+  },
   "libtiff": "4.7.1",
   "libtiff_sha256": "f698d94f3103da8ca7438d84e0344e453fe0ba3b7486e04c5bf7a9a3fabe9b69",
   "libjpeg_turbo": "3.1.1",

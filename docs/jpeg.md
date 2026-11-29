@@ -8,6 +8,21 @@ choice of RGB versus YCbCr interpretation. The standalone entry point has
 verified successful decoding; the whole-inspection completeness theorem is
 provided for the TIFF/JPEG entry point.
 
+The optional `decode_jpeg_into` API retains validated block samples for a
+single-segment page when caller scratch fits. It protects all output on failure;
+scratch may be partial below `limits.max_output`, with its suffix protected.
+`jpeg_decode_work_limit` checks the sufficient combined allowance:
+
+```
+jpeg_inspection_work_bound(page, limits)
++ max_segments * (2*max_input + 1 + 3138*max_output)
+```
+
+Supported input succeeds with that allowance and `max_output`-sized output and
+scratch buffers. Smaller exact descriptor-sized buffers also remain usable.
+The original charge is retained when entropy validation and decoding are fused.
+Existing separate inspection/decode APIs preserve their contracts.
+
 ## Supported profile
 
 - Classic TIFF, either byte order, Compression 7 (JPEG) or 6 (old JPEG).

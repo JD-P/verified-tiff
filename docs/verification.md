@@ -1,5 +1,31 @@
 # Proof ledger
 
+The [ARM tooling](arm.md) compiles the unchanged core with pinned Rust on
+aarch64 Linux and can build the pinned Verus source natively, including verified
+vstd. Native tool validation and ordinary Cargo/test runs are separate from the
+decoder's full-crate proof and existing negative gates in `scripts/verify.sh`.
+Native test results, the retained initial oracle failure and exact unchanged
+core/trusted source hashes are in [the ARM build receipt](evidence/arm-build/summary.json).
+The later [native Verus receipt](evidence/arm-verus/summary.json) records an
+AArch64 verifier build, 2,060 verified vstd obligations, nine verified example
+obligations, native execution and false-postcondition rejection. It does not
+replace the decoder's historical full-crate and negative-gate receipts.
+
+The [run optimization pass](run-optimization.md) preserves the existing models
+and introduces explicit refinements for ordered/prefix Huffman lookup, bulk
+Deflate transitions, recorded LZW phrases, JPEG sample capture and crop spans.
+Its current ARM whole-crate run passed 1,969 obligations with zero errors and
+all 173 negative checks passed without solver-limit substitutes. The
+[current-source evidence](evidence/run-optimization/summary.json) records the
+full proof, explicit checkpoint reuse, 82 Rust tests, 98 core Python methods,
+70 ordinary and 70 sanitized C methods, all 31 original corpus images and
+20,000 deterministic mutations. The complete 116-workload benchmark preserves
+every before/after output byte, including JPEG. Historical receipts are not
+fresh proof runs; the unchanged C-source coverage receipt is explicitly reused.
+The first unchanged-source ARM run passed 1,808 obligations and hit resource
+limit 100 in `vp8_transform::pass4`; this is recorded separately from the prior
+successful 1,809-obligation x86 receipt.
+
 The [C shim coverage pass](c-shim-hardening.md) leaves all checked core sources and trusted-boundary sources unchanged. It adds C hardening and complete measured C function/line/branch coverage; the 1,806-obligation core proof is reused by exact source-hash match.
 
 

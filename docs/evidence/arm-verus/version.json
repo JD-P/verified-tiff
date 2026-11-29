@@ -1,0 +1,54 @@
+{
+  "verus": {
+    "profile": "release",
+    "version": "0.2026.10.04.426d8b0",
+    "platform": {
+      "os": "linux",
+      "arch": "aarch64"
+    },
+    "toolchain": "1.98.1-aarch64-unknown-linux-musl",
+    "commit": "426d8b01e7ffb910a36c15e1f870ff985bb61eef"
+  },
+  "native_build": {
+    "host": "aarch64-unknown-linux-musl",
+    "source_archive_sha256": "40be6fb66e457ca71210cb85b3febf3f43fce106df8db3caf3c18df349ab0b93",
+    "compiler_lock_sha256": "80c71fdd00ef5073cd93edf6b5e37a635f7b4114fba8f6553ba2125eecb1395e",
+    "vstd_lock_sha256": "9d71b12346767930bd8857ed283c77b78ea636c2e7bea1bb9ee9290247c78e11",
+    "rustflags": [
+      "--cfg",
+      "proc_macro_span",
+      "--cfg",
+      "procmacro2_semver_exempt",
+      "--cfg",
+      "span_locations",
+      "--cfg",
+      "verus_keep_ghost",
+      "-C",
+      "target-feature=-crt-static"
+    ],
+    "vstd_verified": true,
+    "positive_verified": 9,
+    "native_example_executed": true,
+    "false_postcondition_rejected": true,
+    "solver": {
+      "signed_apk": {
+        "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/aarch64/z3-4.16.0-r1.apk",
+        "sha256": "e1c1400de2ffd6e67013053ec372ea33b990bf5bbd3461eecd6d8808210312ac"
+      },
+      "host": "aarch64-unknown-linux-musl",
+      "version": "4.16.0",
+      "binary_sha256": "ac42291941a51eac3419af0b8694f4f7f35108cecb1e755468a092f354067eb0"
+    },
+    "artifacts_sha256": {
+      "verus": "f50ddbd912fce1598b200160a96760118ba66a0a28f3405b76f891c6f287d525",
+      "rust_verify": "bd24f362f76d040d3815c2ee886c07294b18c2d510a77ae7133e56c483baedef",
+      "cargo-verus": "d9e4f948e7ffe71f1d88599b0309d1f3d3795448f7a21b9191cbe85f85b9f933",
+      "libverus_builtin.rlib": "1bd73645b98ce6d67683c58954fb5995cdf7ea81b809cffba5e86a607b52c498",
+      "libverus_builtin_macros.so": "4b5f560fbdebf76f5be9552640a903af8470f1f1a18f6d7688c4ad5fcc340736",
+      "libverus_state_machines_macros.so": "021252345d27bca747085b3c2639b8a2e1d7844e9ee8669312ccd09b63f7d1d0",
+      "libvstd.rlib": "6509b0365e87f19f271b2f1f31aaca9e89ad1674e4f35d70f581e2673cf4e3fc",
+      "vstd.vir": "82b9537eaf8480c232981f0c4c22e8f2403dd3864ca26b1cc979498e9b474747",
+      "z3": "ac42291941a51eac3419af0b8694f4f7f35108cecb1e755468a092f354067eb0"
+    }
+  }
+}

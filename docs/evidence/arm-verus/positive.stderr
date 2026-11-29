@@ -1,0 +1,13 @@
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+  --> /home/user/Projects/verified-tiff/.tools/verus-native-source/examples/vectors.rs:84:1
+   |
+84 | fn reverse_no_spinoff(v: &mut Vec<u64>)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 2 seconds
+  --> /home/user/Projects/verified-tiff/.tools/verus-native-source/examples/vectors.rs:84:1
+   |
+84 | fn reverse_no_spinoff(v: &mut Vec<u64>)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+

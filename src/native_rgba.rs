@@ -45,6 +45,23 @@ fn associate(v:u8,a:u8,premul:bool) -> (b:u8)
     assert(0<=v as int*a as int<=65025) by(nonlinear_arith);
     if premul {((v as u32*a as u32+127)/255) as u8} else {v}
 }
+proof fn prefix_component(s:Seq<u8>,t:Seq<u8>,n:usize,ch:usize,wide:bool,rgb:bool,invert:bool,alpha:usize,premul:bool,le:bool,p:int,c:int)
+    requires 0<ch<=64,rgb ==> ch>=3,alpha<=ch,0<=p<n,0<=c<4,
+        n as int*ch*(if wide{2int}else{1int})<=s.len(),t==s.take(n as int*ch*(if wide{2int}else{1int})),
+    ensures component(t,p,ch,wide,rgb,invert,alpha,premul,le,c)==component(s,p,ch,wide,rgb,invert,alpha,premul,le,c),
+{
+    if alpha<ch{
+        assert((p*ch+alpha+1)*(if wide{2int}else{1int})<=t.len()) by(nonlinear_arith)
+            requires 0<=p<n,alpha<ch,ch>0,t.len()==n as int*ch*(if wide{2int}else{1int});
+        assert(value(t,p*ch+alpha,wide,le)==value(s,p*ch+alpha,wide,le));
+    }
+    if c<3{
+        let index=p*ch+if rgb{c}else{0int};
+        assert((index+1)*(if wide{2int}else{1int})<=t.len()) by(nonlinear_arith)
+            requires 0<=p<n,0<=c<3,rgb ==> ch>=3,ch>0,index==p*ch+if rgb{c}else{0int},t.len()==n as int*ch*(if wide{2int}else{1int});
+        assert(value(t,index,wide,le)==value(s,index,wide,le));
+    }
+}
 /// A bounded row, optionally mirrored. Invalid arguments leave all output intact;
 /// success changes exactly 4*n bytes. Source and output lengths bound the work.
 /// Inline parameters allow the adapter to specialize common layouts once per row.
@@ -66,12 +83,22 @@ pub fn row(raw:&[u8],n:usize,ch:usize,wide:bool,rgb:bool,invert:bool,alpha:usize
                 0<=raw.len() as int%(stride as int)<stride;
     }
     if n>raw.len()/stride||n>out.len()/4{return Err(Error::OutputTooSmall);}
+    assert(n as int*stride<=raw.len()) by(nonlinear_arith)
+        requires n as int*ch*(if wide{2int}else{1int})<=raw.len(),stride==ch*(if wide{2int}else{1int});
+    assert(n as int*stride==n as int*ch*(if wide{2int}else{1int})) by(nonlinear_arith)
+        requires stride==ch*(if wide{2int}else{1int});
+    let ghost source=raw@;
+    let used=n*stride;let (raw,_)=raw.split_at(used);
+    let (dest,_)=out.split_at_mut(n*4);let ghost before_dest=dest@;
+    assert forall|p:int,c:int|0<=p<n && 0<=c<4 implies component(raw@,p,ch,wide,rgb,invert,alpha,premul,le,c)==component(source,p,ch,wide,rgb,invert,alpha,premul,le,c) by{prefix_component(source,raw@,n,ch,wide,rgb,invert,alpha,premul,le,p,c);};
     let mut i=0usize;
     while i<n
-        invariant valid(raw.len() as int,n,ch,wide,rgb,invert,alpha,premul,out.len() as int),
-            i<=n,out.len()==old(out).len(),
-            forall|p:int,c:int|0<=p<i && 0<=c<4 ==> #[trigger] out@[4*p+c]==component(raw@,if reverse {n as int-1-p} else {p},ch,wide,rgb,invert,alpha,premul,le,if le {c} else {3-c}),
-            forall|k:int|i as int*4<=k<out.len() ==> out@[k]==old(out)@[k],
+        invariant valid(raw.len() as int,n,ch,wide,rgb,invert,alpha,premul,dest.len() as int),
+            raw@==source.take(n as int*stride),stride==ch*(if wide{2usize}else{1usize}),
+            forall|p:int,c:int|0<=p<n && 0<=c<4 ==> component(raw@,p,ch,wide,rgb,invert,alpha,premul,le,c)==component(source,p,ch,wide,rgb,invert,alpha,premul,le,c),
+            i<=n,dest.len()==n*4,
+            forall|p:int,c:int|0<=p<i && 0<=c<4 ==> #[trigger] dest@[4*p+c]==component(source,if reverse {n as int-1-p} else {p},ch,wide,rgb,invert,alpha,premul,le,if le {c} else {3-c}),
+            forall|k:int|i as int*4<=k<dest.len() ==> dest@[k]==before_dest[k],
         decreases n-i,
     {
         let p=if reverse {n-1-i} else {i};
@@ -96,8 +123,10 @@ pub fn row(raw:&[u8],n:usize,ch:usize,wide:bool,rgb:bool,invert:bool,alpha:usize
         let b=if rgb {scale(load(raw,at+2,wide,le),wide,true,false)} else {r};
         let r=associate(r,a,premul);let g=associate(g,a,premul);let b=associate(b,a,premul);
         let d=4*i;
-        out[d]=if le {r} else {a};out[d+1]=if le {g} else {b};
-        out[d+2]=if le {b} else {g};out[d+3]=if le {a} else {r};
+        if dest.len()-d<4 {return Err(Error::OutputTooSmall);}
+        dest[d+3]=if le {a} else {r};
+        dest[d]=if le {r} else {a};dest[d+1]=if le {g} else {b};
+        dest[d+2]=if le {b} else {g};
         i=i+1;
     }
     Ok(())

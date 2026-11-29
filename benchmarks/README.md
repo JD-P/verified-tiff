@@ -1,4 +1,39 @@
-# Current kernel optimization comparison
+# Current run optimization comparison
+
+See [run-optimization.md](../docs/run-optimization.md). After the current full
+proof and runtime gates, prepare the trusted local baseline and independent
+reference, then run timings with no concurrent builds, proofs or tests:
+
+```bash
+python3 benchmarks/prepare-run-baseline.py
+python3 benchmarks/prepare-reader.py
+bash benchmarks/build-reader.sh
+python3 benchmarks/reader-bench.py --generate-only
+python3 benchmarks/run-optimization.py --rounds 7 --milliseconds 100
+python3 benchmarks/run-optimization-report.py > target/run-optimization/report.md
+```
+
+The baseline is exported from the trusted base already present in local Git;
+this workflow never fetches the contributor's PR. It verifies the baseline's
+historical proof/source hashes, rebuilds it on the current host, and requires a
+matching current whole-crate proof before measuring the final reader.
+
+All 116 workloads remain: 102 main, eight strip-layout diagnostics and six
+ordinary strip-chopping cases. Decode aggregates contain 95 main or 106 total
+cases and are reported separately from all-workload aggregates. Every
+before/after output must match exactly, including JPEG. The report prints all
+workloads, slowdowns above 10% and peak-RSS growth above 0.5 MiB. Raw samples,
+output hashes, binaries, platform details and proof hashes remain in
+`target/run-optimization/results.json`. Use `--resume` only with unchanged
+measurement inputs; the benchmark checks their hashes.
+
+The completed PinePhone run is in the [116-workload report](../docs/evidence/run-optimization/performance-report.md),
+with [raw samples and hashes](../docs/evidence/run-optimization/results.json).
+Its main decode geometric-mean speedup is 1.687×; all before/after bytes match.
+The [validation receipt](../docs/evidence/run-optimization/summary.json) records
+the current whole-crate proof, all 173 negative checks and runtime suites.
+
+# Prior kernel optimization comparison
 
 See [kernel-optimization.md](../docs/kernel-optimization.md). After the full
 proof and test gates, run in a clean checkout:

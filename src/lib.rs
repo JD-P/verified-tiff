@@ -1037,6 +1037,116 @@ fn lz_validate(s:&[u8],start:usize,count:usize,needed:usize,budget:&mut Budget) 
     }
 }
 
+
+// A dictionary phrase already occurs in the decoded prefix. Copying disjoint
+// slices preserves a stronger interior frame than speculative copy-ahead.
+#[inline(always)]
+fn lz_copy(out:&mut[u8],src:usize,dst:usize,n:usize)
+    requires src as int+n<=dst,dst as int+n<=old(out).len(),
+    ensures final(out).len()==old(out).len(),
+        forall|k:int|0<=k<n ==> #[trigger] final(out)@[dst as int+k]==old(out)@[src as int+k],
+        forall|k:int|0<=k<old(out).len() && !(dst<=k<dst as int+n) ==> final(out)@[k]==old(out)@[k],
+{
+    let (prefix,tail)=out.split_at_mut(dst);
+    let (_,source_tail)=prefix.split_at(src);let (source,_)=source_tail.split_at(n);
+    let (dest,_)=tail.split_at_mut(n);
+    dest.copy_from_slice(source);
+}
+
+fn lz_decode_once(s:&[u8],needed:usize,output:&mut[u8])->(r:Result<(),Error>)
+    requires needed<=u32::MAX,needed<=old(output).len(),
+    ensures r.is_ok()==lzw_valid(s@,0,s.len() as int,needed as int),
+        final(output).len()==old(output).len(),
+        r.is_ok() ==> forall|k:int|0<=k<needed ==> final(output)@[k]==lzw_byte(s@,0,s.len() as int,k),
+        forall|k:int|needed<=k<old(output).len() ==> final(output)@[k]==old(output)@[k],
+{
+    reveal(lzw_valid);reveal(lzw_byte);
+    let legacy=lz_is_legacy(s,0,s.len());
+    let mut bits=LzBits{at:0,bit:0,end:s.len(),legacy};
+    if bits.read(s,9)?!=256{return Err(Error::Invalid);}
+    let mut table=LzTable::new();let mut positions=[0u32;4096];
+    let mut produced=0usize;let mut previous_start=0usize;
+    loop
+        invariant bits.valid(s@),bits.end==s.len(),bits.legacy==lz_legacy(s@,0,s.len() as int),table.valid(),
+            produced<=needed<=u32::MAX,needed<=output.len(),output.len()==old(output).len(),previous_start<=produced,
+            lzw_valid(s@,0,s.len() as int,needed as int)==lz_valid(s@,bits.pos(),bits.end as int,table._dict@,table.prev as int,(needed-produced) as int,bits.legacy),
+            forall|k:int|0<=k<produced ==> output@[k]==lzw_byte(s@,0,s.len() as int,k),
+            forall|k:int|0<=k<needed-produced ==> lzw_byte(s@,0,s.len() as int,produced as int+k)==lz_byte(s@,bits.pos(),bits.end as int,table._dict@,table.prev as int,k,bits.legacy),
+            forall|k:int|needed<=k<output.len() ==> output@[k]==old(output)@[k],
+            forall|c:int|258<=c<table.next ==> positions@[c] as int+table._dict@[c].len()<=produced,
+            forall|c:int,k:int|258<=c<table.next && 0<=k<table._dict@[c].len() ==> #[trigger] output@[positions@[c] as int+k]==table._dict@[c][k],
+            table.prev!=256 ==> previous_start as int+table._dict@[table.prev as int].len()==produced,
+            forall|k:int|table.prev!=256 && 0<=k<table._dict@[table.prev as int].len() ==> output@[previous_start as int+k]==table._dict@[table.prev as int][k],
+        decreases bits.end as int*8-bits.pos(),
+    {
+        reveal_with_fuel(lz_valid,1);
+        if produced==needed && table.prev!=256 && bits.at_tail(){return Ok(());}
+        let ghost prior_pos=bits.pos();let ghost d=table._dict@;let previous=table.prev;let next=table.next;
+        let code=bits.read(s,table.width(bits.legacy))?;
+        if code==256{
+            table.clear();
+            assert forall|k:int|0<=k<needed-produced implies lzw_byte(s@,0,s.len() as int,produced as int+k)==lz_byte(s@,bits.pos(),bits.end as int,table._dict@,table.prev as int,k,bits.legacy) by {
+                assert(lzw_byte(s@,0,s.len() as int,produced as int+k)==lz_byte(s@,prior_pos,bits.end as int,d,previous as int,k,bits.legacy));
+                reveal_with_fuel(lz_byte,1);
+            };
+        }else if code==257{
+            if produced!=needed || !bits.at_tail(){return Err(Error::Invalid);}
+            return Ok(());
+        }else{
+            proof{
+                if previous!=256{
+                    table.entry(previous as int);
+                    assert(output@[previous_start as int]==d[previous as int][0]);
+                }
+            }
+            let n=table.data(code,bits.legacy)?;
+            if n>needed-produced{return Err(Error::Invalid);}
+            let ghost before=output@;let ghost old_positions=positions@;
+            if code<256{output[produced]=code as u8;}
+            else if code<next{
+                let src=positions[code] as usize;
+                lz_copy(output,src,produced,n);
+            }else{
+                proof{table.entry(code as int);}
+                let old_len=n-1;
+                lz_copy(output,previous_start,produced,old_len);
+                output[produced+old_len]=output[previous_start];
+            }
+            assert forall|k:int|0<=k<n implies output@[produced as int+k]==lz_phrase(d,previous as int,code as int)[k] by {
+                if code>=256 && code<next {assert(before[positions@[code as int] as int+k]==d[code as int][k]);}
+                else if code>=next {
+                    if k<n-1 {assert(before[previous_start as int+k]==d[previous as int][k]);}
+                    else {assert(k==n-1);assert(before[previous_start as int]==d[previous as int][0]);}
+                }
+            };
+            assert forall|k:int|0<=k<produced+n implies output@[k]==lzw_byte(s@,0,s.len() as int,k) by {
+                if k>=produced{
+                    assert(output@[k]==lz_phrase(d,previous as int,code as int)[k-produced]);
+                    assert(lzw_byte(s@,0,s.len() as int,k)==lz_byte(s@,prior_pos,bits.end as int,d,previous as int,k-produced,bits.legacy));
+                    reveal_with_fuel(lz_byte,1);
+                }else{
+                    assert(output@[k]==before[k]);
+                    assert(before[k]==lzw_byte(s@,0,s.len() as int,k));
+                }
+            };
+            assert forall|k:int|0<=k<needed-produced-n implies lzw_byte(s@,0,s.len() as int,produced as int+n+k)==lz_byte(s@,bits.pos(),bits.end as int,table._dict@,table.prev as int,k,bits.legacy) by {
+                assert(lzw_byte(s@,0,s.len() as int,produced as int+n+k)==lz_byte(s@,prior_pos,bits.end as int,d,previous as int,n as int+k,bits.legacy));
+                reveal_with_fuel(lz_byte,1);
+            };
+            if previous!=256 && next<4096 {positions[next]=previous_start as u32;}
+            assert forall|c:int,k:int|258<=c<table.next && 0<=k<table._dict@[c].len() implies #[trigger] output@[positions@[c] as int+k]==table._dict@[c][k] by {
+                if c<next {assert(positions@[c]==old_positions[c]);assert(before[positions@[c] as int+k]==d[c][k]);}
+                else {
+                    assert(c==next);assert(positions@[c]==previous_start);
+                    if k<d[previous as int].len(){assert(before[previous_start as int+k]==d[previous as int][k]);}
+                    else {assert(k==d[previous as int].len());assert(previous_start as int+k==produced);}
+                }
+            };
+            previous_start=produced;produced=produced+n;
+        }
+    }
+}
+
 struct LzCursor {
     table:LzTable, bits:LzBits, buf:[u8;4096], used:usize, len:usize,
     emitted:usize,
@@ -1301,14 +1411,12 @@ impl PbCursor {
             emitted: 0, data: start, run: 0, repeat: false }
     }
 
-    fn next(&mut self, s: &[u8]) -> (v: u8)
-        requires old(self).valid(s@), old(self).emitted < old(self)._needed,
-        ensures final(self).valid(s@), final(self)._start == old(self)._start,
-            final(self).end == old(self).end, final(self)._stride == old(self)._stride,
-            final(self)._needed == old(self)._needed,
-            final(self).emitted == old(self).emitted + 1,
-            final(self).at >= old(self).at,
-            v == pb_byte(s@, old(self)._start as int, old(self).end as int, old(self).emitted as int),
+    fn load(&mut self,s:&[u8])
+        requires old(self).valid(s@),old(self).emitted<old(self)._needed,
+        ensures final(self).valid(s@),final(self).run>0,
+            final(self)._start==old(self)._start,final(self).end==old(self).end,
+            final(self)._stride==old(self)._stride,final(self)._needed==old(self)._needed,
+            final(self).emitted==old(self).emitted,final(self).at>=old(self).at,
     {
         while self.run == 0
             invariant self.valid(s@), self.emitted < self._needed,
@@ -1321,7 +1429,7 @@ impl PbCursor {
             let ghost before = *self;
             let packet = pb_packet(s, self.at, self.end);
             assert(packet.is_ok());
-            let p = match packet { Ok(p) => p, Err(_) => { return 0; } };
+            let p = match packet { Ok(p) => p, Err(_) => { return; } };
             proof {
                 assert forall|k: int| 0 <= k < p.len implies
                     #[trigger] pb_byte(s@, self._start as int, self.end as int, self.emitted as int + k)
@@ -1336,6 +1444,42 @@ impl PbCursor {
             }
             self.data = p.data; self.run = p.len; self.repeat = p.repeat; self.at = p.next;
         }
+    }
+
+    fn take(&mut self,s:&[u8],out:&mut[u8],base:usize,limit:usize)->(n:usize)
+        requires old(self).valid(s@),old(self).emitted<old(self)._needed,
+            limit>0,base as int+limit<=old(out).len(),
+        ensures final(self).valid(s@),final(self)._start==old(self)._start,final(self).end==old(self).end,
+            final(self)._stride==old(self)._stride,final(self)._needed==old(self)._needed,
+            0<n<=limit,final(self).emitted==old(self).emitted+n,final(self).at>=old(self).at,
+            final(out).len()==old(out).len(),
+            forall|k:int|0<=k<n ==> #[trigger] final(out)@[base as int+k]==pb_byte(s@,old(self)._start as int,old(self).end as int,old(self).emitted as int+k),
+            forall|k:int|0<=k<old(out).len() && !(base<=k<base as int+n) ==> final(out)@[k]==old(out)@[k],
+    {
+        self.load(s);let n=self.run.min(limit);let ghost before=*self;
+        if self.repeat {fill_byte_run(out,base,n,s[self.data]);}
+        else {copy_byte_run(s,self.data,out,base,n,false);self.data=self.data+n;}
+        proof {
+            assert forall|k:int|0<=k<n implies #[trigger] out@[base as int+k]==pb_byte(s@,old(self)._start as int,old(self).end as int,old(self).emitted as int+k) by {before.run_byte(s@,k);};
+        }
+        self.run=self.run-n;self.emitted=self.emitted+n;
+        proof {
+            assert forall|k:int|0<=k<self.run implies #[trigger] pb_byte(s@,self._start as int,self.end as int,self.emitted as int+k)==s@[self.data as int+if self.repeat {0int}else{k}] by {before.run_byte(s@,k+n);};
+            assert forall|k:int|self.run<=k<self._needed-self.emitted implies #[trigger] pb_byte(s@,self._start as int,self.end as int,self.emitted as int+k)==pb_byte(s@,self.at as int,self.end as int,k-self.run) by {before.tail_byte(s@,k+n);};
+        }
+        n
+    }
+
+    fn next(&mut self, s: &[u8]) -> (v: u8)
+        requires old(self).valid(s@), old(self).emitted < old(self)._needed,
+        ensures final(self).valid(s@), final(self)._start == old(self)._start,
+            final(self).end == old(self).end, final(self)._stride == old(self)._stride,
+            final(self)._needed == old(self)._needed,
+            final(self).emitted == old(self).emitted + 1,
+            final(self).at >= old(self).at,
+            v == pb_byte(s@, old(self)._start as int, old(self).end as int, old(self).emitted as int),
+    {
+        self.load(s);
         let v = s[self.data];
         let ghost before = *self;
         proof { before.run_byte(s@, 0); }
@@ -1358,6 +1502,21 @@ impl PbCursor {
         }
         v
     }
+}
+
+fn fill_byte_run(out:&mut[u8],base:usize,n:usize,value:u8)
+    requires base as int+n<=old(out).len(),
+    ensures final(out).len()==old(out).len(),
+        forall|k:int|0<=k<n ==> #[trigger] final(out)@[base as int+k]==value,
+        forall|k:int|0<=k<old(out).len() && !(base<=k<base as int+n) ==> final(out)@[k]==old(out)@[k],
+{
+    let mut i=0usize;
+    while i<n
+        invariant i<=n,base as int+n<=out.len(),out.len()==old(out).len(),
+            forall|k:int|0<=k<i ==> #[trigger] out@[base as int+k]==value,
+            forall|k:int|0<=k<out.len() && !(base<=k<base as int+i) ==> out@[k]==old(out)@[k],
+        decreases n-i,
+    {out[base+i]=value;i=i+1;}
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -2195,6 +2354,7 @@ pub closed spec fn profile_witness_limits() -> Limits {
         max_directories: 1, max_tags: 6, max_segments: 1 }
 }
 
+#[verifier::spinoff_prover]
 pub proof fn supported_profile_has_witness(bilevel: bool)
     ensures supported_profile(profile_witness_bytes(bilevel), 0, profile_witness_limits()),
         inspection_work_bound(0, profile_witness_limits()) == 214,
@@ -2318,6 +2478,7 @@ pub closed spec fn alpha_witness_bytes(rgb:bool,associated:bool) -> Seq<u8> {
 pub closed spec fn alpha_witness_limits() -> Limits {
     Limits {max_input:122,max_dimension:1,max_output:4,max_directories:1,max_tags:8,max_segments:1}
 }
+#[verifier::spinoff_prover]
 pub proof fn alpha_profile_has_witness(rgb:bool,associated:bool)
     ensures supported_profile(alpha_witness_bytes(rgb,associated),0,alpha_witness_limits()),
         inspection_work_bound(0,alpha_witness_limits())==292,
@@ -2855,6 +3016,88 @@ proof fn tile_row_mapping(g:Geometry,y:int,x:int,n:int,i:int)
         requires g.local(k)==((y%(g.block_height as int))*bw+x%bw+ix)*ch+c,i==ch*ix+c;
 }
 
+spec fn strip_base(g:Geometry,k:int)->int{k*g.block_height*g.width*g.channels}
+spec fn strip_rows(g:Geometry,k:int)->int{if g.height as int-k*g.block_height<g.block_height{g.height as int-k*g.block_height}else{g.block_height as int}}
+proof fn strip_rows_value(g:Geometry,k:int)
+    ensures strip_rows(g,k)==if g.height as int-k*g.block_height<g.block_height{g.height as int-k*g.block_height}else{g.block_height as int},
+{}
+proof fn strip_span_bounds(g:Geometry,k:int)
+    requires g.positive(),g.block_width==g.width,g.across==1,!g.bilevel,0<=k<(g.height as int-1)/(g.block_height as int)+1,
+    ensures 0<=strip_base(g,k),0<=k*g.block_height<g.height,0<strip_rows(g,k)<=g.block_height,
+        strip_base(g,k)+strip_rows(g,k)*g.width*g.channels<=g.width as int*g.height*g.channels,
+{
+    quotient_remainder(g.height as int-1,g.block_height as int);
+    assert(k*g.block_height<g.height) by(nonlinear_arith) requires 0<=k<(g.height as int-1)/(g.block_height as int)+1,g.block_height>0;
+    assert(k*g.block_height+strip_rows(g,k)<=g.height) by(nonlinear_arith);
+    assert(strip_base(g,k)+strip_rows(g,k)*g.width*g.channels<=g.width as int*g.height*g.channels) by(nonlinear_arith)
+        requires k*g.block_height+strip_rows(g,k)<=g.height,g.width>0,g.channels>0;
+}
+proof fn strip_span_mapping(g:Geometry,k:int,q:int)
+    requires g.positive(),g.block_width==g.width,g.across==1,!g.bilevel,0<=k<(g.height as int-1)/(g.block_height as int)+1,
+        0<=q<g.width as int*g.height*g.channels,
+    ensures (g.segment(q)==k)==(strip_base(g,k)<=q<strip_base(g,k)+strip_rows(g,k)*g.width*g.channels),
+        g.segment(q)==k ==> g.local(q)==q-strip_base(g,k),
+{
+    strip_span_bounds(g,k);let w=g.width as int;let ch=g.channels as int;let bh=g.block_height as int;
+    let p=q/ch;let c=q%ch;quotient_remainder(q,ch);
+    assert(0<=p<w*g.height) by(nonlinear_arith) requires q==p*ch+c,0<=c<ch,0<=q<w*g.height*ch,ch>0;
+    let y=p/w;let x=p%w;quotient_remainder(p,w);quotient_remainder(y,bh);
+    assert(0<=y<g.height) by(nonlinear_arith) requires p==y*w+x,0<=x<w,0<=p<w*g.height,w>0;
+    let row=w*ch;let i=x*ch+c;
+    assert(0<=i<row && q==y*row+i) by(nonlinear_arith) requires 0<=x<w,0<=c<ch,p==y*w+x,q==p*ch+c,row==w*ch,i==x*ch+c;
+    assert(q==y*w*ch+i) by(nonlinear_arith) requires q==y*row+i,row==w*ch;
+    assert(strip_base(g,k)==k*bh*row) by(nonlinear_arith)
+        requires strip_base(g,k)==k*bh*w*ch,row==w*ch;
+    assert(strip_rows(g,k)*g.width*g.channels==strip_rows(g,k)*row) by(nonlinear_arith)
+        requires row==g.width as int*g.channels;
+    strip_row_mapping(g,y,i);
+    assert(g.segment(q)==y/bh);
+    assert(g.local(q)==y%bh*row+i) by(nonlinear_arith)
+        requires g.local(q)==y%bh*w*ch+i,row==w*ch;
+    if g.segment(q)==k{
+        assert(y==k*bh+y%bh) by(nonlinear_arith)
+            requires y==bh*(y/bh)+y%bh,y/bh==k;
+        assert(0<=y-k*bh<strip_rows(g,k));
+        assert(strip_base(g,k)<=q<strip_base(g,k)+strip_rows(g,k)*row) by(nonlinear_arith)
+            requires q==y*row+i,0<=i<row,0<=y-k*bh<strip_rows(g,k),row>0,strip_base(g,k)==k*bh*row;
+        assert(g.local(q)==q-strip_base(g,k)) by(nonlinear_arith)
+            requires g.local(q)==y%bh*row+i,y==k*bh+y%bh,q==y*row+i,strip_base(g,k)==k*bh*row;
+    }else if strip_base(g,k)<=q<strip_base(g,k)+strip_rows(g,k)*row{
+        assert(k*bh<=y<k*bh+bh) by(nonlinear_arith)
+            requires q==y*row+i,0<=i<row,row>0,strip_base(g,k)==k*bh*row,0<strip_rows(g,k)<=bh,
+                strip_base(g,k)<=q<strip_base(g,k)+strip_rows(g,k)*row;
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(y,bh,k,y-k*bh);
+    }
+}
+fn copy_strip(g:Geometry,k:usize,pixels:&[u8],out:&mut[u8],invert:bool)
+    requires g.positive(),g.block_width==g.width,g.across==1,!g.bilevel,
+        k<(g.height as int-1)/(g.block_height as int)+1,
+        pixels.len()==strip_rows(g,k as int)*g.width*g.channels,
+        g.width as int*g.height*g.channels<=old(out).len(),
+    ensures final(out).len()==old(out).len(),
+        forall|q:int|0<=q<g.width as int*g.height*g.channels ==> final(out)@[q]==(if g.segment(q)==k{if invert{(255-pixels@[g.local(q)]) as u8}else{pixels@[g.local(q)]}}else{old(out)@[q]}),
+        forall|q:int|g.width as int*g.height*g.channels<=q<old(out).len() ==> final(out)@[q]==old(out)@[q],
+{
+    proof{
+        strip_span_bounds(g,k as int);
+        assert(k as int*g.block_height*g.width<=g.width as int*g.height*g.channels) by(nonlinear_arith)
+            requires 0<=k as int*g.block_height<g.height,g.width>0,g.channels>0;
+        assert(k as int*g.block_height*g.width*g.channels<=g.width as int*g.height*g.channels) by(nonlinear_arith)
+            requires 0<=k as int*g.block_height<g.height,g.width>0,g.channels>0;
+    }
+    let base=k*g.block_height*g.width*g.channels;
+    assert(base as int==strip_base(g,k as int));
+    let ghost before=out@;
+    copy_byte_run(pixels,0,out,base,pixels.len(),invert);
+    assert forall|q:int|0<=q<g.width as int*g.height*g.channels implies out@[q]==(if g.segment(q)==k{if invert{(255-pixels@[g.local(q)]) as u8}else{pixels@[g.local(q)]}}else{old(out)@[q]}) by{
+        strip_span_mapping(g,k as int,q);
+        if g.segment(q)==k{
+            assert(0<=q-base<pixels.len());
+            assert(out@[base as int+(q-base)]==if invert{(255-pixels@[q-base]) as u8}else{pixels@[q-base]});
+        }else{assert(out@[q]==before[q]);}
+    };
+}
+
 fn copy_byte_run(input:&[u8],src:usize,output:&mut [u8],dst:usize,n:usize,invert:bool)
     requires src as int+n<=input.len(),dst as int+n<=old(output).len(),
     ensures final(output).len()==old(output).len(),
@@ -3083,6 +3326,9 @@ impl<'a> Image<'a> {
             proof {
                 quotient_remainder(k as int,g.channels as int);
                 quotient_remainder(p as int,g.width as int);
+                assert(k as int==p as int*g.channels) by(nonlinear_arith)
+                    requires k as int==g.channels as int*p as int+k as int%(g.channels as int),
+                        (k as int)%(g.channels as int)==0;
                 assert(p as int==y as int*g.width+x) by(nonlinear_arith)
                     requires p as int==g.width as int*y+x;
                 assert(p<g.width as int*g.height) by(nonlinear_arith)

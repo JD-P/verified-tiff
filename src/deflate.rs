@@ -90,6 +90,55 @@ pub(super) open spec fn transition(s:Seq<u8>,end:int,cap:int,v:Model) -> Option<
     } else {None}
 }
 
+// Nonoverlapping match and aligned stored runs are chunks of the original
+// one-byte transition model. Overlapping references retain the scalar model.
+pub(super) open spec fn chunk_bytes(s:Seq<u8>,v:Model,n:nat)->Seq<u8>{
+    if v.mode==1{s.subrange(v.pos/8,v.pos/8+n)}
+    else{v.bytes.subrange(v.bytes.len() as int-v.distance,v.bytes.len() as int-v.distance+n)}
+}
+pub(super) open spec fn chunk(s:Seq<u8>,v:Model,n:nat)->Model{
+    if n==0{v}else{Model{pos:v.pos+if v.mode==1{8*n as int}else{0int},left:(v.left-n) as usize,bytes:v.bytes+chunk_bytes(s,v,n),..v}}
+}
+pub(super) open spec fn chunk_ok(s:Seq<u8>,end:int,cap:int,v:Model,n:nat)->bool{
+    &&& 0<=v.pos<=end*8 && 0<=end<=s.len()
+    &&& n<=v.left && v.bytes.len()+n<=cap
+    &&& if v.mode==1{v.pos%8==0 && v.pos+8*n<=end*8}
+        else{v.mode==3 && 0<v.distance<=v.bytes.len() && v.distance<=v.window && n<=v.distance}
+}
+pub(super) proof fn chunk_step(s:Seq<u8>,end:int,cap:int,v:Model,n:nat)
+    requires n>0,chunk_ok(s,end,cap,v,n),
+    ensures transition(s,end,cap,v).is_some(),
+        chunk_ok(s,end,cap,transition(s,end,cap,v).unwrap(),(n-1) as nat),
+        chunk(s,v,n)==chunk(s,transition(s,end,cap,v).unwrap(),(n-1) as nat),
+        transition(s,end,cap,v).unwrap().bytes.len()==v.bytes.len()+1,
+{
+    reveal(transition);
+    if v.mode==1{crate::deflate_bits::aligned_byte(s,v.pos/8);}
+    let next=transition(s,end,cap,v).unwrap();
+    if n==1{
+        assert(chunk_bytes(s,v,n) =~= seq![next.bytes.last()]);
+        assert(chunk(s,v,n).bytes =~= next.bytes);
+    }else{
+        assert(chunk(s,v,n).bytes =~= chunk(s,next,(n-1) as nat).bytes) by{
+            assert forall|k:int|0<=k<chunk(s,v,n).bytes.len() implies chunk(s,v,n).bytes[k]==chunk(s,next,(n-1) as nat).bytes[k] by{
+                if k>=v.bytes.len(){
+                    if k==v.bytes.len(){}else if v.mode==3{assert(next.bytes[k-v.distance]==v.bytes[k-v.distance]);}
+                }
+            };
+        }
+    }
+}
+pub(super) proof fn finish_chunk(s:Seq<u8>,end:int,cap:int,v:Model,n:nat,fuel:nat)
+    requires chunk_ok(s,end,cap,v,n),n<=fuel,
+    ensures finish(s,end,cap,v,fuel)==finish(s,end,cap,chunk(s,v,n),(fuel-n) as nat),
+    decreases n,
+{
+    if n>0{
+        chunk_step(s,end,cap,v,n);reveal_with_fuel(finish,1);
+        finish_chunk(s,end,cap,transition(s,end,cap,v).unwrap(),(n-1) as nat,(fuel-1) as nat);
+    }
+}
+
 pub(super) struct Cursor {
     pub bits:Bits,pub mode:u8,pub left:usize,pub distance:usize,pub last:bool,pub lit:Huff,pub dist:Huff,
     pub ring:[u8;32768],pub produced:usize,pub window:usize,pub a:usize,pub b:usize,pub pending:usize,
@@ -111,21 +160,20 @@ impl Cursor {
         &&& forall|k:int| 0<=k<self.produced && self.produced as int-32768<=k ==> self.ring@[k%32768]==self.history@[k]
     }
     #[inline(always)]
-    pub(super) fn emit(&mut self,byte:u8,cap:usize) -> (r:Result<(),Error>)
-        requires old(self).produced==old(self).history@.len(),old(self).produced<=cap,
+    pub(super) fn push(&mut self,byte:u8,cap:usize)
+        requires old(self).produced==old(self).history@.len(),old(self).produced<cap,
             old(self).a%65521==adler1(old(self).history@),old(self).b%65521==adler2(old(self).history@),
             old(self).pending<=256,old(self).a<=65520+old(self).pending*255,old(self).b<=65520+old(self).pending*130800,
             forall|k:int| 0<=k<old(self).produced && old(self).produced as int-32768<=k ==> old(self).ring@[k%32768]==old(self).history@[k],
-        ensures r.is_ok()==(old(self).produced<cap),
-            r.is_ok() ==> final(self).produced==old(self).produced+1 && final(self).produced<=cap,
-            r.is_ok() ==> final(self).model()==append(old(self).model(),byte),
-            r.is_ok() ==> final(self).a%65521==adler1(final(self).history@) && final(self).b%65521==adler2(final(self).history@)
+        ensures
+            final(self).produced==old(self).produced+1 && final(self).produced<=cap,
+            final(self).model()==append(old(self).model(),byte),
+            final(self).a%65521==adler1(final(self).history@) && final(self).b%65521==adler2(final(self).history@)
                 && final(self).pending<=256 && final(self).a<=65520+final(self).pending*255 && final(self).b<=65520+final(self).pending*130800,
-            r.is_ok() ==> forall|k:int| 0<=k<final(self).produced && final(self).produced as int-32768<=k ==> final(self).ring@[k%32768]==final(self).history@[k],
+            forall|k:int| 0<=k<final(self).produced && final(self).produced as int-32768<=k ==> final(self).ring@[k%32768]==final(self).history@[k],
             final(self).bits==old(self).bits,final(self).lit==old(self).lit,final(self).dist==old(self).dist,
-            r.is_ok() ==> final(self).history@.len()==final(self).produced,
+            final(self).history@.len()==final(self).produced,
     {
-        if self.produced==cap {return Err(Error::Invalid);}
         let at=self.produced%32768;
         self.ring[at]=byte;
         // Accumulate bounded chunks; reduction is needed only every 256 bytes.
@@ -161,7 +209,133 @@ impl Cursor {
                 }
             }
         }
-        Ok(())
+    }
+    #[inline(always)]
+    pub(super) fn emit(&mut self,byte:u8,cap:usize) -> (r:Result<(),Error>)
+        requires old(self).produced==old(self).history@.len(),old(self).produced<=cap,
+            old(self).a%65521==adler1(old(self).history@),old(self).b%65521==adler2(old(self).history@),
+            old(self).pending<=256,old(self).a<=65520+old(self).pending*255,old(self).b<=65520+old(self).pending*130800,
+            forall|k:int| 0<=k<old(self).produced && old(self).produced as int-32768<=k ==> old(self).ring@[k%32768]==old(self).history@[k],
+        ensures r.is_ok()==(old(self).produced<cap),
+            r.is_ok() ==> final(self).produced==old(self).produced+1 && final(self).produced<=cap,
+            r.is_ok() ==> final(self).model()==append(old(self).model(),byte),
+            r.is_ok() ==> final(self).a%65521==adler1(final(self).history@) && final(self).b%65521==adler2(final(self).history@)
+                && final(self).pending<=256 && final(self).a<=65520+final(self).pending*255 && final(self).b<=65520+final(self).pending*130800,
+            r.is_ok() ==> forall|k:int| 0<=k<final(self).produced && final(self).produced as int-32768<=k ==> final(self).ring@[k%32768]==final(self).history@[k],
+            final(self).bits==old(self).bits,final(self).lit==old(self).lit,final(self).dist==old(self).dist,
+            r.is_ok() ==> final(self).history@.len()==final(self).produced,
+    {
+        if self.produced==cap{return Err(Error::Invalid);}
+        self.push(byte,cap);Ok(())
+    }
+
+    /// Append a nonwrapping ring span and fold the original Adler recurrence.
+    #[inline(always)]
+    pub(super) fn append_block(&mut self,bytes:&[u8],cap:usize)
+        requires old(self).produced==old(self).history@.len(),old(self).produced<=cap,
+            bytes.len()<=cap-old(self).produced,bytes.len()<=32768-old(self).produced%32768,
+            old(self).a%65521==adler1(old(self).history@),old(self).b%65521==adler2(old(self).history@),
+            old(self).pending<=256,old(self).a<=65520+old(self).pending*255,old(self).b<=65520+old(self).pending*130800,
+            forall|k:int|0<=k<old(self).produced && old(self).produced as int-32768<=k ==> old(self).ring@[k%32768]==old(self).history@[k],
+        ensures final(self).produced==old(self).produced+bytes.len(),final(self).produced<=cap,
+            final(self).model()==(Model{bytes:old(self).history@+bytes@,..old(self).model()}),
+            final(self).a%65521==adler1(final(self).history@),final(self).b%65521==adler2(final(self).history@),
+            final(self).pending<=256,final(self).a<=65520+final(self).pending*255,final(self).b<=65520+final(self).pending*130800,
+            forall|k:int|0<=k<final(self).produced && final(self).produced as int-32768<=k ==> final(self).ring@[k%32768]==final(self).history@[k],
+            final(self).bits==old(self).bits,final(self).lit==old(self).lit,final(self).dist==old(self).dist,
+    {
+        let start=self.produced;let dst=start%32768;let n=bytes.len();
+        copy_byte_run(bytes,0,&mut self.ring,dst,n,false);
+        let ghost ring=self.ring@;let mut i=0usize;
+        while i<n
+            invariant i<=n,n==bytes.len(),start==old(self).produced,dst==start%32768,n<=32768-dst,n<=cap-start,
+                self.produced==start,self.history@==old(self).history@+bytes@.take(i as int),
+                self.a%65521==adler1(self.history@),self.b%65521==adler2(self.history@),
+                self.pending<=256,self.a<=65520+self.pending*255,self.b<=65520+self.pending*130800,
+                self.ring@==ring,self.bits==old(self).bits,self.mode==old(self).mode,self.left==old(self).left,
+                self.distance==old(self).distance,self.last==old(self).last,self.window==old(self).window,
+                self.lit==old(self).lit,self.dist==old(self).dist,
+            decreases n-i,
+        {
+            if self.pending==256{self.a=self.a%65521;self.b=self.b%65521;self.pending=0;}
+            let byte=bytes[i];let ghost a=self.a;let ghost b=self.b;let ghost prior=self.history@;
+            self.a=self.a+byte as usize;self.b=self.b+self.a;self.pending=self.pending+1;
+            proof{
+                assert(self.a%65521==(a%65521+byte as int)%65521);
+                assert(self.b%65521==(b%65521+self.a%65521)%65521);
+                self.history=Ghost(prior.push(byte));
+                assert(self.history@.drop_last() =~= prior);assert(self.history@.last()==byte);
+                reveal_with_fuel(adler1,2);reveal_with_fuel(adler2,2);
+                assert(self.history@ =~= old(self).history@+bytes@.take(i as int+1));
+            }
+            i=i+1;
+        }
+        self.produced=start+n;
+        assert(self.history@ =~= old(self).history@+bytes@);
+        assert forall|k:int|0<=k<self.produced && self.produced as int-32768<=k implies self.ring@[k%32768]==self.history@[k] by {
+            quotient_remainder(start as int,32768);quotient_remainder(k,32768);
+            if k>=start{
+                let j=k-start;
+                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(k,32768,start as int/32768,dst as int+j);
+                assert(self.ring@[dst as int+j]==bytes@[j]);
+            }else{
+                if dst<=k%32768<dst+n{
+                    assert(false) by(nonlinear_arith) requires k<start,start+n-32768<=k,
+                        k==k/32768*32768+k%32768,start==start as int/32768*32768+dst,
+                        dst<=k%32768<dst+n;
+                }
+                assert(self.ring@[k%32768]==old(self).ring@[k%32768]);
+                assert(old(self).ring@[k%32768]==old(self).history@[k]);
+            }
+        };
+    }
+    #[inline(always)]
+    pub(super) fn copy_run(&mut self,s:&[u8],cap:usize,out:&mut[u8],base:usize,n:usize)
+        requires old(self).valid(s@,cap as int),n>0,
+            chunk_ok(s@,old(self).end(),cap as int,old(self).model(),n as nat),
+            n<=32768-old(self).produced%32768,base as int+n<=old(out).len(),
+            old(self).mode==3 ==> n<=32768-(old(self).produced-old(self).distance)%32768,
+        ensures final(self).valid(s@,cap as int),final(self).end()==old(self).end(),
+            final(self).model()==chunk(s@,old(self).model(),n as nat),
+            final(self).produced==old(self).produced+n,
+            final(out).len()==old(out).len(),
+            forall|k:int|0<=k<n ==> #[trigger] final(out)@[base as int+k]==final(self).history@[old(self).produced as int+k],
+            forall|k:int|0<=k<old(out).len() && !(base<=k<base as int+n) ==> final(out)@[k]==old(out)@[k],
+    {
+        let prior=self.produced;
+        if self.mode==1{
+            proof{
+                quotient_remainder(self.bits.pos(),8);
+                assert(self.bits.bit==0);
+                assert(self.bits.pos()/8==self.bits.at);
+            }
+            copy_byte_run(s,self.bits.at,out,base,n,false);
+            assert forall|k:int|0<=k<n implies #[trigger] out@[base as int+k]==chunk_bytes(s@,old(self).model(),n as nat)[k] by{
+                assert(out@[base as int+k]==s@[self.bits.at as int+k]);
+            };
+        }else{
+            let src=(self.produced-self.distance)%32768;
+            proof{
+                quotient_remainder((self.produced-self.distance) as int,32768);
+                assert forall|k:int|0<=k<n implies #[trigger] self.ring@[src as int+k]==self.history@[self.produced as int-self.distance+k] by{
+                    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(self.produced as int-self.distance+k,32768,(self.produced as int-self.distance)/32768,src as int+k);
+                };
+            }
+            copy_byte_run(&self.ring,src,out,base,n,false);
+            assert forall|k:int|0<=k<n implies #[trigger] out@[base as int+k]==chunk_bytes(s@,old(self).model(),n as nat)[k] by{
+                assert(out@[base as int+k]==self.ring@[src as int+k]);
+                assert(self.ring@[src as int+k]==self.history@[self.produced as int-self.distance+k]);
+            };
+        }
+        let (_,tail)=out.split_at(base);let (bytes,_)=tail.split_at(n);
+        assert(bytes@ =~= chunk_bytes(s@,old(self).model(),n as nat)) by{
+            assert forall|k:int|0<=k<n implies #[trigger] bytes@[k]==chunk_bytes(s@,old(self).model(),n as nat)[k] by{
+                assert(bytes@[k]==out@[base as int+k]);
+            };
+        }
+        self.append_block(bytes,cap);
+        self.left=self.left-n;
+        if self.mode==1{self.bits.at=self.bits.at+n;}
     }
     pub(super) fn done(&self) -> (r:bool) ensures r==(self.model().mode==5) {self.mode==5}
     #[inline(always)]
@@ -178,7 +352,24 @@ impl Cursor {
         let byte=self.ring[(self.produced-self.distance)%32768];
         assert(byte==self.history@[self.produced as int-self.distance]);
         self.left=self.left-1;
-        let r=self.emit(byte,cap);assert(r.is_ok());byte
+        self.push(byte,cap);byte
+    }
+    /// One already-bounded, aligned stored byte, with no fallible bit read.
+    #[inline(always)]
+    pub(super) fn stored_byte(&mut self,s:&[u8],cap:usize)->(byte:u8)
+        requires old(self).valid(s@,cap as int),old(self).mode==1,old(self).left>0,
+            old(self).bits.bit==0,old(self).bits.at<old(self).bits.end,old(self).produced<cap,
+        ensures final(self).valid(s@,cap as int),final(self).end()==old(self).end(),
+            Some(final(self).model())==transition(s@,old(self).end(),cap as int,old(self).model()),
+            final(self).produced==old(self).produced+1,final(self).history@==old(self).history@.push(byte),
+            byte==s@[old(self).bits.at as int],
+            final(self).mode==1,final(self).left+1==old(self).left,
+            final(self).bits.at==old(self).bits.at+1,final(self).bits.bit==0,
+            final(self).window==old(self).window,
+    {
+        reveal(transition);proof{crate::deflate_bits::aligned_byte(s@,self.bits.at as int);}
+        let byte=s[self.bits.at];self.bits.at=self.bits.at+1;self.left=self.left-1;
+        self.push(byte,cap);byte
     }
     #[inline(always)]
     pub(super) fn step(&mut self,s:&[u8],cap:usize) -> (r:Result<Option<u8>,Error>)
@@ -356,6 +547,49 @@ pub(super) fn process(s:&[u8],start:usize,count:usize,cap:usize,fuel:usize,outpu
             forall|k:int| write<=k<output.len() ==> output@[k]==old(output)@[k],
         decreases left,
     {
+        if c.produced<write && c.left>0 && (c.mode==1 && c.bits.bit==0 || c.mode==3 && c.distance>0 && c.distance<=c.produced && c.distance<=c.window){
+            let mut n=c.left.min(left).min(write-c.produced).min(cap-c.produced).min(32768-c.produced%32768);
+            if c.mode==1{n=n.min(c.bits.end-c.bits.at);}
+            else{n=n.min(c.distance).min(32768-(c.produced-c.distance)%32768);}
+            if n>=32{
+                proof{finish_chunk(s@,c.end(),cap as int,c.model(),n as nat,left as nat);}
+                let pos=c.produced;let ghost before=c.history@;let ghost before_output=output@;
+                c.copy_run(s,cap,output,pos,n);left=left-n;
+                assert forall|k:int|0<=k<write && k<c.produced implies output@[k]==c.history@[k] by{
+                    if k<pos{
+                        assert(output@[k]==before_output[k]);
+                        assert(before_output[k]==before[k]);
+                        assert(c.history@[k]==before[k]);
+                    }else{
+                        assert(output@[pos as int+(k-pos)]==c.history@[pos as int+(k-pos)]);
+                    }
+                };
+                continue;
+            }
+        }
+        if c.produced<write && c.produced<cap && c.left>0 && (c.mode==1 && c.bits.bit==0 && c.bits.at<c.bits.end || c.mode==3 && c.distance>0 && c.distance<=c.produced && c.distance<=c.window){
+            let mut n=c.left.min(left).min(write-c.produced).min(cap-c.produced);
+            let stored=c.mode==1;if stored{n=n.min(c.bits.end-c.bits.at);}
+            let base=c.produced;let pending=c.left;let prior_left=left;let at=c.bits.at;let mut i=0usize;
+            while i<n
+                invariant i<=n,n>0,n<=pending,n<=left+i,left+i==prior_left,
+                    c.valid(s@,cap as int),c.end()==start as int+count-4,
+                    c.produced==base+i,c.left+i==pending,n<=cap-base,n<=write-base,
+                    stored==(c.mode==1),stored ==> c.bits.bit==0 && c.bits.at==at+i && at as int+n<=c.end(),
+                    !stored ==> c.mode==3 && 0<c.distance<=c.produced && c.distance<=c.window,
+                    result(s@,start as int,count as int,cap as int,fuel as nat)==finish(s@,c.end(),cap as int,c.model(),left as nat),
+                    output.len()==old(output).len(),write<=output.len(),
+                    forall|k:int|0<=k<write && k<c.produced ==> output@[k]==c.history@[k],
+                    forall|k:int|write<=k<output.len() ==> output@[k]==old(output)@[k],
+                decreases n-i,
+            {
+                reveal_with_fuel(finish,1);let ghost previous=c.history@;
+                let byte=if stored{c.stored_byte(s,cap)}else{c.match_byte(s,cap)};
+                output[base+i]=byte;i=i+1;left=left-1;
+                assert forall|k:int|0<=k<write && k<c.produced implies output@[k]==c.history@[k] by{if k==base as int+i-1{}else{assert(c.history@[k]==previous[k]);}};
+            }
+            assert(left<prior_left);continue;
+        }
         reveal_with_fuel(finish,1);
         let pos=c.produced;let ghost previous=c.history@;
         let next=c.step(s,cap)?;left=left-1;

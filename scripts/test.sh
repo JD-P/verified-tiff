@@ -3,7 +3,7 @@ set -euo pipefail
 source "$(dirname "$0")/env.sh"
 cd "$TIFF_ROOT"
 python3 scripts/webp-dependency.py
-cargo test --locked
+cargo test --locked --workspace
 cargo build --locked --bin verified-tiff
 python3 tests/integration.py
 python3 tests/lzw_tail.py

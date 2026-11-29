@@ -45,6 +45,7 @@ pub(super) open spec fn sample(c:Seq<i32>,k:int,walsh:bool) -> i32 {
 }
 // Four independent lanes share each butterfly intermediate. The only assumed
 // operations are the fixed-size integer primitives, not this transform.
+#[verifier::spinoff_prover]
 fn pass4(a:[i32;4],b:[i32;4],c:[i32;4],d:[i32;4],bias:i32,walsh:bool,limit:i32) -> (r:[[i32;4];4])
     requires 0<=limit<=200000,0<=bias<=4,
         verified_tiff_simd::bounded(a,limit as int),verified_tiff_simd::bounded(b,limit as int),

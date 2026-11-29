@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build and test a pinned libtiff oracle; never linked into the Rust reader."""
-import hashlib,json,pathlib,subprocess,tarfile,urllib.request,sys
+import hashlib,json,os,pathlib,subprocess,tarfile,urllib.request,sys
 root=pathlib.Path(__file__).resolve().parents[1];tools=root/'.tools';tools.mkdir(exist_ok=True)
 lock=json.loads((root/'toolchain-lock.json').read_text());version=lock['libtiff']
 archive=tools/f'tiff-{version}.tar.gz'
@@ -9,12 +9,21 @@ if hashlib.file_digest(archive.open('rb'),'sha256').hexdigest()!=lock['libtiff_s
 source=tools/f'tiff-{version}'
 if not source.exists():
     with tarfile.open(archive) as t:t.extractall(tools,filter='data')
+# Match the C11 adapter's separate operations on targets with baseline FMA.
+# GCC's default GNU mode can otherwise contract the public color helpers.
+reference_env=dict(os.environ)
+reference_env['CFLAGS']=reference_env.get('CFLAGS','-g -O2')+' -ffp-contract=off'
+makefile=source/'libtiff/Makefile'
+old_flags=next((line.removeprefix('CFLAGS = ').strip() for line in makefile.read_text().splitlines() if line.startswith('CFLAGS = ')),'') if makefile.exists() else ''
+if makefile.exists() and not (old_flags==reference_env['CFLAGS'] or old_flags.startswith(reference_env['CFLAGS']+' ')):
+    with (tools/'libtiff-clean.log').open('w') as log:
+        subprocess.run(['make','-C','libtiff','clean'],cwd=source,stdout=log,stderr=subprocess.STDOUT,check=True)
 subprocess.run([sys.executable,str(root/'scripts/jpeg-dependency.py')],check=True)
 subprocess.run([sys.executable,str(root/'scripts/webp-dependency.py')],check=True)
 for name,args in [('configure',['./configure','--disable-shared','--disable-docs','--with-jpeg-include-dir='+str(tools/'jpeg/include'),'--with-jpeg-lib-dir='+str(tools/'jpeg/lib'),'--with-webp-include-dir='+str(tools/'webp/include'),'--with-webp-lib-dir='+str(tools/'webp/lib')]),
                   ('build',['make','-j4']),('tests',['make','check','-j4'])]:
     with (tools/f'libtiff-{name}.log').open('w') as log:
-        subprocess.run(args,cwd=source,stdout=log,stderr=subprocess.STDOUT,check=True)
+        subprocess.run(args,cwd=source,env=reference_env,stdout=log,stderr=subprocess.STDOUT,check=True)
 log=(tools/'libtiff-tests.log').read_text()
 summary='\n'.join(line for line in log.splitlines() if line.startswith('# '))
 print(summary)

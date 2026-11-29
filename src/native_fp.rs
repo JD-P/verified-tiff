@@ -42,6 +42,72 @@ proof fn index_bound(row:usize,bytes:usize,out_le:bool,k:int,len:int)
 
 }
 #[inline(always)]
+fn unshuffle(scratch:&[u8],len:usize,row:usize,bytes:usize,out_le:bool,out:&mut[u8])
+    requires row>0,row%bytes==0,bytes==2 || bytes==3 || bytes==4 || bytes==8,len%row==0,
+        scratch.len()>=len,old(out).len()>=len,
+    ensures final(out).len()==old(out).len(),
+        forall|k:int|0<=k<len ==> final(out)@[k]==scratch@[source_index(row,bytes,out_le,k)],
+        forall|k:int|len<=k<old(out).len() ==> final(out)@[k]==old(out)@[k],
+{
+    let samples=row/bytes;let mut base=0usize;
+    while base<len
+        invariant base<=len,base%row==0,row>0,row%bytes==0,len%row==0,samples==row/bytes,samples>0,
+            bytes==2 || bytes==3 || bytes==4 || bytes==8,scratch.len()>=len,out.len()==old(out).len(),out.len()>=len,
+            forall|k:int|0<=k<base ==> out@[k]==scratch@[source_index(row,bytes,out_le,k)],
+            forall|k:int|len<=k<out.len() ==> out@[k]==old(out)@[k],
+        decreases len-base,
+    {
+        proof{quotient_remainder(base as int,row as int);quotient_remainder(len as int,row as int);}
+        assert(base as int/(row as int)<len as int/(row as int)) by(nonlinear_arith)
+            requires base<len,row>0,base as int==row as int*(base as int/(row as int)),len as int==row as int*(len as int/(row as int));
+        assert(base as int+row<=len) by(nonlinear_arith)
+            requires row>0,base as int/(row as int)<len as int/(row as int),
+                base as int==row as int*(base as int/(row as int)),len as int==row as int*(len as int/(row as int));
+        let mut j=0usize;
+        while j<samples
+            invariant base as int+row<=len,base%row==0,row>0,row%bytes==0,len%row==0,samples==row/bytes,samples>0,j<=samples,
+                bytes==2 || bytes==3 || bytes==4 || bytes==8,scratch.len()>=len,out.len()==old(out).len(),out.len()>=len,
+                forall|k:int|0<=k<base as int+j as int*bytes ==> out@[k]==scratch@[source_index(row,bytes,out_le,k)],
+                forall|k:int|len<=k<out.len() ==> out@[k]==old(out)@[k],
+            decreases samples-j,
+        {
+            let mut r=0usize;
+            while r<bytes
+                invariant base as int+row<=len,base%row==0,row>0,row%bytes==0,len%row==0,samples==row/bytes,samples>0,j<samples,r<=bytes,
+                    bytes==2 || bytes==3 || bytes==4 || bytes==8,scratch.len()>=len,out.len()==old(out).len(),out.len()>=len,
+                    forall|k:int|0<=k<base as int+j as int*bytes+r ==> out@[k]==scratch@[source_index(row,bytes,out_le,k)],
+                    forall|k:int|len<=k<out.len() ==> out@[k]==old(out)@[k],
+                decreases bytes-r,
+            {
+                let plane=if out_le{bytes-1-r}else{r};
+                proof{
+                    quotient_remainder(row as int,bytes as int);
+                    assert(j as int*bytes+r<row) by(nonlinear_arith) requires j<samples,r<bytes,row as int==bytes*samples;
+                }
+                let k=base+j*bytes+r;
+                proof{
+                    quotient_remainder(base as int,row as int);
+                    assert(k as int==(base as int/(row as int))*row+(j as int*bytes+r)) by(nonlinear_arith)
+                        requires k as int==base as int+j as int*bytes+r,base as int==row as int*(base as int/(row as int));
+                    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(k as int,row as int,base as int/(row as int),j as int*bytes+r);
+                    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse((j as int*bytes+r),bytes as int,j as int,r as int);
+                    index_bound(row,bytes,out_le,k as int,len as int);
+                }
+                let at=base+plane*samples+j;assert(at as int==source_index(row,bytes,out_le,k as int));
+                out[k]=scratch[at];r=r+1;
+            }
+            j=j+1;
+        }
+        let prior=base;base=base+row;
+        proof{
+            quotient_remainder(prior as int,row as int);
+            assert(base as int==(prior as int/(row as int)+1)*row) by(nonlinear_arith)
+                requires base as int==prior as int+row,prior as int==row as int*(prior as int/(row as int));
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(base as int,row as int,prior as int/(row as int)+1,0);
+        }
+    }
+}
+#[inline(always)]
 pub fn decode(raw:&[u8],row:usize,ch:usize,bytes:usize,out_le:bool,scratch:&mut [u8],out:&mut [u8]) -> (r:Result<(),Error>)
     ensures r.is_ok()==(valid(raw@,row,ch,bytes) && old(scratch).len()>=raw.len() && old(out).len()>=raw.len()),
         final(out).len()==old(out).len(),final(scratch).len()==old(scratch).len(),
@@ -54,31 +120,13 @@ pub fn decode(raw:&[u8],row:usize,ch:usize,bytes:usize,out_le:bool,scratch:&mut 
     if out.len()<raw.len()||scratch.len()<raw.len(){return Err(Error::OutputTooSmall);}
     proof{layout(row as int,ch as int,bytes as int,raw.len() as int);}
     ns::convert(raw,row,ch,1,true,true,true,scratch)?;
-    let samples=row/bytes;let mut k=0usize;let mut base=0usize;let mut local=0usize;
-    while k<raw.len()
-        invariant valid(raw@,row,ch,bytes),row%bytes==0,samples==row/bytes,samples>0,k<=raw.len(),
-            base<=k,base%row==0,local<row,k==base+local,
-            scratch.len()==old(scratch).len(),out.len()==old(out).len(),out.len()>=raw.len(),scratch.len()>=raw.len(),
-            forall|j:int| 0<=j<raw.len() ==> scratch@[j]==ns::converted(raw@,row,ch,1,true,true,true,j),
-            forall|j:int| 0<=j<k ==> out@[j]==decoded(raw@,row,ch,bytes,out_le,j),
-            forall|j:int| raw.len()<=j<out.len() ==> out@[j]==old(out)@[j],
-            forall|j:int| raw.len()<=j<scratch.len() ==> scratch@[j]==old(scratch)@[j],
-        decreases raw.len()-k,
-    {
-        proof{quotient_remainder(base as int,row as int);vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(k as int,row as int,base as int/(row as int),local as int);}
-        let plane=if out_le{bytes-1-local%bytes}else{local%bytes};
-        proof{index_bound(row,bytes,out_le,k as int,raw.len() as int);}
-        let at=base+plane*samples+local/bytes;
-        reveal(decoded);out[k]=scratch[at];k=k+1;
-        if local==row-1{
-            let prior=base;assert(base+row==k);base=k;local=0;
-            proof{
-                quotient_remainder(prior as int,row as int);
-                assert(base==row*(prior as int/(row as int)+1)) by(nonlinear_arith) requires base==prior+row,prior==row*(prior as int/(row as int));
-                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(base as int,row as int,prior as int/(row as int)+1,0);
-            }
-        }else{local=local+1;}
+    match bytes{
+        4=>unshuffle(scratch,raw.len(),row,4,out_le,out),
+        2=>unshuffle(scratch,raw.len(),row,2,out_le,out),
+        8=>unshuffle(scratch,raw.len(),row,8,out_le,out),
+        _=>unshuffle(scratch,raw.len(),row,3,out_le,out),
     }
+    assert forall|k:int|0<=k<raw.len() implies out@[k]==decoded(raw@,row,ch,bytes,out_le,k) by{reveal(decoded);index_bound(row,bytes,out_le,k,raw.len() as int);};
     Ok(())
 }
 }

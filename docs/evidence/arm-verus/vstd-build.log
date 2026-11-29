@@ -1,0 +1,266 @@
++ /home/user/Projects/verified-tiff/.tools/z3-native --version
+Z3 version 4.16.0 - 64 bit
++ cargo run --locked --release -p cargo-verus -- build --locked --offline --release --manifest-path vstd/Cargo.toml -- --num-threads 1
+   Compiling memchr v2.8.3
+   Compiling libc v0.2.189
+   Compiling serde v1.0.229
+   Compiling aho-corasick v1.1.4
+   Compiling getrandom v0.4.3
+   Compiling serde_json v1.0.151
+Traceback (most recent call last):
+  File "/home/user/Projects/verified-tiff/scripts/build-verus.py", line 259, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/Projects/verified-tiff/scripts/build-verus.py", line 249, in main
+    run(['cargo', 'run', '--locked', '--release', '-p', 'cargo-verus', '--',
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         'build', '--locked', '--offline', '--release', '--manifest-path',
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         'vstd/Cargo.toml', '--', '--num-threads', '1'],
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        cwd=source, env=env)
+        ^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Projects/verified-tiff/scripts/build-verus.py", line 20, in run
+    subprocess.run(list(map(str, args)), cwd=cwd, env=env, check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 557, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1213, in communicate
+    self.wait()
+    ~~~~~~~~~^^
+  File "/usr/lib/python3.14/subprocess.py", line 1279, in wait
+    return self._wait(timeout=timeout)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 2084, in _wait
+    (pid, sts) = self._try_wait(0)
+                 ~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/subprocess.py", line 2042, in _try_wait
+    (pid, sts) = os.waitpid(self.pid, wait_flags)
+                 ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt
++ /home/user/Projects/verified-tiff/.tools/z3-native --version
+Z3 version 4.16.0 - 64 bit
++ /home/user/Projects/verified-tiff/.tools/verus-native-source/source/target-verus/release/cargo-verus build --locked --offline --release --manifest-path vstd/Cargo.toml -- --num-threads 1
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.24
+   Compiling verus_syn v0.0.0-2026-09-06-0133 (/home/user/Projects/verified-tiff/.tools/verus-native-source/dependencies/syn)
+   Compiling verus_prettyplease v0.0.0-2026-09-06-0133 (/home/user/Projects/verified-tiff/.tools/verus-native-source/dependencies/prettyplease)
+   Compiling equivalent v1.0.2
+   Compiling hashbrown v0.17.1
+   Compiling syn v2.0.119
+   Compiling synstructure v0.13.2
+   Compiling indexmap v2.14.0
+   Compiling vstd v0.0.0-2026-10-04-0306 (/home/user/Projects/verified-tiff/.tools/verus-native-source/source/vstd)
+   Compiling convert_case v0.4.0
+   Compiling verus_state_machines_macros v0.0.0-2026-09-06-0133 (/home/user/Projects/verified-tiff/.tools/verus-native-source/source/state_machines_macros)
+   Compiling verus_builtin_macros v0.0.0-2026-09-20-0158 (/home/user/Projects/verified-tiff/.tools/verus-native-source/source/builtin_macros)
+   Compiling verus_builtin v0.0.0-2026-09-16-0054 (/home/user/Projects/verified-tiff/.tools/verus-native-source/source/builtin)
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> arithmetic/div_mod.rs:339:1
+    |
+339 | pub broadcast proof fn lemma_div_is_ordered(x: int, y: int, z: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 2 seconds
+   --> arithmetic/div_mod.rs:339:1
+    |
+339 | pub broadcast proof fn lemma_div_is_ordered(x: int, y: int, z: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> arithmetic/div_mod.rs:667:1
+    |
+667 | pub broadcast proof fn lemma_indistinguishable_quotients(a: int, b: int, d: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 5 seconds
+   --> arithmetic/div_mod.rs:667:1
+    |
+667 | pub broadcast proof fn lemma_indistinguishable_quotients(a: int, b: int, d: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> arithmetic/internals/div_internals.rs:143:7
+    |
+143 | proof fn lemma_div_auto_plus(n: int)
+    |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 3 seconds
+   --> arithmetic/internals/div_internals.rs:143:7
+    |
+143 | proof fn lemma_div_auto_plus(n: int)
+    |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> arithmetic/internals/mod_internals.rs:223:1
+    |
+223 | pub proof fn lemma_mod_sub_denominator(n: int, x: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 27 seconds
+   --> arithmetic/internals/mod_internals.rs:223:1
+    |
+223 | pub proof fn lemma_mod_sub_denominator(n: int, x: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: bitvector assertion not satisfied has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+  --> bits.rs:67:17
+   |
+67 |                 assert(x >> shift == (x >> (sub(shift, 4) as $uN)) / 16) by (bit_vector)
+   |                 ^^^^^^
+...
+95 | lemma_shr_is_div!(lemma_u128_shr_is_div, u128);
+   | ---------------------------------------------- in this macro invocation
+   |
+   = note: this note originates in the macro `lemma_shr_is_div` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+note: bitvector assertion not satisfied finished in 2 seconds
+  --> bits.rs:67:17
+   |
+67 |                 assert(x >> shift == (x >> (sub(shift, 4) as $uN)) / 16) by (bit_vector)
+   |                 ^^^^^^
+...
+95 | lemma_shr_is_div!(lemma_u128_shr_is_div, u128);
+   | ---------------------------------------------- in this macro invocation
+   |
+   = note: this note originates in the macro `lemma_shr_is_div` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> endian.rs:893:5
+    |
+893 | /     pub broadcast proof fn to_big_properties<BIG>(n: EndianNat<B>) where
+894 | |         BIG: BasePow2,
+895 | |         B: CompatibleSmallerBaseFor<BIG>,
+    | |_________________________________________^
+
+note: function body check finished in 3 seconds
+   --> endian.rs:893:5
+    |
+893 | /     pub broadcast proof fn to_big_properties<BIG>(n: EndianNat<B>) where
+894 | |         BIG: BasePow2,
+895 | |         B: CompatibleSmallerBaseFor<BIG>,
+    | |_________________________________________^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> endian.rs:972:5
+    |
+972 | /     pub broadcast proof fn to_big_from_big<BIG>(n: EndianNat<B>) where
+973 | |         BIG: BasePow2,
+974 | |         B: CompatibleSmallerBaseFor<BIG>,
+    | |_________________________________________^
+
+note: function body check finished in 2 seconds
+   --> endian.rs:972:5
+    |
+972 | /     pub broadcast proof fn to_big_from_big<BIG>(n: EndianNat<B>) where
+973 | |         BIG: BasePow2,
+974 | |         B: CompatibleSmallerBaseFor<BIG>,
+    | |_________________________________________^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+    --> seq_lib.rs:2969:7
+     |
+2969 | proof fn lemma_merge_sorted_with_ensures<A>(left: Seq<A>, right: Seq<A>, leq: spec_fn(A, A) -> bool)
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 3 seconds
+    --> seq_lib.rs:2969:7
+     |
+2969 | proof fn lemma_merge_sorted_with_ensures<A>(left: Seq<A>, right: Seq<A>, leq: spec_fn(A, A) -> bool)
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> utf8.rs:741:1
+    |
+741 | pub broadcast proof fn decode_utf8_encode_utf8(bytes: Seq<u8>)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 2 seconds
+   --> utf8.rs:741:1
+    |
+741 | pub broadcast proof fn decode_utf8_encode_utf8(bytes: Seq<u8>)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> utf8.rs:900:1
+    |
+900 | pub broadcast proof fn valid_utf8_split(bytes: Seq<u8>, index: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 4 seconds
+   --> utf8.rs:900:1
+    |
+900 | pub broadcast proof fn valid_utf8_split(bytes: Seq<u8>, index: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> utf8.rs:941:1
+    |
+941 | pub broadcast proof fn decode_utf8_split(bytes: Seq<u8>, index: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 4 seconds
+   --> utf8.rs:941:1
+    |
+941 | pub broadcast proof fn decode_utf8_split(bytes: Seq<u8>, index: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+    --> arithmetic/div_mod.rs:1243:1
+     |
+1243 | pub proof fn lemma_mod_neg_neg(x: int, d: int)
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 3 seconds
+    --> arithmetic/div_mod.rs:1243:1
+     |
+1243 | pub proof fn lemma_mod_neg_neg(x: int, d: int)
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+   --> bytes.rs:398:1
+    |
+398 | pub proof fn lemma_auto_spec_u128_to_from_le_bytes()
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check finished in 5 seconds
+   --> bytes.rs:398:1
+    |
+398 | pub proof fn lemma_auto_spec_u128_to_from_le_bytes()
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+note: function body check has been running for 2 seconds
+      reporting errors as they are discovered (they may not be in source order)
+    --> endian.rs:1021:5
+     |
+1021 | /     pub broadcast proof fn from_big_to_big<BIG>(n: EndianNat<BIG>) where
+1022 | |         BIG: BasePow2,
+1023 | |         B: CompatibleSmallerBaseFor<BIG>,
+     | |_________________________________________^
+
+note: function body check finished in 12 seconds
+    --> endian.rs:1021:5
+     |
+1021 | /     pub broadcast proof fn from_big_to_big<BIG>(n: EndianNat<BIG>) where
+1022 | |         BIG: BasePow2,
+1023 | |         B: CompatibleSmallerBaseFor<BIG>,
+     | |_________________________________________^
+
+verification results:: 2060 verified, 0 errors
+    Finished `release` profile [optimized] target(s) in 24m 08s
+Native Verus ready: /home/user/Projects/verified-tiff/.tools/verus-aarch64-unknown-linux-musl/verus

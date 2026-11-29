@@ -1,5 +1,9 @@
 # Supported TIFF profile
 
+The [aarch64 Linux build](arm.md) uses this same profile and decoder source,
+with existing scalar WebP dispatch. It adds no accepted TIFF representation
+or codec boundary.
+
 The [WebP SSE2 pass](webp-simd.md) preserves accepted representations, exact integer pixels, stream endings, work limits and output suffixes. It adds a documented trusted integer-operation boundary and retains scalar fallbacks.
 
 
@@ -19,6 +23,14 @@ IEEE float64 and Predictor 2 extend the caller-scratch profile as specified in [
 Lossless WebP Compression 50001 uses the separate [VP8L subset](webp.md).
 SGILog32 LogLuv uses the separate [native LogLuv16 profile](logluv.md).
 The sections below describe the original `inspect`/`Image` profile.
+
+The [run optimizations](run-optimization.md) preserve this profile and its
+acceptance theorem. Recorded-position native LZW, packet batching, entropy
+lookahead, bulk Deflate and strip copies refine the original models. The new
+combined JPEG API is optional; no accepted format or trusted codec is added.
+The [current-source receipt](evidence/run-optimization/summary.json) records
+whole-crate verification, all 173 negative checks and exact before/after
+benchmark outputs for these refinements.
 
 ## Original zero-scratch image representation
 

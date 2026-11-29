@@ -1,0 +1,8 @@
+{
+  "summary_file": "/home/user/Downloads/PineDrop-0td9sjy6/tiff_performance_improvements.txt",
+  "sha256": "81c77ff758693172df81724cb70614ea7f4e3234f087f59f189fbdff8b14f0be",
+  "bytes": 53771,
+  "recorded_utc": "2026-10-21T06:13:18.243352+00:00",
+  "pull_request_accessed": false,
+  "method": "Independent implementation from the user-reviewed local summary and trusted local baseline."
+}

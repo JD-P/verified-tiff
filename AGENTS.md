@@ -298,3 +298,14 @@ despite its counted setter. Exact-payload NUL validation and counting are verifi
 image-directory publication must derive NumberOfInks atomically and reject a
 conflicting count setter. Keep the three ink negative gates and independent
 metadata ABI/normalization regressions in compat/tests/metadata_contracts.py.
+
+
+Run optimizations are documented in docs/run-optimization.md. Preserve ordered
+WebP lookup's equality to the original rank model, short-code and bit-cursor
+refinements, Deflate byte transitions and two-unit streaming charge, recorded
+LZW phrase positions and exact copy frames, JPEG capture/ending/atomic-output
+contracts, and span placement's equality to one-pixel crop mapping. Keep all
+45 run gates and earlier retargeted gates. Adapter changes require exact
+before/after bytes including JPEG, allocation accounting and C sanitizer checks.
+This implementation uses exact-length LZW copies; do not introduce speculative
+writes beyond a phrase or `needed` without new explicit framing proofs.

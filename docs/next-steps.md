@@ -33,24 +33,28 @@ acceptance proofs. Preserve the missing-EOL and duplicate-endpoint policies in
    for inspection/decode and another for differential decoding within the
    supported profile. Preserve minimized regressions as fixtures. Assert
    resource bounds and output framing as well as absence of crashes.
-3. **Continue measured optimization.** See `rgba-optimization.md` for the latest
+3. **Continue measured optimization.** See `run-optimization.md` for the latest
    controlled results. Word-based LZW/Deflate reads, exact JPEG transform
    factorization, JPEG row mapping, tile-row copies, shared bilevel span geometry, alpha/native-layout
    shortcuts and contiguous Deflate strip writes are implemented. The opt-in
-   combined Deflate API avoids replaying validated strips; its tiled fallback,
-   JPEG/LZW pipelines and partial compressed C reads still do separate validation
-   and decode. The C reader now batches streaming Deflate, stages complete native
+   combined Deflate API avoids replaying validated strips; its tiled fallback
+   and larger partial compressed C reads still do separate validation and decode.
+   The C reader now batches streaming Deflate, stages complete native
    Deflate requests in one pass, and uses a proved top-bit refinement for LERC.
    Specialized, verified 8/16-bit RGB/gray rows, fused RGB alpha presentation,
    cached-segment borrowing and memory-admitted complete RGBA Deflate staging
    are now implemented. The earlier Deflate/LERC pass recorded two small-strip
    regressions; its original measurements remain in `reader-optimization.md`.
    Large RGB Deflate and LERC are substantially faster but still trail libtiff.
-   Remaining work includes reusable Huffman prefix tables, bulk Deflate
-   stored/match loops, packed bilevel expansion and adapter allocation/replay.
-   Retain all semantic/acceptance contracts and benchmark each change: a tested
-   JPEG speculative lookahead implementation was removed because it regressed
-   textured images. Do not trade exact JPEG output for faster approximate math.
+   The [run pass](run-optimization.md) now implements reusable entropy tables,
+   bulk Deflate runs, native recorded-position LZW and optional JPEG sample
+   capture. The ARM run measured a 1.687× geometric-mean improvement across
+   95 main decode workloads, with exact before/after bytes in all 116 workloads.
+   Its full proof, all 173 negative checks and runtime tests passed; current
+   evidence is linked from the run notes. Remaining
+   candidates include wider JPEG lookahead, LZW per-code bookkeeping and adapter
+   replay/allocation. Require exact before/after bytes and retained regressions;
+   thresholds and code-layout choices need measurement on the deployment CPU.
 4. **Add codecs one at a time.** PackBits and LZW are implemented for bilevel, Gray8, and
    RGB8 with optional 8-bit alpha. Deflate now supports all current representations. CCITT Group 3/4 now supports bilevel scans with explicit compatibility rules.
    Float64 and its Predictor 2 are implemented. The single-group WebP lossless subset now covers the original opaque-alpha fixture. The native C path now includes predictor/color/palette transforms, entropy meta-images, lossy VP8 and ALPH with separate checked models. The native C path now supports integer Predictor 2 and float32. Predictor 3 and byte-aligned CCITT RLE now have separate verified native APIs used by the C reader. Dictionary-free ZSTD now has a verified native segment API with full block/literal/FSE modes and checksum validation. Lerc2 v4 and static VP8/VP8L now have verified native APIs. A subsequent task can integrate these native formats into the complete whole-image acceptance model. Give each codec its own input/output relation,

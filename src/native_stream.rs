@@ -24,6 +24,19 @@ pub(super) open spec fn batch(s:Seq<u8>,end:int,cap:int,v:Model,space:nat,fuel:n
     }
 }
 
+proof fn batch_chunk(s:Seq<u8>,end:int,cap:int,v:Model,space:nat,fuel:nat,last:bool,n:nat)
+    requires crate::deflate::chunk_ok(s,end,cap,v,n),n<=space,n<=fuel,
+        last || n==0 || (if v.mode==1{v.pos/8+n+1023<=s.len()}else{v.pos/8+1024<=s.len()}),
+    ensures batch(s,end,cap,v,space,fuel,last)==batch(s,end,cap,crate::deflate::chunk(s,v,n),(space-n) as nat,(fuel-n) as nat,last),
+    decreases n,
+{
+    if n>0{
+        crate::deflate::chunk_step(s,end,cap,v,n);reveal_with_fuel(batch,1);
+        let next=crate::deflate::transition(s,end,cap,v).unwrap();
+        batch_chunk(s,end,cap,next,(space-1) as nat,(fuel-1) as nat,last,(n-1) as nat);
+    }
+}
+
 pub struct Inflater {cursor:Cursor,live:bool,cap:usize}
 impl Inflater {
     pub closed spec fn valid(&self)->bool {
@@ -131,9 +144,61 @@ impl Inflater {
                 forall|k:int|write<=k<output.len() ==> output@[k]==old(output)@[k],
             decreases left,
         {
+            if c.left>0 && (c.mode==1 && c.bits.bit==0 || c.mode==3 && c.distance>0 && c.distance<=c.produced && c.distance<=c.window){
+                let mut n=c.left.min(write-written).min(left).min(self.cap-c.produced).min(32768-c.produced%32768);
+                if c.mode==1{
+                    n=n.min(c.bits.end-c.bits.at);
+                    if !last{n=n.min(s.len()-c.bits.at-1023);}
+                }else{n=n.min(c.distance).min(32768-(c.produced-c.distance)%32768);}
+                if n>=32{
+                    proof{batch_chunk(s@,end as int,self.cap as int,c.model(),(write-written) as nat,left as nat,last,n as nat);}
+                    spend(budget,2*n)?;
+                    let prior=written;let pos=c.produced;let ghost before=c.history@;let ghost before_output=output@;
+                    c.copy_run(s,self.cap,output,written,n);written=written+n;left=left-n;
+                    assert forall|k:int|0<=k<written implies output@[k]==c.history@[base+k] by{
+                        if k<prior{
+                            assert(output@[k]==before_output[k]);
+                            assert(before_output[k]==before[base+k]);
+                            assert(c.history@[base+k]==before[base+k]);
+                        }else{
+                            assert(pos==base+prior);
+                            assert(output@[prior as int+(k-prior)]==c.history@[pos as int+(k-prior)]);
+                        }
+                    };
+                    continue;
+                }
+            }
+            if c.mode==1 && c.left>0 && c.bits.bit==0 && c.bits.at<c.bits.end && c.produced<self.cap{
+                let mut n=c.left.min(write-written).min(left).min(self.cap-c.produced).min(c.bits.end-c.bits.at);
+                if !last{n=n.min(s.len()-c.bits.at-1023);}
+                let start=c.bits.at;let count=c.left;let prior_left=left;let mut i=0usize;
+                // Reserve stored bytes once.
+                spend(budget,2*n)?;
+                while i<n
+                    invariant i<=n,n>0,n<=count,n<=left+i,n<=write-written+i,left+i==prior_left,
+                        c.mode==1,c.bits.bit==0,c.bits.at==start+i,c.left+i==count,
+                        start as int+n<=end,c.produced as int+n-i<=self.cap,
+                        last || start as int+n+1023<=s.len(),
+                        c.valid(s@,self.cap as int),c.end()==end,c.produced==base+written,
+                        written<=write,write<=output.len(),output.len()==old(output).len(),
+                        budget.remaining==2*(left-(n-i))+old(budget).remaining%2,budget.remaining<=old(budget).remaining,
+                        wanted==batch(s@,end as int,self.cap as int,c.model(),(write-written) as nat,left as nat,last),
+                        forall|k:int|0<=k<written ==> output@[k]==c.history@[base+k],
+                        forall|k:int|write<=k<output.len() ==> output@[k]==old(output)@[k],
+                    decreases n-i,
+                {
+                    reveal_with_fuel(batch,1);let ghost previous=c.history@;
+                    let value=c.stored_byte(s,self.cap);
+                    output[written]=value;written=written+1;left=left-1;i=i+1;
+                    assert forall|k:int|0<=k<written implies output@[k]==c.history@[base+k] by{if k==written-1{}else{assert(c.history@[base+k]==previous[base+k]);}};
+                }
+                assert(left<prior_left);continue;
+            }
             if c.mode==3 && c.left>0 && c.distance>0 && c.distance<=c.produced && c.distance<=c.window && c.left<=self.cap-c.produced {
                 let n=c.left.min(write-written).min(left);let mut i=0usize;
                 let at_before=c.bits.at;let count_before=c.left;let prior_left=left;
+                // Reserve matched bytes once; the bounded loop cannot fail.
+                spend(budget,2*n)?;
                 while i<n
                     invariant i<=n,n>0,n<=count_before,n<=left+i,n<=write-written+i,left+i==prior_left,
                         c.mode==3,c.left+i==count_before,c.bits.at==at_before,
@@ -141,13 +206,13 @@ impl Inflater {
                         last || (c.mode!=4 && s.len()-c.bits.at>=1024),
                         c.valid(s@,self.cap as int),c.end()==end,
                         c.produced==base+written,written<=write,write<=output.len(),output.len()==old(output).len(),
-                        budget.remaining==2*left+old(budget).remaining%2,budget.remaining<=old(budget).remaining,
+                        budget.remaining==2*(left-(n-i))+old(budget).remaining%2,budget.remaining<=old(budget).remaining,
                         wanted==batch(s@,end as int,self.cap as int,c.model(),(write-written) as nat,left as nat,last),
                         forall|k:int|0<=k<written ==> output@[k]==c.history@[base+k],
                         forall|k:int|write<=k<output.len() ==> output@[k]==old(output)@[k],
                     decreases n-i,
                 {
-                    reveal_with_fuel(batch,1);spend(budget,2)?;
+                    reveal_with_fuel(batch,1);
                     let ghost previous=c.history@;
                     let byte=c.match_byte(s,self.cap);
                     output[written]=byte;written=written+1;left=left-1;i=i+1;
@@ -223,6 +288,30 @@ impl Lzw {
         if c==256{self.table.clear();Ok(0)}
         else if c==257{Ok(0)}
         else{self.table.data(c,self.legacy)?;Ok(self.table.expand(c,out))}
+    }
+    /// Validate dictionary transitions and phrase length without expanding bytes.
+    #[inline(always)]
+    pub fn skip(&mut self,c:usize)->(r:Result<usize,Error>)
+        requires old(self).valid(),
+        ensures final(self).valid(),final(self).legacy()==old(self).legacy(),
+            r.is_ok()==(c<4096 && (!old(self).first()||c==256) &&
+                (c==256||c==257||code_valid(old(self).dict(),old(self).previous(),c as int,old(self).legacy()))),
+            r.is_ok() ==> !final(self).first(),
+            r.is_ok() ==> (c==256 ==> r.unwrap()==0 && final(self).dict()==initial_dict() && final(self).previous()==256),
+            r.is_ok() ==> (c==257 ==> r.unwrap()==0 && final(self).dict()==old(self).dict() && final(self).previous()==old(self).previous()),
+            r.is_ok() && c!=256 && c!=257 ==> {
+                &&& r.unwrap()==phrase(old(self).dict(),old(self).previous(),c as int).len()
+                &&& 1<=r.unwrap()<=4096
+                &&& final(self).dict()==after(old(self).dict(),old(self).previous(),c as int)
+                &&& final(self).previous()==c
+            },
+    {
+        reveal(code_valid);reveal(phrase);reveal(after);reveal(initial_dict);
+        if c>=4096||(self.first&&c!=256){return Err(Error::Invalid);}
+        self.first=false;
+        if c==256{self.table.clear();Ok(0)}
+        else if c==257{Ok(0)}
+        else{self.table.data(c,self.legacy)}
     }
 }
 #[inline(always)]
