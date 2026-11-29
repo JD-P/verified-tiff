@@ -11,7 +11,7 @@ This is an attempt at a formally verified replacement library for
 On the November 2026 x86-64 benchmark, the verified reader took 1.96× the time
 of C libtiff across 95 main decode workloads, down from 2.15× for the previous
 verified release on the same machine. All 116 benchmark outputs matched that
-release byte for byte. [Measurements and verification](docs/one-pass-reader.md)
+release byte for byte. [Measurements and verification](docs/one-pass-reader.md) · [Profiles by public C API and codec](docs/api-call-performance.md)
 
 I have minimal experience with Rust and zero experience with Verus, so I'm left
 in the strange position of having this artifact but not really knowing if it's any
