@@ -238,6 +238,37 @@ pub(super) fn read_fast(s:&[u8],b:Bits,n:usize)->(r:Result<(usize,Bits),Error>)
     }
     read(s,b,n)
 }
+
+// An eight-bit Huffman lookup crosses at most one (possibly stuffed) byte.
+// Reuse its checked cursor when the code consumes part of that byte.
+#[inline(always)]
+pub(super) fn prefix_cursor(s: &[u8], b: Bits, lookahead: Bits, n: usize) -> (next: Bits)
+    requires b.valid(s@), n <= 8, field(s@, b, 8).is_some(),
+        lookahead == field(s@, b, 8).unwrap().1,
+    ensures field(s@, b, n as nat).is_some(), next == field(s@, b, n as nat).unwrap().1,
+{
+    if n <= b.left {
+        proof { buffered(s@, b, n as u32); }
+        return Bits { left: b.left - n, ..b };
+    }
+    proof {
+        let empty = Bits { left: 0, ..b };
+        buffered(s@, b, b.left as u32);
+        join(s@, b, b.left as nat, (8 - b.left) as nat);
+        assert(field(s@, empty, (8 - b.left) as nat).is_some());
+        prefix_exists(s@, empty, 1, (8 - b.left) as nat);
+        reveal_with_fuel(field, 2);
+        reveal(one);
+        assert(one(s@, empty).is_some());
+        let byte = s@[b.at as int];
+        let advance = if byte == 255 { 2usize } else { 1usize };
+        fresh(s@, empty, byte, advance, (8 - b.left) as u32);
+        fresh(s@, empty, byte, advance, (n - b.left) as u32);
+        join(s@, b, b.left as nat, (n - b.left) as nat);
+    }
+    Bits { left: 8 - (n - b.left), ..lookahead }
+}
+
 pub(super) proof fn prefix_exists(s:Seq<u8>,b:Bits,n:nat,all:nat)
     requires b.valid(s),n<=all<=16,field(s,b,all).is_some(),
     ensures field(s,b,n).is_some(),decreases all-n,

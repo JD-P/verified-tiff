@@ -13,6 +13,7 @@ pub(super) open spec fn walk(s:Seq<u8>,r:ar::Reader,p:Seq<u8>,tree:Seq<i16>,node
         }
     }
 }
+#[inline(always)]
 pub(super) fn decode(s:&[u8],r:ar::Reader,p:&[u8],tree:&[i16],root:usize) -> (out:Result<(u8,ar::Reader),Error>)
     requires r.valid(s@),p.len()<=32,tree.len()==2*p.len(),
     ensures out.is_ok()==walk(s@,r,p@,tree@,root,32).is_some(),

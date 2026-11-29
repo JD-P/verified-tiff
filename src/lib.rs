@@ -62,6 +62,7 @@ pub mod container;
 pub mod adapter_meta;
 pub mod adapter_bounds;
 pub mod adapter_geometry;
+pub mod gray_rows;
 pub mod adapter_window;
 pub mod adapter_color;
 

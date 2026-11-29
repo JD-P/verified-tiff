@@ -5,6 +5,7 @@ import itertools,os,pathlib,random,struct,subprocess,sys,tempfile,unittest,zlib
 from coverage import assemble,scene,ROOT,OUT
 sys.path.insert(0,str(ROOT/'tests'))
 from fixtures import lzw_encode,packbits_row
+from lzw_legacy import legacy_encode
 
 def encode(rows,codec):
     raw=b''.join(rows)
@@ -48,6 +49,54 @@ class ReaderFeatures(unittest.TestCase):
             if oracle:
                 ref=self.p/'ref';r=subprocess.run([str(OUT/'dump-libtiff'),str(f),mode,str(ref)],capture_output=True)
                 self.assertEqual(r.returncode,0,(mode,r.stderr));self.assertEqual(ref.read_bytes(),expected)
+    def test_single_strip_gray_publication(self):
+        for bits, w, h in [(1, 1031, 513), (8, 397, 341)]:
+            stride = (w * bits + 7) // 8
+            raw = bytes((i * 7 + i // 11) & 255 for i in range(stride * h))
+            encoded = lzw_encode(raw)
+            for photo in (0, 1):
+                def fixture(payload):
+                    return assemble([[(256, 4, [w]), (257, 4, [h]), (258, 3, [bits]),
+                                      (259, 3, [5]), (262, 3, [photo]), (277, 3, [1]),
+                                      (278, 4, [h]), (273, 4, ('SEG', [payload])),
+                                      (279, 4, [len(payload)])]])[0]
+
+                def pixels(x, y, width, rows, orientation):
+                    out = bytearray()
+                    ys = range(y, y + rows)
+                    xs = range(x, x + width)
+                    if orientation in (3, 4): ys = ys[::-1]
+                    if orientation in (2, 3): xs = xs[::-1]
+                    for yy in ys:
+                        for xx in xs:
+                            v = raw[yy * stride + xx * bits // 8]
+                            if bits == 1: v = 255 * ((v >> (7 - xx % 8)) & 1)
+                            if photo == 0: v = 255 - v
+                            out.extend((0xff000000 | v * 65793).to_bytes(4, sys.byteorder))
+                    return bytes(out)
+
+                data = fixture(encoded)
+                expected = pixels(0, 0, w, h, 1)
+                for policy in ('direct', 'exact', 'unaligned'):
+                    self.assertEqual(self.run_reader('grayatomic', data, policy, oracle=False), expected)
+                if photo == 0:
+                    old_style = fixture(legacy_encode(raw))
+                    self.assertEqual(self.run_reader('grayatomic', old_style, 'direct', oracle=False), expected)
+                for policy, source in [('work', data), ('output', data), ('trailer', fixture(encoded + b'junk'))]:
+                    f = self.p / 'in.tif'
+                    f.write_bytes(source)
+                    subprocess.run([OUT / 'reader-features', 'grayatomic', f, self.p / 'ours', policy],
+                                   check=True)
+                # libtiff 4.7.1 measures nonzero packed column offsets in bytes.
+                # Use the independent sample oracle for those bit-addressed crops.
+                for x, orientation in [(0, 1), (8, 1), (8, 4), (3, 1), (8, 2)]:
+                    self.assertEqual(self.run_reader('crop', data, 17, 3, orientation, x, h - 3,
+                                                     oracle=bits == 8 or x == 0),
+                                     pixels(x, h - 3, 17, 3, orientation))
+                # A gray8 plane larger than the single-allocation cap still permits the crop.
+                self.assertEqual(self.run_reader('cropbounded', data, 17, 3, 1, 8, h - 3, oracle=bits == 8),
+                                 pixels(8, h - 3, 17, 3, 1))
+
     def test_packed_rgba_tables_crops_and_fillorder(self):
         for bits,photo,codec,fill in itertools.product([1,2,4,8],[0,1,3],[1,5,8],[1,2]):
             if bits==8 and photo!=3:continue

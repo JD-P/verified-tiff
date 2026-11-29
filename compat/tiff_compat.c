@@ -895,6 +895,13 @@ tmsize_t TIFFReadTile(TIFF *t, void *b, uint32_t x, uint32_t y, uint32_t z,
   uint32_t k = TIFFComputeTile(t, x, y, z, s);
   return k == UINT32_MAX ? -1 : TIFFReadEncodedTile(t, k, b, -1);
 }
+static int try_gray(TIFF *t, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+                    uint32_t orientation, uint32_t *out, const char *name) {
+  int result = vt_try_gray(t->state, x, y, w, h, orientation, out);
+  if (result < 0)
+    bridge_fail(t, name);
+  return result;
+}
 static int rgba(TIFF *t, unsigned kind, uint32_t a, uint32_t b,
                 uint32_t orientation, uint32_t *out) {
   if (!valid(t, "TIFF RGBA"))
@@ -902,6 +909,10 @@ static int rgba(TIFF *t, unsigned kind, uint32_t a, uint32_t b,
   if (!out) {
     fail(t, EINVAL, "TIFF RGBA", "null raster");
     return 0;
+  }
+  if (kind == 4) {
+    int direct = try_gray(t, 0, 0, a, b, orientation, out, "TIFF RGBA");
+    if (direct) return direct > 0;
   }
   size_t len = 0;
   const uint8_t *p = vt_read(t->state, kind, a, b, orientation, 0, &len);
@@ -1000,6 +1011,11 @@ int TIFFRGBAImageGet(TIFFRGBAImage *img, uint32_t *out, uint32_t w,
   uint32_t rows=h<available?h:available;
   uint64_t skip=(uint64_t)(h-rows)*w;
   if(skip>PTRDIFF_MAX/sizeof(*out)){fail(img->tif,EFBIG,__func__,"RGBA raster overflow");return 0;}
+  if (rows == h) {
+    int direct = try_gray(img->tif, (uint32_t)img->col_offset, (uint32_t)img->row_offset,
+                          w, rows, img->req_orientation, out, __func__);
+    if (direct) return direct > 0;
+  }
   size_t n=0; const uint8_t *p=vt_region(img->tif->state,(uint32_t)img->col_offset,
       (uint32_t)img->row_offset,w,rows,img->req_orientation,&n);
   if (!p) {bridge_fail(img->tif,__func__); return 0;}

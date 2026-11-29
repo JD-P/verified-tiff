@@ -1,5 +1,7 @@
 # Supported TIFF profile
 
+A bounded single-strip LZW RGBA read can validate the packed plane before expanding straight to caller storage. The JPEG prefix decoder reuses its validated lookahead cursor. The ordinary VP8 release build specializes its fixed probability-tree calls. [Public API performance and bounds](full-image-reader.md)
+
 The C reader captures fax samples and partial compressed rows during stream
 validation. VP8L can retain checked auxiliary images across entropy-table
 allocation. These paths preserve the original work charges, strict codec

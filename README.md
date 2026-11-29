@@ -8,10 +8,12 @@ This is an attempt at a formally verified replacement library for
 [libtiff](https://en.wikipedia.org/wiki/LibTIFF) written in
 [Rust](https://rust-lang.org/) and [Verus](https://www.cs.cmu.edu/~csd-phd-blog/2023/rust-verification-with-verus/).
 
-On the November 2026 x86-64 benchmark, the verified reader took 1.96× the time
-of C libtiff across 95 main decode workloads, down from 2.15× for the previous
-verified release on the same machine. All 116 benchmark outputs matched that
-release byte for byte. [Measurements and verification](docs/one-pass-reader.md) · [Profiles by public C API and codec](docs/api-call-performance.md)
+On the November 2026 x86-64 benchmark, three complete public reads of
+textured WebP, bilevel LZW and textured JPEG took 171 ms in total, down from
+291 ms in the previous verified release. C libtiff took 97 ms. Across 95 main
+decode workloads the geometric-mean ratio went from 1.95× C time to 1.85×.
+All 116 benchmark outputs matched the previous release byte for byte.
+[Measurements and proofs](docs/full-image-reader.md) · [Profiles by public C API and codec](docs/api-call-performance.md)
 
 I have minimal experience with Rust and zero experience with Verus, so I'm left
 in the strange position of having this artifact but not really knowing if it's any

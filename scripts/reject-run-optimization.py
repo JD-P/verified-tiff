@@ -55,6 +55,10 @@ CHANGES=[
 ('jpeg-captured-ending','jpeg_scan.rs','if c.end(s,legacy){Ok(())}else{Err(Error::Invalid)}','Ok(())','jpeg_scan','decode_checked','fn decode_checked('),
 ('jpeg-captured-reject','jpeg.rs','if capture{js::decode_checked(s,v,bits,count,legacy,scratch)?;}','if capture{return Err(Error::Invalid);}','jpeg','prepare_into'),
 ('float-plane','native_fp.rs','let plane=if out_le{bytes-1-r}else{r};','let plane=r;','native_fp','unshuffle'),
+('gray-tail','gray_rows.rs','table[src[x / 8] as usize][x % 8]','table[src[x / 8] as usize][7 - x % 8]','gray_rows','bilevel'),
+('gray-polarity','gray_rows.rs','if set != invert','if set == invert','gray_rows','bilevel_table'),
+('gray-alpha','gray_rows.rs','MaybeUninit::new(0xff000000u32 | (v * 65793))','MaybeUninit::new(v * 65793)','gray_rows','gray8'),
+('jpeg-prefix-cursor','jpeg_bits.rs','Bits { left: 8 - (n - b.left), ..lookahead }','lookahead','jpeg_bits','prefix_cursor'),
 ('word-byte-store','native_samples.rs','if bytes==1 {out[at]=(v%256) as u8;return;}','if bytes==1 {out[at]=0;return;}','native_samples','store'),
 ]
 
@@ -89,7 +93,7 @@ def main():
  parser=argparse.ArgumentParser();parser.add_argument('--only',action='append',default=[]);parser.add_argument('--check-targets',action='store_true')
  parser.add_argument('--resume',action='store_true',default=os.environ.get('VTIFF_REJECT_RESUME')=='1');parser.add_argument('--jobs',type=int,default=int(os.environ.get('VTIFF_REJECT_JOBS','1')));args=parser.parse_args()
  assert 1<=args.jobs<=4
- assert len(CHANGES)==51
+ assert len(CHANGES)==55
  selected=[c for c in CHANGES if not args.only or c[0] in args.only]
  assert len(selected)==len(args.only) if args.only else len(selected)==len(CHANGES)
  for c in selected:mutated(c)

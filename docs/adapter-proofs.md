@@ -48,7 +48,10 @@ against real-number colorimetry.
   at the FFI bridge. The executable proof loop accepts `MaybeUninit<u8>` output,
   so an ordinary uninitialized C `malloc` buffer remains valid. It initializes
   exactly the written interval without a separate zero-fill pass. Caller prefix
-  and suffix memory is never made into a Rust byte reference.
+  and suffix memory is never made into a Rust byte reference. Eligible
+  single-strip grayscale RGBA reads use checked `MaybeUninit<u32>` row
+  initializers after validating the complete private packed plane.
+  [Grayscale publication boundary](full-image-reader.md)
 * Public Lab lookup indexes are bounded before table access. Invalid table ranges
   are rejected, and initialization checks all three channel steps for underflow.
   YCbCr table additions use wide checked-core arithmetic even if caller-owned

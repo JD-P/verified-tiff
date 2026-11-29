@@ -175,7 +175,7 @@ pub(super) fn decode_fast(s:&[u8],b:Bits,h:Huff,table:&[u16;256])->(r:Result<(u8
     ensures r.is_ok()==symbol(s@,b,h.base as int,1,0,0,0).is_some(),
         r.is_ok() ==> r.unwrap()==symbol(s@,b,h.base as int,1,0,0,0).unwrap() && r.unwrap().1.valid(s@),
 {
-    if let Ok((w,_))=crate::jpeg_bits::read_fast(s,b,8){
+    if let Ok((w,lookahead))=crate::jpeg_bits::read_fast(s,b,8){
         let entry=table[w];
         if entry!=0{
             let n=(entry/256) as usize;let symbol=(entry%256) as u8;
@@ -186,7 +186,8 @@ pub(super) fn decode_fast(s:&[u8],b:Bits,h:Huff,table:&[u16;256])->(r:Result<(u8
                 crate::jpeg_bits::prefix_exists(s@,b,n as nat,8);
                 assert(crate::jpeg_huffman::symbol(s@,b,h.base as int,1,0,0,0)==Some((symbol,crate::jpeg_bits::field(s@,b,n as nat).unwrap().1)));
             }
-            let (_,next)=crate::jpeg_bits::read_fast(s,b,n)?;
+            let next=crate::jpeg_bits::prefix_cursor(s,b,lookahead,n);
+            proof { crate::jpeg_bits::properties(s@,b,n as nat); }
             return Ok((symbol,next));
         }
     }

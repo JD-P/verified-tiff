@@ -1,5 +1,9 @@
 # Proof ledger
 
+## Direct grayscale output and JPEG lookahead
+
+The grayscale kernels prove the value of each initialized ABGR word in a bilevel or gray8 row. The bilevel table specifies which input bit controls each pixel, including at a partial final byte. The JPEG prefix cursor proves equality to the existing bit-by-bit cursor after consuming the actual Huffman code length, including byte stuffing. The VP8 tree walk keeps its original acceptance and depth contracts when inlined. The C adapter checks source and destination extents and decodes into bounded private storage before passing a caller row to the grayscale kernel. [Implementation and verification evidence](full-image-reader.md)
+
 ## Reusing validated data
 
 The x86-64 whole-crate proof checks 2,014 obligations with zero errors.

@@ -38,6 +38,8 @@ int vt_set_offset(void *, uint64_t);
 int64_t vt_size(void *, uint32_t, uint32_t);
 int vt_mode(void *, uint32_t, int);
 int vt_rgba_ok(void *);
+/* 1 published, 0 use the regular renderer, -1 read failed before publication. */
+int vt_try_gray(void *,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t *);
 const uint8_t *vt_read(void *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
                        size_t *);
 void vt_not_implemented(const char *);

@@ -1,5 +1,7 @@
 # Trusted boundary
 
+For eligible RGBA reads, the C caller supplies writable word storage. The adapter checks the address extent, alignment, private-plane disjointness and rectangle geometry before forming a `MaybeUninit<u32>` slice. The checked row functions initialize the exact ABGR words after the complete LZW validation has succeeded. Caller allocation validity and the adapter’s composition of those conditions remain FFI responsibilities. [Public reader and proof](full-image-reader.md)
+
 [ARM build tooling](arm.md) compiles these same audited sources on aarch64.
 Native [Verus source builds](arm.md#native-verus) retain the pinned compiler,
 solver and vstd versions. ARM build and differential-test results are execution

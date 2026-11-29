@@ -63,6 +63,7 @@ mod storage;
 mod stream;
 mod directory;
 mod decoder;
+mod gray;
 mod lerc;
 mod webp;
 mod color;
