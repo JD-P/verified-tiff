@@ -117,8 +117,7 @@ pub fn decode(s:&[u8],out:&mut[u64],mask:&mut[u8],reuse:bool,budget:&mut Budget)
     let h=header::read_record(s)?;let desc=description(h);
     if out.len()<desc.samples || mask.len()<desc.mask_len{return Err(Error::OutputTooSmall);}
     let fee=cost(h)?;spend(budget,fee)?;
-    let checked=header::inspect(s)?;
-    assert(checked==h);
+    header::inspect(s,h)?;
     let ghost previous=mask@;
     let (blob,_)=s.split_at(h.length);
     let (valid,_)=mask.split_at_mut(desc.mask_len);

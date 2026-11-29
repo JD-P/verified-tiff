@@ -8,10 +8,11 @@ impl Handle {
         let count=native_webp::scratch_len(w,h).map_err(err)?;
         if product(count,4)?>self.limits.max_output{return Err((LIMIT,"WebP transform scratch limit"));}
         let mut scratch=Buf::filled(count,[0u8;4],mem)?;
-        let groups=native_webp::required_groups(encoded,w,h,&mut scratch,budget).map_err(err)?;
+        let plan=native_webp::prepare_lossless(encoded,w,h,&mut scratch,budget).map_err(err)?;
+        let groups=plan.groups();
         let mut tables=Buf::new(groups,mem)?;for _ in 0..groups{tables.push(native_webp::EntropyGroup::empty())?;}
         let mut rgba=Buf::filled(pixels,[0u8;4],mem)?;
-        native_webp::decode(encoded,w,h,&mut tables,&mut scratch,&mut rgba,budget).map_err(err)?;
+        plan.decode(&mut tables,&mut rgba,budget).map_err(err)?;
         Ok(rgba)
     }
     fn webp_lossy(&self,encoded:&[u8],w:usize,h:usize,container:native_webp::Container,budget:&mut Budget)->R<Buf<[u8;4]>>{

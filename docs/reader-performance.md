@@ -1,5 +1,7 @@
 # Verified reader performance on x86-64
 
+The next performance comparison used the final revision from this report as its baseline. [One-pass reader measurements](one-pass-reader.md)
+
 On an Intel Xeon Platinum 8370C, the verified reader took **2.16× the time of C libtiff 4.7.1** across the project's 95 main decode workloads. The starting revision took 2.54× C time on the same workloads. The geometric mean speedup over that revision was 1.18×. The verified reader matched or beat C on 11 of 95 workloads. [Measurements for all 116 workloads](evidence/reader-performance-x86/measurements.md)
 
 | Workload set | Count | Baseline time ÷ C time | Final time ÷ C time | Matched or beat C |

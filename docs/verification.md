@@ -1,5 +1,27 @@
 # Proof ledger
 
+## Reusing validated data
+
+The x86-64 whole-crate proof checks 2,014 obligations with zero errors.
+The fax segment validator proves that the native samples it captures match
+the existing run model. The strip reader pays the original inspection and
+decode fees. Applying the image's photometric polarity to those samples
+produces the pixels specified by `FaxImage::decoded_byte`.
+
+A VP8L plan borrows the compressed input and checked auxiliary images.
+Its render contract relates the retained state to the existing pixel model
+and work formula. The VP8 chroma kernel proves each of four output lanes
+equal to the scalar upsampling and color conversion. LERC's dense unpacking
+refines the original per-bit fields through the physical end of the input.
+Its four-word Fletcher update refines four steps of the existing checksum.
+
+The C adapter privately stages partial reads until the stream ending is
+checked. Its scanline cache test exercises the exact two-quota boundary and
+one unit less. Callback behavior, continuity across replay, allocation ownership
+and C pointer validity remain adapter responsibilities. [Measurements and proof receipts](one-pass-reader.md)
+
+## Earlier reader optimizations
+
 The November 2026 reader optimizations refine the existing codec models.
 `native::unpack` checks row boundaries while copying PackBits packets.
 `lz_decode_once` tracks dictionary phrases as intervals in the emitted prefix,

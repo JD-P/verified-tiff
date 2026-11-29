@@ -53,13 +53,14 @@ def main():
     main_decode = [r for r in decode if r['group'] == 'main']
     assert len(main_decode) == 95 and len(decode) == 106
     exact = sum(r['difference']['max_channel_error'] == 0 for r in records)
+    max_error = max(r['difference']['max_channel_error'] for r in records)
     print('# Run optimization measurements\n')
     print(f"Measured {meta['utc']} on {meta['cpu_model']} (CPU {meta['cpu']}). "
           f"Each workload used {meta['rounds']} shuffled serial batches of at least "
           f"{meta['milliseconds']:g} ms per implementation.\n")
     print(f'All 116 recorded before/after comparisons are byte-exact, including JPEG. '
-          f'{exact} outputs match libtiff exactly; {116-exact} JPEG outputs have a maximum '
-          'channel error of three or less.\n')
+          f'{exact} outputs match libtiff exactly. The maximum absolute channel '
+          f'difference from libtiff is {max_error}.\n')
     print('Baseline/final above one means the final reader is faster. Final/libtiff '
           'above one means the final reader is slower than libtiff. Aggregates are '
           'geometric means of per-workload ratios.\n')
@@ -95,12 +96,12 @@ def main():
         [r['group'], r['case']['name'], r['mode'], f'{delta:.3f}'] for r, delta in growth])
         if growth else 'None in this run.')
     print('\nRSS is the median of three separate file-backed process samples, including '
-          'caller buffers. Timing uses fresh handles and warm memory callbacks; input '
-          'loading, output allocation, hashing and process startup are excluded. '
+          'caller buffers. Timing uses fresh handles and warm memory callbacks. Input '
+          'loading, caller output allocation, hashing and process startup are outside the timer. '
           'Large partial compressed reads retain validation-before-exposure, so their '
           'first-row work differs from libtiff. No OJPEG or SGILog/LogLuv timing is included.\n')
-    print(f"Results SHA-256: `{hashlib.sha256(raw).hexdigest()}`.\n\n"
-          f"Full-proof receipt SHA-256: `{meta['proof_sha256']}`.")
+    print(f"The results SHA-256 is `{hashlib.sha256(raw).hexdigest()}`.\n\n"
+          f"The full-proof receipt SHA-256 is `{meta['proof_sha256']}`.")
 
 
 if __name__ == '__main__':

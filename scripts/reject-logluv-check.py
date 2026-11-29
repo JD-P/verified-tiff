@@ -16,7 +16,7 @@ for name,module,function,replacement in [
   old='(((2*(v as u32)+1)*8192)/205) as u16';assert source.count(old)==1
   path.write_text(source.replace(old,'0'));continue
  if name=='raster':
-  old='Ok(i)=>Ok(Raster {inner:Kind::Logluv(i)})';assert source.count(old)==1
+  old='Ok(i)=>Ok((Raster {inner:Kind::Logluv(i)},false))';assert source.count(old)==1
   path.write_text(source.replace(old,'Ok(_)=>Err(Error::Unsupported)'));continue
  start=source.index('fn '+function);body=source.index('\n{',start);depth=0
  for end in range(body+1,len(source)):

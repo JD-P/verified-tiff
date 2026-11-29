@@ -93,6 +93,46 @@ pub fn inspect_raster<'a>(s:&'a [u8],page:usize,limits:&Limits,budget:&mut Budge
         r.is_ok() ==> r.unwrap().well_formed() && r.unwrap().metadata_matches_source(),
         r.is_ok() ==> r.unwrap().byte_len()<=limits.max_output && r.unwrap().scratch_size()<=limits.max_output,
 {
+    let mut empty=[];
+    let (image,_)=inspect_with_fax_strip(s,page,limits,budget,&mut empty)?;
+    Ok(image)
+}
+
+/// Acquire native CCITT samples while checking the original raster profile.
+/// The supplied storage is private staging and may contain partial rows on error.
+/// Both inspection and decode quotas are charged before returning samples.
+pub fn read_native_fax_strip<'a>(s:&'a[u8],page:usize,limits:&Limits,pixels:&mut[u8],budget:&mut Budget) -> (r:Result<FaxImage<'a>,Error>)
+    ensures final(budget).remaining<=old(budget).remaining,final(pixels).len()==old(pixels).len(),
+        r.is_ok() ==> r.unwrap().well_formed() && r.unwrap().is_source(s@,page,*limits) && r.unwrap().native_strip(final(pixels)@),
+        r.is_ok() ==> final(budget).remaining as int+2*r.unwrap().work_len()<=old(budget).remaining,
+        r.is_ok() ==> forall|i:int| r.unwrap().byte_len()<=i<old(pixels).len() ==> final(pixels)@[i]==old(pixels)@[i],
+{
+    let (image,captured)=inspect_with_fax_strip(s,page,limits,budget,pixels)?;
+    match image.inner {
+        Kind::Fax(fax)=>{
+            if pixels.len()<fax.output_len() {return Err(Error::OutputTooSmall);}
+            if !captured {return Err(Error::Unsupported);}
+            spend(budget,fax.decode_work_limit())?;
+            Ok(fax)
+        },
+        _=>Err(Error::Unsupported),
+    }
+}
+
+fn inspect_with_fax_strip<'a>(s:&'a [u8],page:usize,limits:&Limits,budget:&mut Budget,pixels:&mut[u8]) -> (r:Result<(Raster<'a>,bool),Error>)
+    ensures final(budget).remaining<=old(budget).remaining,final(pixels).len()==old(pixels).len(),
+        supported_profile(s@,page,*limits) && old(budget).remaining as int>=inspection_work_bound(page,*limits) ==> r.is_ok(),
+        supported_raster_profile(s@,page,*limits) && old(budget).remaining as int>=raster_inspection_work_bound(page,*limits) ==> r.is_ok(),
+        r.is_ok() ==> r.unwrap().0.well_formed() && r.unwrap().0.metadata_matches_source(),
+        r.is_ok() ==> r.unwrap().0.byte_len()<=limits.max_output && r.unwrap().0.scratch_size()<=limits.max_output,
+        r.is_ok() ==> match r.unwrap().0.inner {
+            Kind::Fax(i)=> i.is_source(s@,page,*limits) && r.unwrap().1==i.can_capture_strip(old(pixels)@.len())
+                && (r.unwrap().1 ==> i.native_strip(final(pixels)@)),
+            _=> !r.unwrap().1,
+        },
+        r.is_ok() && r.unwrap().1 ==> final(budget).remaining as int+r.unwrap().0.work_len()<=old(budget).remaining,
+        r.is_ok() && r.unwrap().1 ==> forall|i:int| r.unwrap().0.byte_len()<=i<old(pixels).len() ==> final(pixels)@[i]==old(pixels)@[i],
+{
     // Bound the first attempt and charge its actual work even when it fails.
     // The second inspector validates independently; no failed-probe state is reused.
     let quota=match inspection_work_limit(page,limits) {
@@ -103,7 +143,7 @@ pub fn inspect_raster<'a>(s:&'a [u8],page:usize,limits:&Limits,budget:&mut Budge
     let first=inspect(s,page,limits,&mut probe);
     spend(budget,quota-probe.remaining)?;
     match first {
-        Ok(i)=>Ok(Raster {inner:Kind::Basic(i)}),
+        Ok(i)=>Ok((Raster {inner:Kind::Basic(i)},false)),
         Err(_)=>{
             let quota=match extended_inspection_work_limit(page,limits) {
                 Ok(bound)=>if bound<budget.remaining {bound} else {budget.remaining},
@@ -113,7 +153,7 @@ pub fn inspect_raster<'a>(s:&'a [u8],page:usize,limits:&Limits,budget:&mut Budge
             let second=inspect_extended(s,page,limits,&mut probe);
             spend(budget,quota-probe.remaining)?;
             match second {
-                Ok(i)=>Ok(Raster {inner:Kind::Extended(i)}),
+                Ok(i)=>Ok((Raster {inner:Kind::Extended(i)},false)),
                 Err(previous)=>{
                     let quota=match jpeg_inspection_work_limit(page,limits) {
                         Ok(bound)=>if bound<budget.remaining {bound} else {budget.remaining},
@@ -123,17 +163,17 @@ pub fn inspect_raster<'a>(s:&'a [u8],page:usize,limits:&Limits,budget:&mut Budge
                     let third=inspect_jpeg_tiff(s,page,limits,&mut probe);
                     spend(budget,quota-probe.remaining)?;
                     match third {
-                        Ok(i)=>Ok(Raster {inner:Kind::Jpeg(i)}),
+                        Ok(i)=>Ok((Raster {inner:Kind::Jpeg(i)},false)),
                         Err(jpeg_error)=>{
                             let quota=match fax_inspection_work_limit(page,limits) {
                                 Ok(bound)=>if bound<budget.remaining {bound} else {budget.remaining},
                                 Err(_)=>budget.remaining,
                             };
                             let mut probe=Budget {remaining:quota};
-                            let fourth=inspect_fax_tiff(s,page,limits,&mut probe);
+                            let fourth=crate::fax_tiff::inspect_capturing_strip(s,page,limits,&mut probe,pixels);
                             spend(budget,quota-probe.remaining)?;
                             match fourth {
-                                Ok(i)=>Ok(Raster {inner:Kind::Fax(i)}),
+                                Ok((i,captured))=>Ok((Raster {inner:Kind::Fax(i)},captured)),
                                 Err(fax_error)=>{
                                     let quota=match webp_inspection_work_limit(page,limits) {
                                         Ok(bound)=>if bound<budget.remaining {bound} else {budget.remaining},
@@ -143,9 +183,9 @@ pub fn inspect_raster<'a>(s:&'a [u8],page:usize,limits:&Limits,budget:&mut Budge
                                     let fifth=inspect_webp_tiff(s,page,limits,&mut probe);
                                     spend(budget,quota-probe.remaining)?;
                                     match fifth {
-                                        Ok(i)=>Ok(Raster {inner:Kind::Webp(i)}),
+                                        Ok(i)=>Ok((Raster {inner:Kind::Webp(i)},false)),
                                         Err(webp_error)=>match inspect_logluv_tiff(s,page,limits,budget) {
-                                            Ok(i)=>Ok(Raster {inner:Kind::Logluv(i)}),
+                                            Ok(i)=>Ok((Raster {inner:Kind::Logluv(i)},false)),
                                             Err(Error::Unsupported)=>if webp_error!=Error::Unsupported {Err(webp_error)} else if fax_error!=Error::Unsupported {Err(fax_error)} else if jpeg_error!=Error::Unsupported {Err(jpeg_error)} else {Err(previous)},
                                             Err(e)=>Err(e),
                                         },

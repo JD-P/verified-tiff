@@ -1,5 +1,10 @@
 # Supported TIFF profile
 
+The C reader captures fax samples and partial compressed rows during stream
+validation. VP8L can retain checked auxiliary images across entropy-table
+allocation. These paths preserve the original work charges, strict codec
+endings and caller-visible bytes. [Single-pass reader measurements](one-pass-reader.md)
+
 The [aarch64 Linux build](arm.md) uses this same profile and decoder source,
 with existing scalar WebP dispatch. It adds no accepted TIFF representation
 or codec boundary.

@@ -143,12 +143,14 @@ impl Handle{
             for plane in 0..if planar==2{channels}else{1}{
                 let segment=geometry::segment(across,(height-1)/bh+1,if planar==2{channels}else{1},bx,by,plane).map_err(err)?;let needed=product(row,self.meta.segment_rows(segment)?)?;
                 let complete=left==bx*bw&&rr==width.min((bx+1)*bw)&&top==by*bh&&bb==height.min((by+1)*bh);
-                let full=if complete&&self.rgba_full_segment(segment,needed,row,bb-top,&mut budget)?{Some(self.native_range(segment,0,needed,&mut budget)?)}else{None};
-                let cached=if full.is_none()&&self.rgba_cached_segment(segment,needed)?{self.segment(segment,&mut budget)?;self.cache.take()}else{None};
+                let staged=self.rgba_rows(segment,needed,row,top-by*bh,bb-top,complete,&mut budget)?;
+                let cached=if staged.is_none()&&self.rgba_cached_segment(segment,needed)?{self.segment(segment,&mut budget)?;self.cache.take()}else{None};
                 for yy in top..bb{
                     let at=(yy-by*bh)*row;
-                    let owned=if full.is_none()&&cached.is_none(){Some(self.native_range(segment,at,row,&mut budget)?)}else{None};
-                    let data=if let Some(d)=&full{&d[at..at+row]}else if let Some((_,d))=&cached{&d[at..at+row]}else{&**owned.as_ref().unwrap()};
+                    let owned=if staged.is_none()&&cached.is_none(){Some(self.native_range(segment,at,row,&mut budget)?)}else{None};
+                    let data=if let Some(d)=&staged {
+                        let start=(yy-top)*row;&d[start..start+row]
+                    } else if let Some((_,d))=&cached {&d[at..at+row]} else {&**owned.as_ref().unwrap()};
                     if packed{
                         let (dest,_)=geometry::crop_span(w,h,right-x,bottom-y,left-x,yy-y,rr-left,fx,fy).map_err(err)?;
                         packed_rgba_row(data,left-bx*bw,rr-left,bits,&expansion,fx,&mut result[dest..dest+(rr-left)*4]);
@@ -188,6 +190,21 @@ impl Handle{
     fn special(&mut self,k:usize,encoded:&[u8],budget:&mut Budget)->R<Buf<u8>>{
         if !matches!(self.meta.compression,3|4|6|7|50001|34676){return Err((NOTIMPL,"compression not implemented"));}
         let source=self.synthetic(k,encoded,budget)?;
+        // The expanded private allocation is useful only when the segment's
+        // existing first-pass work reservation can pay for every staged sample.
+        if matches!(self.meta.compression,3|4) && self.meta.ch==1 && self.meta.bits==1
+            && self.meta.bw.checked_mul(self.meta.segment_rows(k)?).is_some_and(|n| n<=budget.remaining/4 && n<=self.limits.max_output) {
+            // synthetic() represents each original strip or tile as one full-width strip.
+            let m=&self.meta;
+            let rows=m.segment_rows(k)?;
+            let count=product(m.bw,rows)?;
+            let mut samples=Buf::zeros(count,self.limits.max_output,&self.source.mem)?;
+            let fax=verified_tiff::read_native_fax_strip(&source,0,&self.limits,&mut samples,budget).map_err(err)?;
+            if fax.output_len()!=count {return Err((INVALID,"fax strip geometry mismatch"));}
+            let mut out=Buf::zeros(product(m.row_bytes(m.bw)?,rows)?,self.limits.max_output,&self.source.mem)?;
+            pack_bilevel(&samples,m.bw,rows,false,&mut out)?;
+            return Ok(out);
+        }
         if matches!(self.meta.compression,6|7){if let Some(pixels)=self.jpeg_combined(k,&source,budget)?{return Ok(pixels);}}
         let image=inspect_raster(&source,0,&self.limits,budget).map_err(err)?;
         let mut pixels=Buf::zeros(image.output_len(),self.limits.max_output,&self.source.mem)?;

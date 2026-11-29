@@ -122,7 +122,7 @@ for check in scan image idct raster; do
         scan) module=jpeg_scan; function=validate;;
         image) module=jpeg_tiff; function=inspect_jpeg_tiff;;
         idct) module=jpeg_transform; function=idct;;
-        raster) module=reader; function=inspect_raster;;
+        raster) module=reader; function=inspect_with_fax_strip;;
     esac
     if "$VERUS" --crate-type lib --triggers-mode silent --rlimit 100 \
         --verify-only-module "$module" --verify-function "$function" "target/reject-jpeg-$check/lib.rs" > "target/reject-jpeg-$check.log" 2>&1; then
@@ -140,7 +140,7 @@ for check in stream image pixels raster; do
         stream) module=fax; function=process;;
         image) module=fax_tiff; function=inspect_fax_tiff;;
         pixels) module=fax; function=render;;
-        raster) module=reader; function=inspect_raster;;
+        raster) module=reader; function=inspect_with_fax_strip;;
     esac
     if "$VERUS" --crate-type lib --triggers-mode silent --rlimit 100 \
         --verify-only-module "$module" --verify-function "$function" "target/reject-fax-$check/lib.rs" > "target/reject-fax-$check.log" 2>&1; then
@@ -176,7 +176,7 @@ for check in stream image pixels cache raster; do
         image) module=webp_tiff; function=inspect_webp_tiff;;
         pixels) module=webp; function=inverse;;
         cache) module=webp; function=hash;;
-        raster) module=reader; function=inspect_raster;;
+        raster) module=reader; function=inspect_with_fax_strip;;
     esac
     if "$VERUS" --crate-type lib --triggers-mode silent --rlimit 100 \
         --verify-only-module "$module" --verify-function "$function" "target/reject-webp-$check/lib.rs" > "target/reject-webp-$check.log" 2>&1; then
@@ -195,7 +195,7 @@ for check in stream image pixels chroma raster; do
         image) module=logluv_tiff; function=inspect_logluv_tiff;;
         pixels) module=logluv_segment; function=convert;;
         chroma) module=logluv_segment; function=expand_uv;;
-        raster) module=reader; function=inspect_raster;;
+        raster) module=reader; function=inspect_with_fax_strip;;
     esac
     if "$VERUS" --crate-type lib --triggers-mode silent --rlimit 100 \
         --verify-only-module "$module" --verify-function "$function" "target/reject-logluv-$check/lib.rs" > "target/reject-logluv-$check.log" 2>&1; then

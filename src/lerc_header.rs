@@ -56,12 +56,13 @@ pub(super) open spec fn inspected(s:Seq<u8>) -> Option<Header> {
         let v=h.unwrap();if check::checksum(s.take(v.length as int),14)!=word32(s,10,true){None}else{h}
     }
 }
-pub(super) fn inspect(s:&[u8]) -> (r:Result<Header,Error>)
-    ensures r.is_ok()==inspected(s@).is_some(),r.is_ok() ==> r.unwrap()==inspected(s@).unwrap() && r.unwrap().invariant() && r.unwrap().length<=s.len(),
+pub(super) fn inspect(s:&[u8],h:Header) -> (r:Result<(),Error>)
+    requires record(s@)==Some(h),h.invariant(),h.length<=s.len(),
+    ensures r.is_ok()==inspected(s@).is_some(),r.is_ok() ==> inspected(s@)==Some(h),
 {
-    reveal(inspected);let h=read_record(s)?;
+    reveal(inspected);
     let (blob,_)=s.split_at(h.length);let sum=check::compute(blob,14);
     if sum!=read32(s,10,true)?{return Err(Error::Invalid);}
-    Ok(h)
+    Ok(())
 }
 }

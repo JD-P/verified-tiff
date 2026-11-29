@@ -1,8 +1,8 @@
 //! Bounded input windows and resumable native reads at the unverified I/O
 //! boundary. Packet, LZW dictionary, bit and Deflate steps are verified core
 //! operations. Complete validation precedes exposure of any requested bytes.
-//! Full Deflate requests validate while decoding into private staging; partial
-//! requests validate first and then replay through a bounded stream.
+//! Validation captures the requested rows into private staging. A subsequent
+//! forward read opens at most one bounded replay cursor for the same segment.
 use super::*;
 use verified_tiff::{native_stream as core,native_samples as ns,native,adapter_window as window,adapter_bounds as checked};
 const WINDOW:usize=65536;
@@ -137,31 +137,49 @@ enum NativeRange {
     Cached(std::ops::Range<usize>),
 }
 
-pub struct Cached{pub k:usize,pub stream:Stream}
+#[derive(Clone,Copy)]
+struct StreamSpec {off:u64,count:usize,codec:u16,row:usize,needed:usize,cap:usize,reverse:bool,quota:usize}
+impl StreamSpec {
+    fn open(self,source:&mut Source)->R<Stream>{
+        Stream::new(source,self.off,self.count,self.codec,self.row,self.needed,self.cap,self.reverse,self.quota)
+    }
+}
+// A fresh validation already captured the first request. Open the replay cursor
+// only for a subsequent forward read, using the quota reserved by the first.
+pub struct Cached {k:usize,next:usize,spec:StreamSpec,stream:Option<Stream>}
 impl Handle{
-    /// Optional full LZW/Deflate staging is limited to 1 MiB even with unlimited
-    /// deployment limits. Larger/tightly-budgeted requests retain row replay.
-    pub fn rgba_full_segment(&mut self, k:usize, needed:usize, row:usize, rows:usize, budget:&mut Budget)->R<bool>{
-        if self.meta.compression == 1 {
-            // Coalesce only the requested rows, and only for an identity sample transform.
-            if rows <= 1 || rows.checked_mul(row) != Some(needed) || self.meta.predictor != 1
-                || (self.meta.bits > 8 && self.meta.le != cfg!(target_endian="little"))
-                || needed > 256*1024 || needed > self.limits.max_output || needed > self.source.input
-                || !self.source.mem.fits(needed, needed) {
-                return Ok(false);
+    /// Stage consecutive RGBA source rows together when they fit. A crop can
+    /// then capture every requested row during the segment's validation pass.
+    pub fn rgba_rows(&mut self, k:usize, needed:usize, row:usize, first_row:usize,
+                     rows:usize, complete:bool, budget:&mut Budget)->R<Option<Buf<u8>>>{
+        let bytes=if complete {needed} else {product(row,rows)?};
+        if self.meta.compression==1 {
+            if !complete || rows<=1 || rows.checked_mul(row)!=Some(needed) || self.meta.predictor!=1
+                || (self.meta.bits>8 && self.meta.le!=cfg!(target_endian="little"))
+                || bytes>256*1024 || bytes>self.limits.max_output || bytes>self.source.input
+                || !self.source.mem.fits(bytes,bytes) {
+                return Ok(None);
             }
-            // prepare_range charges one fixed fee. Keep the original per-row charge.
-            let per_read = native::work_limit(0, 0).map_err(err)?;
-            verified_tiff::spend(budget, product(rows-1, per_read)?).map_err(err)?;
-            return Ok(true);
+            // The grouped uncompressed read must retain each row's fixed charge.
+            let per_read=native::work_limit(0,0).map_err(err)?;
+            verified_tiff::spend(budget,product(rows-1,per_read)?).map_err(err)?;
+        } else {
+            if !matches!(self.meta.compression,5|8|32946|32773) || (!complete && rows<=1)
+                || bytes>1024*1024 || bytes>self.limits.max_output {return Ok(None);}
+            let count=usize::try_from(self.meta.counts.get(&mut self.source,k)?).map_err(|_|(LIMIT,"segment count overflow"))?;
+            if needed<=65536 && count<=65536 {return Ok(None);}
+            if !self.fits_stream_buffer(bytes,count)? {return Ok(None);}
         }
-        if !matches!(self.meta.compression,5|8|32946)||needed>1048576||needed>self.limits.max_output{return Ok(false);}
-        let count=usize::try_from(self.meta.counts.get(&mut self.source,k)?).map_err(|_|(LIMIT,"segment count overflow"))?;
-        if needed<=65536&&count<=65536{return Ok(false);}
-        let engine=std::mem::size_of::<Engine>();let window=count.min(WINDOW);
-        let copies=if self.meta.predictor==1&&self.meta.le==cfg!(target_endian="little"){1}else{3};
-        let total=product(needed,copies)?.checked_add(window).and_then(|n|n.checked_add(engine)).ok_or((LIMIT,"RGBA staging overflow"))?;
-        Ok(window<=self.source.input&&self.source.mem.fits(needed.max(window).max(engine),total))
+        self.native_range(k,product(first_row,row)?,bytes,budget).map(Some)
+    }
+    fn fits_stream_buffer(&self,bytes:usize,count:usize)->R<bool>{
+        let window=count.min(WINDOW);
+        let engine=std::mem::size_of::<Engine>();
+        let copies=if self.meta.predictor==1 && self.meta.le==cfg!(target_endian="little") {1} else {3};
+        let total=product(bytes,copies)?.checked_add(window).and_then(|n|n.checked_add(engine))
+            .ok_or((LIMIT,"stream staging overflow"))?;
+        Ok(bytes<=self.limits.max_output && window<=self.source.input
+            && self.source.mem.fits(bytes.max(window).max(engine),total))
     }
     pub fn rgba_cached_segment(&mut self,k:usize,needed:usize)->R<bool>{
         if !self.streaming_codec(){return Ok(true);}
@@ -268,40 +286,39 @@ impl Handle{
             self.segment(k,budget)?;
             return Ok(NativeRange::Cached(start..start+len));
         }
-        let (first,last)=checked::row_range(needed,row,start,len).map_err(err)?;let end=start+len;
+        // A scanline traversal starting at the beginning of a modest Deflate
+        // segment can retain all checked samples within the existing limits.
+        let cache_rows=matches!(self.meta.compression,8|32946) && start==0 && len==row && row<needed
+            && needed<=256*1024 && self.fits_stream_buffer(needed,count)?;
+        let (first,last)=if cache_rows {(0,needed)} else {checked::row_range(needed,row,start,len).map_err(err)?};
+        let end=start+len;
         let mut raw=Buf::zeros(last-first,self.limits.max_output,&self.source.mem)?;
-        // A complete native request already owns its entire staging buffer.
-        // Decode once into that private buffer, validate the ending/checksum,
-        // then return it. No caller-visible bytes are committed before success.
-        if start==0&&len==needed&&matches!(self.meta.compression,5|8|32946){
-            self.stream=None;self.cache=None;
-            let cap=if matches!(self.meta.compression,8|32946)&&!self.meta.tiled{product(row,self.meta.bh)?}else{needed};
+        let cached=self.stream.take().filter(|c| c.k==k && c.next<=first);
+        let next=if let Some(mut cached)=cached {
+            let mut stream=match cached.stream.take() {
+                Some(stream)=>stream,
+                None=>cached.spec.open(&mut self.source)?,
+            };
+            stream.range(&mut self.source,first,&mut raw)?;
+            Cached{k,next:last,spec:cached.spec,stream:Some(stream)}
+        } else {
+            self.cache=None;
+            let codec=self.meta.compression;
+            let cap=if matches!(codec,8|32946) && !self.meta.tiled {product(row,self.meta.bh)?} else {needed};
             let quota=native::work_limit(count,cap).map_err(err)?;
-            // Retain the former conservative validation-plus-replay charge.
-            let total=product(quota,2)?;if total>budget.remaining{return Err((LIMIT,"stream validation/decode budget"));}budget.remaining-=total;
-            let mut stream=Stream::new(&mut self.source,off,count,self.meta.compression,row,needed,cap,self.meta.fill==2,quota)?;
-            stream.range(&mut self.source,0,&mut raw)?;
-            stream.finish(&mut self.source)?;
-            return self.transform_native(raw,row).map(NativeRange::Owned);
-        }
-        // Keep a single validated, resumable segment for sequential reads.
-        // Backward/random access resets its cursor and validates a fresh source.
-        if !self.stream.as_ref().is_some_and(|c|c.k==k&&c.stream.produced<=first){
-            self.stream=None;self.cache=None;
-            let off=self.meta.offsets.get(&mut self.source,k)?;let count=usize::try_from(self.meta.counts.get(&mut self.source,k)?).map_err(|_|(LIMIT,"segment count overflow"))?;
-            let cap=if matches!(self.meta.compression,8|32946)&&!self.meta.tiled{product(row,self.meta.bh)?}else{needed};
-            let quota=native::work_limit(count,cap).map_err(err)?;
-            let total=product(quota,2)?;if total>budget.remaining{return Err((LIMIT,"stream validation/decode budget"));}budget.remaining-=total;
-            let codec=self.meta.compression;let reverse=self.meta.fill==2;
-            let check=Stream::new(&mut self.source,off,count,codec,row,needed,cap,reverse,quota)?;
+            verified_tiff::spend(budget,product(quota,2)?).map_err(err)?;
+            let spec=StreamSpec{off,count,codec,row,needed,cap,reverse:self.meta.fill==2,quota};
+            let mut check=spec.open(&mut self.source)?;
+            check.range(&mut self.source,first,&mut raw)?;
             check.finish(&mut self.source)?;
-            let stream=Stream::new(&mut self.source,off,count,codec,row,needed,cap,reverse,quota)?;
-            self.stream=Some(Cached{k,stream});
-        }
-        let mut cached=self.stream.take().unwrap();
-        cached.stream.range(&mut self.source,first,&mut raw)?;
+            Cached{k,next:last,spec,stream:None}
+        };
         let native=self.transform_native(raw,row)?;
-        self.stream=Some(cached);
+        if cache_rows {
+            self.cache=Some((k,native));
+            return Ok(NativeRange::Cached(0..len));
+        }
+        if last<needed {self.stream=Some(next);}
         if first==start&&last==end{return Ok(NativeRange::Owned(native));}
         let mut out=Buf::zeros(len,self.limits.max_output,&self.source.mem)?;out.copy_from_slice(&native[start-first..end-first]);
         Ok(NativeRange::Owned(out))

@@ -15,12 +15,17 @@ static int get_hook(TIFF *t,uint32_t tag,va_list ap){struct hooks *h=TIFFGetClie
 static int set_hook(TIFF *t,uint32_t tag,va_list ap){struct hooks *h=TIFFGetClientInfo(t,"test");h->set_count++;if(tag==65002){va_list cp;va_copy(cp,ap);h->value=va_arg(cp,uint32_t);va_end(cp);return h->set(t,tag,ap);}return h->set(t,tag,ap);}
 static void print_hook(TIFF *t,FILE *f,long flags){(void)flags;struct hooks *h=TIFFGetClientInfo(t,"test");h->printed++;fputs("hook-value\n",f);}
 static void save(const char *path,const void *p,size_t n){FILE *f=fopen(path,"wb");assert(f);assert(fwrite(p,1,n,f)==n);assert(!fclose(f));}
-struct io {uint8_t *data,*buffer;size_t len,at,buffer_size,maxread;int reads,closed;};
+struct io {uint8_t *data,*buffer;size_t len,at,buffer_size,maxread,payload_start,payload_end,payload_bytes,fail_at;int reads,closed;};
 static tmsize_t read_io(thandle_t c,void *p,tmsize_t n){struct io *m=c;assert(n>=0);m->reads++;if((size_t)n>m->maxread)m->maxread=(size_t)n;
 #ifndef ORACLE
   if(m->buffer){assert(p==m->buffer);assert((size_t)n<=m->buffer_size);}
 #endif
-  size_t len=(size_t)n;if(len>m->len-m->at)len=m->len-m->at;memcpy(p,m->data+m->at,len);m->at+=len;return (tmsize_t)len;}
+  size_t len=(size_t)n;if(len>m->len-m->at)len=m->len-m->at;
+  if(m->fail_at && m->at+len>m->fail_at)return -1;
+  size_t first=m->at>m->payload_start?m->at:m->payload_start;
+  size_t last=m->at+len<m->payload_end?m->at+len:m->payload_end;
+  if(first<last)m->payload_bytes+=last-first;
+  memcpy(p,m->data+m->at,len);m->at+=len;return (tmsize_t)len;}
 static tmsize_t write_io(thandle_t c,void *p,tmsize_t n){(void)c;(void)p;(void)n;return -1;}
 static toff_t seek_io(thandle_t c,toff_t off,int whence){struct io *m=c;if(whence!=SEEK_SET||off>m->len)return (toff_t)-1;m->at=(size_t)off;return off;}
 static toff_t size_io(thandle_t c){return ((struct io*)c)->len;}
@@ -66,6 +71,83 @@ int main(int argc,char **argv){
     }
 #endif
     memset(prefix,0xa5,sizeof(prefix));assert(TIFFReadRawStrip(t,0,prefix,7)==7);for(size_t i=7;i<33;i++)assert(prefix[i]==0xa5);
+#ifndef ORACLE
+  }else if(!strcmp(mode,"capture") || !strcmp(mode,"scancache")){
+    int scancache=!strcmp(mode,"scancache");
+    int short_budget=scancache && argc>4 && !strcmp(argv[4],"short");
+    uint64_t work=1000000000;
+    if(scancache){
+      uint32_t rows=0;assert(TIFFNumberOfStrips(t)==1 && TIFFGetField(t,TIFFTAG_ROWSPERSTRIP,&rows));
+      uint64_t cap=(uint64_t)TIFFScanlineSize(t)*rows;
+      work=2*(8*TIFFGetStrileByteCount(t,0)+3*cap+64)-(short_budget?1:0);
+    }
+    TIFFClose(t);
+    FILE *input=fopen(argv[2],"rb");assert(input && fseek(input,0,SEEK_END)==0);
+    long size=ftell(input);assert(size>0);rewind(input);
+    uint8_t *bytes=malloc((size_t)size);assert(bytes && fread(bytes,1,(size_t)size,input)==(size_t)size);fclose(input);
+    struct io io={0};io.data=bytes;io.len=(size_t)size;
+    options=TIFFOpenOptionsAlloc();assert(options);
+    size_t single=scancache?524288:131072;
+    TIFFOpenOptionsSetMaxSingleMemAlloc(options,(tmsize_t)single);
+    TIFFOpenOptionsSetMaxCumulatedMemAlloc(options,scancache?1048576:393216);
+    assert(VTIFFOpenOptionsSetLimits(options,INT64_MAX,single,work));
+    t=TIFFClientOpenExt("capture","rOc",&io,read_io,write_io,seek_io,close_io,size_io,NULL,NULL,options);
+    TIFFOpenOptionsFree(options);assert(t);
+    size_t count=(size_t)TIFFGetStrileByteCount(t,0);
+    io.payload_start=(size_t)TIFFGetStrileOffset(t,0);io.payload_end=io.payload_start+count;
+    assert(count>65536 && io.payload_end<=io.len);
+    uint32_t h=0;assert(TIFFGetField(t,TIFFTAG_IMAGELENGTH,&h) && h>10);
+    size_t n=(size_t)TIFFScanlineSize(t);uint8_t *row=malloc(n+8);assert(row);
+    if(short_budget){
+      memset(row,0xa5,n+8);
+      assert(TIFFReadScanline(t,row,0,0)==-1);
+      for(size_t i=0;i<n+8;i++)assert(row[i]==0xa5);
+      save(argv[3],row,n);free(row);TIFFClose(t);assert(io.closed==1);free(bytes);return 0;
+    }
+    if(scancache){
+      FILE *out=fopen(argv[3],"wb");assert(out);memset(row,0xa5,n+8);
+      uint32_t requests[]={0,1,h-1,0};
+      io.payload_bytes=0;
+      for(size_t i=0;i<sizeof(requests)/sizeof(requests[0]);i++){
+        assert(TIFFReadScanline(t,row,requests[i],0)==1);
+        assert(io.payload_bytes==count);
+        for(size_t j=n;j<n+8;j++)assert(row[j]==0xa5);
+        assert(fwrite(row,1,n,out)==n);
+        // All subsequent rows, including the backward read, come from checked storage.
+        io.fail_at=io.payload_start;
+      }
+      assert(!fclose(out));free(row);TIFFClose(t);assert(io.closed==1);free(bytes);return 0;
+    }
+    uint32_t y=h*3/4;
+    // Fail after the requested row during validation, then retry the same handle.
+    io.fail_at=io.payload_end-1;memset(row,0xa5,n+8);
+    assert(TIFFReadScanline(t,row,y,0)==-1);
+    for(size_t i=0;i<n+8;i++)assert(row[i]==0xa5);
+    io.fail_at=0;io.payload_bytes=0;
+    uint32_t requests[]={y,y+1,y+3,y-2,h-1};
+    FILE *out=fopen(argv[3],"wb");assert(out);
+    for(size_t i=0;i<sizeof(requests)/sizeof(requests[0]);i++){
+      size_t prior=io.payload_bytes;
+      assert(TIFFReadScanline(t,row,requests[i],0)==1);
+      if(i==0 || i==3)assert(io.payload_bytes-prior==count);
+      for(size_t j=n;j<n+8;j++)assert(row[j]==0xa5);
+      assert(fwrite(row,1,n,out)==n);
+    }
+    enum {cw=23,ch=9};
+    TIFFRGBAImage crop;char message[1024];
+    assert(TIFFRGBAImageBegin(&crop,t,1,message));
+    crop.req_orientation=ORIENTATION_TOPLEFT;crop.col_offset=7;crop.row_offset=(int)y;
+    uint32_t raster[cw*ch+2];memset(raster,0xa5,sizeof(raster));io.payload_bytes=0;
+    assert(TIFFRGBAImageGet(&crop,raster,cw,ch));
+    assert(io.payload_bytes==count && raster[cw*ch]==UINT32_C(0xa5a5a5a5) && raster[cw*ch+1]==UINT32_C(0xa5a5a5a5));
+    for(size_t i=0;i<cw*ch;i++){
+      uint8_t v=(uint8_t)TIFFGetR(raster[i]);
+      assert(v==TIFFGetG(raster[i]) && v==TIFFGetB(raster[i]) && TIFFGetA(raster[i])==255);
+      assert(fputc(v,out)!=EOF);
+    }
+    TIFFRGBAImageEnd(&crop);
+    assert(!fclose(out));free(row);TIFFClose(t);assert(io.closed==1);free(bytes);return 0;
+#endif
   }else if(!strcmp(mode,"lazy")){
     uint32_t n=TIFFNumberOfStrips(t);assert(n>=100000);int e=0;
     uint64_t a=TIFFGetStrileOffsetWithErr(t,n-1,&e);assert(a&&!e);assert(TIFFGetStrileByteCountWithErr(t,n-1,&e)==1&&!e);

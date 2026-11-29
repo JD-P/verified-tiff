@@ -109,6 +109,17 @@ impl<'a> FaxImage<'a> {
         if self.format.photo==0 {(255-v) as u8} else {v}
     }
 
+    pub closed spec fn is_source(&self,s:Seq<u8>,page:usize,l:Limits) -> bool {
+        self.input@==s && self.page==page && self.limits==l
+    }
+    pub closed spec fn can_capture_strip(&self,len:nat) -> bool {
+        !self.format.tiled && self.format.segments==1 && self.format.bh==self.format.h && self.byte_len()<=len
+    }
+    pub closed spec fn native_strip(&self,pixels:Seq<u8>) -> bool {
+        self.can_capture_strip(pixels.len()) && forall|i:int| 0<=i<self.byte_len() ==>
+            #[trigger] pixels[i]==seg::byte(self.input@,self.format,0,self.limits,i) &&
+            shade(self.format,pixels[i])==self.decoded_byte(i)
+    }
     pub fn width(&self) -> usize {self.format.w}
     pub fn height(&self) -> usize {self.format.h}
     pub fn channels(&self) -> usize {1}
@@ -126,22 +137,42 @@ impl<'a> FaxImage<'a> {
 }
 #[verifier::opaque]
 spec fn per_segment_bound(l:Limits) -> int {64*(l.max_input as int)+68*(l.max_output as int)+1}
-fn inspect_segment(s:&[u8],f:jf::Format,k:usize,l:&Limits,budget:&mut Budget) -> (r:Result<(usize,usize),Error>)
+fn inspect_segment(s:&[u8],f:jf::Format,k:usize,l:&Limits,budget:&mut Budget,pixels:&mut[u8]) -> (r:Result<(usize,usize),Error>)
     requires f.valid(),k<f.segments,s.len()<=l.max_input,
     ensures final(budget).remaining<=old(budget).remaining,
         old(budget).remaining as int-final(budget).remaining<=per_segment_bound(*l),
         segment_supported(s@,f,k as int,*l) && old(budget).remaining as int>=per_segment_bound(*l) ==> r.is_ok(),
         r.is_ok() ==> segment_supported(s@,f,k as int,*l),
         r.is_ok() ==> r.unwrap().0 as int==segment_fee(s@,f,k as int,*l) && r.unwrap().1 as int==segment_scratch(s@,f,k as int,*l),
-        r.is_ok() ==> r.unwrap().1<=l.max_output,
+        r.is_ok() ==> r.unwrap().1<=l.max_output && final(budget).remaining as int+r.unwrap().0==old(budget).remaining,
+        final(pixels).len()==old(pixels).len(),
+        r.is_ok() && r.unwrap().1<=old(pixels).len() ==> forall|i:int| 0<=i<r.unwrap().1
+            ==> #[trigger] final(pixels)@[i]==seg::byte(s@,f,k as int,*l,i),
+        forall|i:int| f.bw as int*seg::rows(f,k as int)<=i<old(pixels).len() ==> final(pixels)@[i]==old(pixels)@[i],
 {
     reveal(per_segment_bound);reveal(segment_supported);
-    let p=seg::validate(s,f,k,l,budget)?;Ok((p.work,p.pixels))
+    let p=seg::validate(s,f,k,l,budget,pixels)?;Ok((p.work,p.pixels))
 }
 pub fn inspect_fax_tiff<'a>(s:&'a [u8],page:usize,l:&Limits,budget:&mut Budget) -> (r:Result<FaxImage<'a>,Error>)
     ensures supported_fax_profile(s@,page,*l) && old(budget).remaining as int>=fax_inspection_work_bound(page,*l) ==> r.is_ok(),
         final(budget).remaining<=old(budget).remaining,r.is_ok() ==> r.unwrap().well_formed() && r.unwrap().metadata_matches_source(),
         r.is_ok() ==> r.unwrap().byte_len()<=l.max_output && r.unwrap().scratch_size()<=l.max_output,
+{
+    let mut empty=[];
+    let (image,_)=inspect_capturing_strip(s,page,l,budget,&mut empty)?;
+    Ok(image)
+}
+
+/// Native strip samples have the CCITT run polarity, independent of TIFF presentation.
+pub(super) fn inspect_capturing_strip<'a>(s:&'a [u8],page:usize,l:&Limits,budget:&mut Budget,pixels:&mut[u8]) -> (r:Result<(FaxImage<'a>,bool),Error>)
+    ensures supported_fax_profile(s@,page,*l) && old(budget).remaining as int>=fax_inspection_work_bound(page,*l) ==> r.is_ok(),
+        final(budget).remaining<=old(budget).remaining,final(pixels).len()==old(pixels).len(),
+        r.is_ok() ==> r.unwrap().0.well_formed() && r.unwrap().0.metadata_matches_source() && r.unwrap().0.is_source(s@,page,*l),
+        r.is_ok() ==> r.unwrap().0.byte_len()<=l.max_output && r.unwrap().0.scratch_size()<=l.max_output,
+        r.is_ok() ==> final(budget).remaining as int+r.unwrap().0.work_len()<=old(budget).remaining,
+        r.is_ok() ==> r.unwrap().1==r.unwrap().0.can_capture_strip(old(pixels)@.len()),
+        r.is_ok() && r.unwrap().1 ==> r.unwrap().0.native_strip(final(pixels)@),
+        r.is_ok() ==> forall|i:int| r.unwrap().0.byte_len()<=i<old(pixels).len() ==> final(pixels)@[i]==old(pixels)@[i],
 {
     let ghost initial_budget=budget.remaining;
     let ghost eligible=supported_fax_profile(s@,page,*l) && budget.remaining as int>=fax_inspection_work_bound(page,*l);
@@ -192,10 +223,15 @@ pub fn inspect_fax_tiff<'a>(s:&'a [u8],page:usize,l:&Limits,budget:&mut Budget) 
             f.segments<=l.max_segments,unit>=0;
     assert(eligible ==> forall|q:int| 0<=q<f.segments ==> segment_supported(s@,f,q,*l));
     assert(eligible ==> work_prefix(s@,f,f.segments as nat,*l)<=usize::MAX);
+    let capture=!f.tiled && f.segments==1 && f.bh==f.h && f.output<=pixels.len();
     let mut k=0usize;let mut work=0usize;let mut scratch=0usize;
     reveal_with_fuel(work_prefix,1);reveal_with_fuel(scratch_prefix,1);
     while k<f.segments
-        invariant s.len()<=l.max_input,k<=f.segments,
+        invariant s.len()<=l.max_input,k<=f.segments,pixels.len()==old(pixels).len(),
+            budget.remaining as int+work<=initial_budget,
+            capture==(!f.tiled && f.segments==1 && f.bh==f.h && f.output<=pixels.len()),
+            capture && k>0 ==> forall|i:int| 0<=i<f.output ==> #[trigger] pixels@[i]==seg::byte(s@,f,0,*l,i),
+            forall|i:int| f.output<=i<pixels.len() ==> pixels@[i]==old(pixels)@[i],
             eligible== (supported_fax_profile(s@,page,*l) && old(budget).remaining as int>=fax_inspection_work_bound(page,*l)),
             eligible ==> budget.remaining as int>=(f.segments as int-k)*unit,
             unit==per_segment_bound(*l),unit>=0,initial_budget==old(budget).remaining,
@@ -210,7 +246,13 @@ pub fn inspect_fax_tiff<'a>(s:&'a [u8],page:usize,l:&Limits,budget:&mut Budget) 
         assert(eligible ==> segment_supported(s@,f,k as int,*l));
         assert(eligible ==> budget.remaining as int>=unit) by(nonlinear_arith) requires k<f.segments,unit>=0,eligible ==> budget.remaining as int>=(f.segments as int-k)*unit;
         let ghost before=budget.remaining;
-        let (cost,need)=inspect_segment(s,f,k,l,budget)?;
+        let (cost,need)=if capture {
+            assert(k==0 && f.bw as int*seg::rows(f,0)==f.output);
+            inspect_segment(s,f,k,l,budget,pixels)?
+        } else {
+            let mut empty=[];
+            inspect_segment(s,f,k,l,budget,&mut empty)?
+        };
         assert(eligible ==> budget.remaining as int>=(f.segments as int-k-1)*unit) by(nonlinear_arith)
             requires eligible ==> before as int>=(f.segments as int-k)*unit,before as int-budget.remaining<=unit;
         proof {
@@ -225,7 +267,20 @@ pub fn inspect_fax_tiff<'a>(s:&'a [u8],page:usize,l:&Limits,budget:&mut Budget) 
         assert(segment_supported(s@,f,k as int,*l));
         k=k+1;reveal_with_fuel(work_prefix,1);reveal_with_fuel(scratch_prefix,1);
     }
-    Ok(FaxImage {input:s,meta:m,format:f,page,limits:*l,scratch,work})
+    let image=FaxImage {input:s,meta:m,format:f,page,limits:*l,scratch,work};
+    proof {if capture {
+        let g=fax_geometry(f);
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(f.w as int-1,f.w as int,0,f.w as int-1);
+        strip_rows_value(g,0);
+        assert(strip_base(g,0)==0 && strip_rows(g,0)==f.h);
+        assert(strip_rows(g,0)*g.width*g.channels==f.output) by(nonlinear_arith)
+            requires strip_rows(g,0)==f.h,g.width==f.w,g.channels==1,f.output==f.w as int*f.h;
+        assert forall|i:int| 0<=i<f.output implies shade(f,#[trigger] pixels@[i])==image.decoded_byte(i) by {
+            strip_span_mapping(g,0,i);
+            assert(g.segment(i)==0 && g.local(i)==i);
+        }
+    }}
+    Ok((image,capture))
 }
 proof fn covers(f:jf::Format,k:int)
     requires f.valid(),0<=k<f.output,

@@ -8,6 +8,14 @@ with opaque or alpha-bearing RGB/RGBA output. This replaces the C reader's
 single-entropy-group limitation. The original whole-image Rust/CLI profile in
 [webp.md](webp.md) retains its existing acceptance theorem and narrower scope.
 
+For VP8L, `native_webp::prepare_lossless` returns the entropy group count and
+retains shared borrows of the compressed source and the checked transform and
+group-map storage. The C adapter can allocate the exact tables and then call
+`LosslessPlan::decode`. The two calls charge the same fees as
+`required_groups` followed by standalone `decode`. In VP8 rendering, four
+adjacent luma samples share vertical chroma sums. Each output channel still
+rounds once at its original position. [Reader performance](one-pass-reader.md)
+
 ## Supported bitstreams
 
 The VP8L engine implements all 14 predictors, signed cross-color prediction,

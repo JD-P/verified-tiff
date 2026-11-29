@@ -15,8 +15,14 @@ CHANGES=[
 ('stored-source','deflate.rs','copy_byte_run(s,self.bits.at,out,base,n,false);','copy_byte_run(s,if self.bits.at>0{self.bits.at-1}else{0},out,base,n,false);','deflate','Cursor::copy_run'),
 ('stored-advance','deflate.rs','if self.mode==1{self.bits.at=self.bits.at+n;}','if self.mode==1{self.bits.at=self.bits.at;}','deflate','Cursor::copy_run'),
 ('fax-inversion','fax_tiff.rs','copy_strip(g,k,pixels,output,f.photo==0);','copy_strip(g,k,pixels,output,f.photo!=0);','fax_tiff','scatter_segment'),
+('fax-capture-charge','reader.rs','spend(budget,fax.decode_work_limit())?;','spend(budget,0)?;','reader','read_native_fax_strip'),
+('fax-capture-pixels','fax_segment.rs','let capture=p.pixels<=pixels.len();','let capture=false;','fax_segment','validate'),
+('fax-vertical-mode','fax_row.rs','if v==1 {return Ok((0,p));}','if v==1 {return Ok((1,p));}','fax_row','read_mode'),
+('lerc-packed-nine','lerc_bits.rs','data[k+j]=value;','data[k+j]=value^1u32;','lerc_bits','unpack_bytes'),
+('lerc-fletcher-weight','lerc_checksum.rs','b=reduce(b+4*a+4*x+3*y+2*z+t);','b=reduce(b+4*a+4*x+3*y+z+t);','lerc_checksum','compute'),
 ('jpeg-strip-inversion','jpeg_tiff.rs','copy_strip(g,k,pixels,output,false);','copy_strip(g,k,pixels,output,true);','jpeg_tiff','scatter_segment'),
 ('fax-bit-order','fax_bits.rs','let n=if b.lsb!=0 {b.pos%8} else {7-b.pos%8};','let n=if b.lsb==0 {b.pos%8} else {7-b.pos%8};','fax_bits','bit'),
+('webp-plan-budget','native_webp.rs','let fee=prepare_cost(self.input.len(),w,h)?;spend(budget,fee)?;','let fee=prepare_cost(self.input.len(),w,h)?;spend(budget,0)?;','native_webp','LosslessPlan::decode'),
 ('webp-order','huffman_prefix.rs','symbols[slot] = i as u16;','symbols[slot] = 0;','huffman_prefix','order'),
 ('webp-unused-count','webp_huffman.rs','counts[0]=counts[0]+2328-alphabet;','counts[0]=counts[0];','webp_huffman','Huff::build'),
 ('webp-lookahead','webp_huffman.rs','let bit=(look>>(n-1))&1;','let bit=(look>>(n-1))&0;','webp_huffman','Huff::read_window'),
@@ -83,9 +89,9 @@ def main():
  parser=argparse.ArgumentParser();parser.add_argument('--only',action='append',default=[]);parser.add_argument('--check-targets',action='store_true')
  parser.add_argument('--resume',action='store_true',default=os.environ.get('VTIFF_REJECT_RESUME')=='1');parser.add_argument('--jobs',type=int,default=int(os.environ.get('VTIFF_REJECT_JOBS','1')));args=parser.parse_args()
  assert 1<=args.jobs<=4
- assert len(CHANGES)==45
+ assert len(CHANGES)==51
  selected=[c for c in CHANGES if not args.only or c[0] in args.only]
- assert len(selected)==len(args.only) if args.only else len(selected)==45
+ assert len(selected)==len(args.only) if args.only else len(selected)==len(CHANGES)
  for c in selected:mutated(c)
  if args.check_targets:print(f'{len(selected)} unique semantic mutation targets');return
  initial=hashes();results=[];receipt=ROOT/'target/run-optimization-gates.json'
@@ -104,7 +110,7 @@ def main():
   ordered=sorted(results,key=lambda r:next(i for i,c in enumerate(CHANGES) if c[0]==r['name']))
   temp=receipt.with_suffix('.tmp')
   with temp.open('w') as out:
-   out.write(json.dumps({'core_sources_sha256':initial,'inputs_sha256':inputs,'results':ordered,'complete':len(ordered)==45},indent=2)+'\n');out.flush();os.fsync(out.fileno())
+   out.write(json.dumps({'core_sources_sha256':initial,'inputs_sha256':inputs,'results':ordered,'complete':len(ordered)==len(CHANGES)},indent=2)+'\n');out.flush();os.fsync(out.fileno())
   temp.replace(receipt)
   fd=os.open(receipt.parent,os.O_RDONLY)
   try:os.fsync(fd)

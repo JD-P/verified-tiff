@@ -9,12 +9,6 @@ pub(super) open spec fn mode_value(code:usize,n:usize) -> i8 {
     else if n==7 && code==3 {3} else if n==7 && code==2 {(-3) as i8}
     else if n==4 && code==1 {8} else if n==3 && code==1 {9} else {127}
 }
-fn value(code:usize,n:usize) -> (r:i8) ensures r==mode_value(code,n), {
-    if n==1 && code==1 {0} else if n==3 && code==3 {1} else if n==3 && code==2 {(-1) as i8}
-    else if n==6 && code==3 {2} else if n==6 && code==2 {(-2) as i8}
-    else if n==7 && code==3 {3} else if n==7 && code==2 {(-3) as i8}
-    else if n==4 && code==1 {8} else if n==3 && code==1 {9} else {127}
-}
 #[verifier::opaque]
 pub(super) open spec fn mode(s:Seq<u8>,b:Bits,code:usize,n:usize,fuel:nat) -> Option<(i8,Bits)> decreases fuel {
     if fuel==0 {None} else {let a=fb::one(s,b);if a.is_none() {None} else {
@@ -27,17 +21,32 @@ fn read_mode(s:&[u8],b:Bits) -> (r:Result<(i8,Bits),Error>)
     ensures r.is_ok()==mode(s@,b,0,0,7).is_some(),r.is_ok() ==> r.unwrap()==mode(s@,b,0,0,7).unwrap(),
         r.is_ok() ==> r.unwrap().1.valid(s@) && r.unwrap().1.end==b.end && r.unwrap().1.lsb==b.lsb && b.pos<r.unwrap().1.pos && -3<=r.unwrap().0<=9,
 {
-    let mut code=0usize;let mut n=0usize;let mut q=b;let ghost result=mode(s@,b,0,0,7);
-    while n<7
-        invariant n<=7,code<crate::deflate_bits::pow(n as int),q.valid(s@),q.end==b.end,q.lsb==b.lsb,b.pos<=q.pos,
-            result==mode(s@,b,0,0,7),result==mode(s@,q,code,n,(7-n) as nat),
-        decreases 7-n,
-    {
-        reveal_with_fuel(mode,1);let (v,p)=fb::bit(s,q)?;
-        proof {crate::deflate_bits::pow_bound(n as int);}
-        code=2*code+v;n=n+1;let k=value(code,n);if k!=127 {return Ok((k,p));}q=p;
+    // T.4/T.6 has only nine 2D modes. Follow their fixed prefix tree without
+    // looking past a short code or fetching any bits beyond the segment.
+    let ghost result=mode(s@,b,0,0,7);
+    reveal_with_fuel(mode,1);
+    let (v,p)=fb::bit(s,b)?;
+    if v==1 {return Ok((0,p));}
+    assert(result==mode(s@,p,0,1,6));
+    let (a,p)=fb::bit(s,p)?;
+    assert(result==mode(s@,p,a,2,5));
+    let (v,p)=fb::bit(s,p)?;
+    if a==1 {return Ok((if v==1 {1} else {-1},p));}
+    if v==1 {return Ok((9,p));}
+    assert(result==mode(s@,p,0,3,4));
+    let (v,p)=fb::bit(s,p)?;
+    if v==1 {return Ok((8,p));}
+    assert(result==mode(s@,p,0,4,3));
+    let (a,p)=fb::bit(s,p)?;
+    assert(result==mode(s@,p,a,5,2));
+    let (v,p)=fb::bit(s,p)?;
+    if a==1 {return Ok((if v==1 {2} else {-2},p));}
+    assert(result==mode(s@,p,v,6,1));
+    let (sign,p)=fb::bit(s,p)?;
+    if v==1 {Ok((if sign==1 {3} else {-3},p))} else {
+        proof {reveal_with_fuel(mode,1);assert(mode(s@,p,sign,7,0).is_none());}
+        Err(Error::Invalid)
     }
-    reveal_with_fuel(mode,1);Err(Error::Invalid)
 }
 pub(super) open spec fn ref_at(reference:Seq<u32>,i:usize,w:usize) -> usize {
     if i==0 {0} else if i<=reference.len() {reference[i as int-1] as usize} else {w}

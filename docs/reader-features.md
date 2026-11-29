@@ -44,16 +44,24 @@ page. Generated strip-chop arrays also remain implicit. Pointer-returning
 `TIFFGetField` array getters materialize the full requested array, subject to the
 normal limits; allocation failure leaves the caller pointer unchanged.
 
-Uncompressed ranges seek directly to the requested rows. Large PackBits, LZW
-and Deflate strips/tiles use a 64 KiB input window and fixed codec state rather
-than encoded/decoded segment-sized allocations for partial requests. A complete
-validation pass checks expansion, strict endings and the Deflate checksum before
-exposing requested rows; a second, resumable pass supplies those rows. Sequential
-reads retain progress; backward access or switching segments resets it. A full
-native Deflate segment request already requires a private segment-sized result
-buffer: it now decodes into that buffer and validates the ending/checksum once,
-then returns it. Failures still leave application storage unchanged. Conservative
-validation-plus-replay quota reservations remain unchanged.
+Uncompressed reads seek directly to the requested rows. The bounded streaming
+path for PackBits, LZW and Deflate uses a 64 KiB input window and fixed codec
+state. On the first read of a segment it captures the requested rows in private
+storage and checks the rest of the stream, including the Deflate checksum.
+The C caller receives the rows after the ending and sample transform succeed.
+A subsequent forward read opens one replay cursor using the quota already
+reserved. Further forward reads resume that cursor. Backward access starts a
+fresh validation. A complete read finishes in the first pass. Optional staging
+and the small-segment cache can serve later reads directly from checked bytes.
+When the first requested scanline starts a Deflate segment with up to 256 KiB
+of decoded samples, the reader can retain the segment if the live limits admit
+the buffer, its sample transform, input window and codec state. Subsequent
+scanlines can use that checked storage in any order. The first read reserves
+the original two stream quotas. Larger segments use bounded replay.
+For RGBA crops, consecutive native rows from one compressed segment can share
+one range request. The grouped rows are limited to 1 MiB and admitted against
+the handle's available memory, including the input window, codec state and
+sample-transform scratch. Tighter memory limits retain individual row reads.
 
 Native scanline reads and encoded-strip/tile prefixes allocate requested rows
 rather than the complete segment. Raw prefix reads fetch only the requested

@@ -8,8 +8,8 @@ changes={
  'rounding':('vp8_transform','rounded_rows','verified_tiff_simd::shift3(h[0])','verified_tiff_simd::shift3(h[1])'),
  'color-rounding':('vp8_color','rgb4','mul_shift8(y,19077)','mul_shift8(y,19076)'),
  'color-order':('vp8_color','rgb4','[red[0],green[0],blue[0],255]','[blue[0],green[0],red[0],255]'),
- 'color-position':('vp8_color','pixels4','yy[j]=at(p,0,pw,ph,x+j,y);','yy[j]=at(p,0,pw,ph,x,y);'),
- 'color-tail':('native_vp8','render_rgba','&& w-i%w>=4','&& true'),
+ 'color-position':('vp8_color','pixels4','at(p,0,pw,ph,x+1,y)','at(p,0,pw,ph,x,y)'),
+ 'color-tail':('native_vp8','render_row','&& w-x>=4','&& true'),
  'lane-range':('vp8_transform','pass4','0<=limit<=200000,0<=bias<=4','0<=limit<=4000000,0<=bias<=4'),
 }
 parser=argparse.ArgumentParser();parser.add_argument('--only',action='append',default=[]);args=parser.parse_args()
@@ -27,12 +27,11 @@ for name,(module,function,before,after) in changes.items():
   s=s.replace('pub(super) fn pixels4(', '#[verifier::spinoff_prover]\npub(super) fn pixels4(')
   # A valid 4x2 YUV420 image with distinct Y samples supplies a concrete
   # counterexample. Keep the original sample postcondition and coordinate
-  # mutation; constrain both the entry and loop's otherwise generic geometry.
-  concrete='w==4,h==2,pw==4,ph==2,k==0,p@==seq![16u8,32,48,64,80,96,112,128,128,128,128,128],'
+  # mutation and constrain the entry geometry.
+  concrete='w==4,h==2,pw==4,ph==2,k==0,x==0,y==0,p@==seq![16u8,32,48,64,80,96,112,128,128,128,128,128],'
   entry='    requires 1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,\n'
   assert s.count(entry)==1
   s=s.replace(entry, '    requires '+concrete+'\n        '+entry.strip().removeprefix('requires ')+'\n')
-  s=s.replace('        invariant j<=4,1<=w<=16383,', '        invariant '+concrete+'\n            j<=4,1<=w<=16383,')
  p.write_text(s)
  log=root/'target'/('reject-webp-simd-'+name+'.log')
  with log.open('w') as f:

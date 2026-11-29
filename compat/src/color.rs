@@ -41,7 +41,9 @@ impl Handle {
             let mut band=None;let mut band_index=usize::MAX;
             let needed=product(row,self.meta.segment_rows(k)?)?;
             let complete=left==bx*bw&&rr==width.min((bx+1)*bw)&&top==by*bh&&bb==height.min((by+1)*bh);
-            let full=if photo!=6&&planar==1&&complete&&self.rgba_full_segment(k,needed,row,bb-top,&mut budget)?{Some(self.native_range(k,0,needed,&mut budget)?)}else{None};
+            let staged=if photo!=6 && planar==1 {
+                self.rgba_rows(k,needed,row,top-by*bh,bb-top,complete,&mut budget)?
+            } else {None};
             for yy in top..bb{
                 let ly=yy-by*bh;
                 let mut words=Buf::new(if photo==6||planar==1{0}else{product(rr-left,ch)?},&self.source.mem)?;
@@ -53,7 +55,7 @@ impl Handle {
                         band=Some(self.native_range(k,index*bytes,bytes,&mut budget)?);band_index=index;
                     }
                 }else if planar==1{
-                    if full.is_none(){direct=Some(self.native_range(k,ly*row,row,&mut budget)?);}
+                    if staged.is_none(){direct=Some(self.native_range(k,ly*row,row,&mut budget)?);}
                 }else{
                     for _ in 0..product(rr-left,ch)?{words.push(0u16)?;}
                     for plane in 0..if planar==2{ch}else{1}{
@@ -66,7 +68,9 @@ impl Handle {
                 }
                 let count=rr-left;
                 let (span,_)=geometry::crop_span(w,h,right-x,bottom-y,left-x,yy-y,count,fx,fy).map_err(err)?;
-                let data=if let Some(data)=&full{Some(&data[ly*row..ly*row+row])}else{direct.as_ref().map(|data|&**data)};
+                let data=if let Some(data)=&staged {
+                    let start=(yy-top)*row;Some(&data[start..start+row])
+                } else {direct.as_deref()};
                 if photo!=6 && planar==1 && bits==8{
                     if let Some(data)=data{
                         let source=&data[(left-bx*bw)*ch..(rr-bx*bw)*ch];

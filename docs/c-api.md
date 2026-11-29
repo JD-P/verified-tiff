@@ -51,7 +51,8 @@ only after a successful open. `TIFFClose` closes the descriptor or invokes
 the client close callback. `TIFFCleanup` releases the handle without closing
 its source. Failed opens retain caller-owned resources. Client read/seek/size
 callbacks are required; short positive reads work. File reads use `pread`.
-The input is no longer snapshotted; its backing source must remain available.
+The reader fetches bytes on demand. Its backing source must remain available,
+and cached or replayed reads rely on the same offsets returning the same bytes.
 
 Default file size is PTRDIFF_MAX, with seekable reads and no full-file snapshot.
 Output/scratch buffers and single allocations default to 256 MiB, total live

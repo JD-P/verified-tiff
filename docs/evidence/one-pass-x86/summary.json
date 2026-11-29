@@ -1,0 +1,163 @@
+{
+  "baseline": "aeea735350f0e212c60e36e6baa3dcc8b10c3a57",
+  "benchmark_sha256": "b471e50d29dbed81c22c597a7aaa425a5763b65a967683a54d04ddbeb2a3c342",
+  "main_decode": {
+    "count": 95,
+    "before_over_c": 2.15079338165735,
+    "after_over_c": 1.9554791737500528,
+    "speedup": 1.099880484808611,
+    "at_or_faster_than_c": 11
+  },
+  "all_decode": {
+    "count": 106,
+    "before_over_c": 2.1665167561437246,
+    "after_over_c": 1.9426916484171062,
+    "speedup": 1.1152139135971424,
+    "at_or_faster_than_c": 11
+  },
+  "all_workloads": {
+    "count": 116,
+    "before_over_c": 1.9293669105430133,
+    "after_over_c": 1.7516967887956347,
+    "speedup": 1.1014274404587647,
+    "at_or_faster_than_c": 17
+  },
+  "baseline_output_matches": 116,
+  "exact_c": 114,
+  "max_channel_error": 1,
+  "proof_obligations": 2014,
+  "negative_checks": 179,
+  "families": {
+    "fax": {
+      "count": 6,
+      "before_over_c": 4.589450422642186,
+      "after_over_c": 3.3687322705768703,
+      "speedup": 1.3623672212622222,
+      "at_or_faster_than_c": 0
+    },
+    "lerc": {
+      "count": 7,
+      "before_over_c": 4.17524306588507,
+      "after_over_c": 3.2106982083088123,
+      "speedup": 1.3004159204624586,
+      "at_or_faster_than_c": 0
+    },
+    "webp-lossy": {
+      "count": 12,
+      "before_over_c": 4.789571842514247,
+      "after_over_c": 4.531518602271348,
+      "speedup": 1.05694630495692,
+      "at_or_faster_than_c": 0
+    },
+    "webp-lossless": {
+      "count": 12,
+      "before_over_c": 2.6755097478218435,
+      "after_over_c": 2.5547511201047706,
+      "speedup": 1.0472682551215091,
+      "at_or_faster_than_c": 0
+    }
+  },
+  "runtime": {
+    "upstream": {
+      "sha256": "15c2be2672e57284b455e95cec2149aeb74e455b7e26687297dbe1fa38824edf"
+    },
+    "core-tests": {
+      "sha256": "2f73b675361f7da1f81f6f22dff2cb286844730342a771eeef263f926554eaa7",
+      "python_tests": 98,
+      "rust_tests": 87
+    },
+    "compat-tests": {
+      "sha256": "973b4b1b9116c0040aeb3ffc529b6c99fa679ba0aa9bf8af13496d5651bd2925",
+      "python_tests": 73
+    },
+    "asan-tests": {
+      "sha256": "4aa2e48c668fe70075fb38633ffee779ea2d3e277f50f1a40efb45d251f429bb",
+      "python_tests": 73
+    },
+    "fuzz": {
+      "sha256": "ee7e7f8a60136d77baa4e15e7c0f08d80b907808d38edfe57c6c9a80ddc613cc"
+    },
+    "corpus": {
+      "sha256": "4bb30fdd8127493fe02f52b2b259f07fe498e0b3e2440bb50b5ca5340a0b59d0"
+    },
+    "pillow": {
+      "sha256": "85127ff8ff66d7147c7c3884803183a01e6007da6eec5de50bff3b1d44c16a2d"
+    },
+    "coverage": {
+      "sha256": "abf8452f39d0ac7972402f6e55f24cbf1dfbb276e8db90f20e8db7c961d1f66d"
+    },
+    "scalar": {
+      "sha256": "28ce6b41f6f218a44f07e70b924871d2574ac8c634fb2ffa489a85aa2de0f102",
+      "rust_tests": 6
+    },
+    "partial-test": {
+      "sha256": "6baa9b94c5a3878ec41d1392028d6b005a3969a10889f11e3dc54ee01a917dc2",
+      "python_tests": 2
+    },
+    "targeted": {
+      "sha256": "5e2fb410b9401bc1420b24d8bca4885f05e19519082a5c26a3d156d2fe64be9b",
+      "rust_tests": 8
+    },
+    "workspace": {
+      "sha256": "ddd931ba1a7b4784155de171e98a20b1c420f542d83bd65b45897ebae48481f6",
+      "rust_tests": 87
+    }
+  },
+  "rechecks": [
+    {
+      "case": "noise-lzw",
+      "mode": "native",
+      "group": "main",
+      "suite_speedup": 0.7891559870702188,
+      "median_ms": {
+        "before": 8.45473178,
+        "after": 7.35132891
+      },
+      "speedup": 1.1500957015403082
+    },
+    {
+      "case": "jpeg-texture",
+      "mode": "native",
+      "group": "main",
+      "suite_speedup": 0.8494614071400256,
+      "median_ms": {
+        "before": 92.248961,
+        "after": 86.03002070000001
+      },
+      "speedup": 1.0722880251498066
+    },
+    {
+      "case": "cmyk-deflate",
+      "mode": "rgba",
+      "group": "main",
+      "suite_speedup": 0.7183872004510365,
+      "median_ms": {
+        "before": 9.82656523,
+        "after": 9.538384820000001
+      },
+      "speedup": 1.0302127053414478
+    },
+    {
+      "case": "many-strips",
+      "mode": "open-lazy",
+      "group": "main",
+      "suite_speedup": 0.8548620251425024,
+      "median_ms": {
+        "before": 0.00234773054,
+        "after": 0.00231663843
+      },
+      "speedup": 1.013421218260633
+    },
+    {
+      "case": "webp-lossy-odd",
+      "mode": "rgba",
+      "group": "main",
+      "suite_speedup": 0.8746242464839188,
+      "median_ms": {
+        "before": 3.66944052,
+        "after": 3.46616403
+      },
+      "speedup": 1.0586459521940168
+    }
+  ]
+}

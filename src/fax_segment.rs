@@ -59,15 +59,29 @@ pub(super) fn read(s:&[u8],f:Format,k:usize,l:&Limits) -> (r:Result<Plan,Error>)
 pub(super) open spec fn accepted(s:Seq<u8>,f:Format,k:int,l:Limits) -> bool {
     let p=plan(s,f,k,l);p.is_some() && fc::finish(s,p.unwrap().config,f.bw,fc::initial(p.unwrap().bits,f.bw),p.unwrap().rows as nat).is_some()
 }
-pub(super) fn validate(s:&[u8],f:Format,k:usize,l:&Limits,budget:&mut Budget) -> (r:Result<Plan,Error>)
-    requires f.valid(),k<f.segments,s.len()<=l.max_input,
+/// Decode into private storage during validation when it can hold this segment.
+pub(super) fn validate(s:&[u8],f:Format,k:usize,l:&Limits,budget:&mut Budget,pixels:&mut[u8]) -> (r:Result<Plan,Error>)
+    requires f.valid(), k<f.segments, s.len()<=l.max_input,
     ensures final(budget).remaining<=old(budget).remaining,
         old(budget).remaining as int-final(budget).remaining<=64*(l.max_input as int)+68*(l.max_output as int)+1,
+        r.is_ok()==(accepted(s@,f,k as int,*l) && plan(s@,f,k as int,*l).unwrap().work<=old(budget).remaining),
+        final(budget).remaining as int==old(budget).remaining as int-
+            (if plan(s@,f,k as int,*l).is_some() && plan(s@,f,k as int,*l).unwrap().work<=old(budget).remaining
+                {plan(s@,f,k as int,*l).unwrap().work as int} else {0int}),
         accepted(s@,f,k as int,*l) && old(budget).remaining as int>=64*(l.max_input as int)+68*(l.max_output as int)+1 ==> r.is_ok(),
-        r.is_ok() ==> accepted(s@,f,k as int,*l) && r.unwrap()==plan(s@,f,k as int,*l).unwrap() && r.unwrap().valid(s@,f,k as int,*l),
+        r.is_ok() ==> r.unwrap()==plan(s@,f,k as int,*l).unwrap() && r.unwrap().valid(s@,f,k as int,*l),
+        final(pixels).len()==old(pixels).len(),
+        r.is_ok() && r.unwrap().pixels<=old(pixels).len() ==> forall|i:int| 0<=i<r.unwrap().pixels
+            ==> #[trigger] final(pixels)@[i]==byte(s@,f,k as int,*l,i),
+        forall|i:int| f.bw as int*rows(f,k as int)<=i<old(pixels).len() ==> final(pixels)@[i]==old(pixels)@[i],
+        forall|i:int| 0<=i<old(pixels).len() &&
+            (plan(s@,f,k as int,*l).is_none() || i>=plan(s@,f,k as int,*l).unwrap().pixels) ==> final(pixels)@[i]==old(pixels)@[i],
 {
-    let p=read(s,f,k,l)?;spend(budget,p.work)?;let mut empty=[0u8;0];
-    fc::process(s,p.config,f.bw,p.rows,p.bits,&mut empty,false)?;Ok(p)
+    let p=read(s,f,k,l)?;
+    spend(budget,p.work)?;
+    let capture=p.pixels<=pixels.len();
+    fc::process(s,p.config,f.bw,p.rows,p.bits,pixels,capture)?;
+    Ok(p)
 }
 pub(super) fn decode(s:&[u8],f:Format,k:usize,l:&Limits,output:&mut [u8]) -> (r:Result<(),Error>)
     requires f.valid(),k<f.segments,accepted(s@,f,k as int,*l),old(output).len()>=plan(s@,f,k as int,*l).unwrap().pixels,

@@ -305,7 +305,14 @@ WebP lookup's equality to the original rank model, short-code and bit-cursor
 refinements, Deflate byte transitions and two-unit streaming charge, recorded
 LZW phrase positions and exact copy frames, JPEG capture/ending/atomic-output
 contracts, and span placement's equality to one-pixel crop mapping. Keep all
-45 run gates and earlier retargeted gates. Adapter changes require exact
+51 run gates and earlier retargeted gates. Adapter changes require exact
 before/after bytes including JPEG, allocation accounting and C sanitizer checks.
 This implementation uses exact-length LZW copies; do not introduce speculative
 writes beyond a phrase or `needed` without new explicit framing proofs.
+
+The fused fax, partial-strip and WebP paths are documented in
+`docs/one-pass-reader.md`. Preserve their conservative work charges, codec
+endings and private output staging. The callback regression counts payload
+bytes for a late-row read and a multirow crop, and checks that a failed read
+can be retried. A cached first scanline of a Deflate segment retains both work
+reservations and the 256 KiB staging cap.

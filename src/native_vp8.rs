@@ -109,8 +109,40 @@ pub fn decode_yuv(s:&[u8],w:usize,h:usize,pixels:&mut[u8],columns:&mut[Context],
 pub closed spec fn rgba_sample(p:Seq<u8>,w:usize,h:usize,k:usize) -> [u8;4] {
     let info=shape(w,h);crate::vp8_color::sample(p,info.width,info.height,w,h,k)
 }
+fn render_row(p:&[u8],pw:usize,ph:usize,w:usize,h:usize,y:usize,row:&mut[[u8;4]],lanes:bool)
+    requires 1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,
+        y<h,old(row).len()==w,pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),
+    ensures final(row).len()==w,forall|x:int| 0<=x<w ==> #[trigger] final(row)@[x]==
+        crate::vp8_color::sample(p@,pw,ph,w,h,(y*w+x) as usize),
+{
+    assert(y*w+w<=268435456) by(nonlinear_arith) requires y<h<=16383,w<=16383;
+    let base=y*w;
+    let mut x=0usize;
+    while lanes && w-x>=4
+        invariant x<=w,x%2==0,row.len()==w,base as int==y as int*w,base as int+w<=268435456,
+            1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,
+            y<h,pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),
+            forall|j:int| 0<=j<x ==> #[trigger] row@[j]==crate::vp8_color::sample(p@,pw,ph,w,h,(base+j) as usize),
+        decreases w-x,
+    {
+        assert(base as int+x==w as int*y+x) by(nonlinear_arith) requires base==y*w;
+        let batch=crate::vp8_color::pixels4(p,pw,ph,w,h,base+x,x,y);
+        row[x]=batch[0];row[x+1]=batch[1];row[x+2]=batch[2];row[x+3]=batch[3];x=x+4;
+    }
+    while x<w
+        invariant x<=w,row.len()==w,base as int==y as int*w,base as int+w<=268435456,
+            1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,
+            y<h,pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),
+            forall|j:int| 0<=j<x ==> #[trigger] row@[j]==crate::vp8_color::sample(p@,pw,ph,w,h,(base+j) as usize),
+        decreases w-x,
+    {
+        assert(base as int+x<w as int*h) by(nonlinear_arith) requires base==y*w,y<h,x<w,w>0;
+        row[x]=crate::vp8_color::pixel(p,pw,ph,w,h,base+x);x=x+1;
+    }
+}
 /// Crops padded YUV planes and uses centered bilinear chroma reconstruction.
 /// Alpha is initialized to 255; a separate ALPH plane may subsequently replace it.
+#[verifier::spinoff_prover]
 pub fn render_rgba(p:&[u8],w:usize,h:usize,out:&mut[[u8;4]],budget:&mut Budget) -> (res:Result<(),Error>)
     ensures final(out).len()==old(out).len(),final(budget).remaining<=old(budget).remaining,
         res.is_ok()==(dimensions(w,h) && p.len()>=shape(w,h).bytes && old(out).len()>=w as int*h && 1000*w*h<=old(budget).remaining),
@@ -124,26 +156,28 @@ pub fn render_rgba(p:&[u8],w:usize,h:usize,out:&mut[[u8;4]],budget:&mut Budget) 
     assert(n*1000==1000*w*h) by(nonlinear_arith) requires n==w*h;
     let fee=mul(n,1000)?;spend(budget,fee)?;
     assert(info.bytes==info.width as int*info.height+2*(info.width/2)*(info.height/2)) by(nonlinear_arith) requires info.bytes==info.y_len+2*info.chroma_len,info.y_len==info.width as int*info.height,info.chroma_len==(info.width/2)*(info.height/2);
-    let mut i=0usize;
-    while i<n
-        invariant dimensions(w,h),n==w*h,i<=n,info==shape(w,h),w<=info.width<=16384,h<=info.height<=16384,info.width%16==0,info.height%16==0,
+    let lanes=verified_tiff_simd::available();
+    let mut y=0usize;
+    let mut base=0usize;
+    while y<h
+        invariant y<=h,base as int==y as int*w,base<=n,n==w*h,dimensions(w,h),
+            info==shape(w,h),w<=info.width<=16384,h<=info.height<=16384,info.width%16==0,info.height%16==0,
             info.bytes==info.width as int*info.height+2*(info.width/2)*(info.height/2),p.len()>=info.bytes,out.len()==old(out).len(),out.len()>=n,
             budget.remaining as int+1000*w*h==old(budget).remaining,
-            forall|j:int|0<=j<i ==> #[trigger] out@[j]==rgba_sample(p@,w,h,j as usize),
-            forall|j:int|n<=j<out.len() ==> out@[j]==old(out)@[j],
-        decreases n-i,
+            forall|j:int| 0<=j<base ==> #[trigger] out@[j]==rgba_sample(p@,w,h,j as usize),
+            forall|j:int| n<=j<out.len() ==> out@[j]==old(out)@[j],
+        decreases h-y,
     {
-        if verified_tiff_simd::available() && w-i%w>=4 {
-            proof{
-                vstd::arithmetic::div_mod::lemma_fundamental_div_mod(i as int,w as int);
-                let q=i as int/w as int;let r=i as int%w as int;
-                assert(q<h) by(nonlinear_arith) requires i==w*q+r,r>=0,i<n,n==w*h,w>0;
-                assert(i+4<=n) by(nonlinear_arith) requires i==w*q+r,q<h,r+4<=w,n==w*h,w>0;
-            }
-            let batch=crate::vp8_color::pixels4(p,info.width,info.height,w,h,i);
-            out[i]=batch[0];out[i+1]=batch[1];out[i+2]=batch[2];out[i+3]=batch[3];i=i+4;
-        }else{out[i]=crate::vp8_color::pixel(p,info.width,info.height,w,h,i);i=i+1;}
+        assert(base as int+w<=n) by(nonlinear_arith) requires base==y*w,y<h,n==w*h,w>0;
+        let row=&mut out[base..base+w];
+        render_row(p,info.width,info.height,w,h,y,row,lanes);
+        assert forall|j:int| base<=j<base+w implies #[trigger] row@[j-base]==rgba_sample(p@,w,h,j as usize) by {
+            assert(y*w+(j-base)==j);
+        }
+        assert(base as int+w==(y as int+1)*w) by(nonlinear_arith) requires base==y*w;
+        base=base+w;y=y+1;
     }
+    assert(base==n) by(nonlinear_arith) requires y==h,base==y*w,n==w*h;
     Ok(())
 }
 

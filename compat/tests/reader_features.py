@@ -115,6 +115,26 @@ class ReaderFeatures(unittest.TestCase):
             data=image(rows,w,codec=codec)
             self.assertEqual(self.run_reader('stream',data),b''.join(rows),(codec,random_data))
             self.check_native(data,b''.join(rows))
+    def test_partial_capture_reads_payload_once_and_retries_on_callback_failure(self):
+        width,height=1024,384
+        rng=random.Random(7343)
+        rows=[rng.randbytes(width) for _ in range(height)]
+        y=3*height//4
+        expected=b''.join(rows[i] for i in [y,y+1,y+3,y-2,height-1])
+        expected+=b''.join(row[7:30] for row in rows[y:y+9])
+        for codec in [32773,5,8]:
+            with self.subTest(codec=codec):
+                self.assertEqual(self.run_reader('capture',image(rows,width,codec=codec),oracle=False),expected)
+
+    def test_medium_deflate_scanlines_reuse_checked_segment(self):
+        width,height=1024,160
+        rng=random.Random(2116)
+        rows=[rng.randbytes(width) for _ in range(height)]
+        expected=b''.join(rows[y] for y in [0,1,height-1,0])
+        data=image(rows,width,codec=8)
+        self.assertEqual(self.run_reader('scancache',data,oracle=False),expected)
+        self.assertEqual(self.run_reader('scancache',data,'short',oracle=False),b'\xa5'*width)
+
     def test_large_color_crops(self):
         for photo,ch,codec in itertools.product([2,5,8],[0],[1,8]):
             ch=4 if photo==5 else 3;w,h=1024,384

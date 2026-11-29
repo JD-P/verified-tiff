@@ -44,7 +44,8 @@ impl Handle {
         let mut mask=Buf::zeros(mask_len,self.limits.max_output,mem)?;
         let mut out=Buf::zeros(needed,self.limits.max_output,mem)?;let bytes=m.bits/8;let mut at=0usize;
         for band in 0..bands{
-            let data=&source[at..];let info=native_lerc::inspect(data).map_err(err)?;
+            let data=&source[at..];
+            let info=if band==0 {first} else {native_lerc::inspect(data).map_err(err)?};
             if info.width!=m.bw || info.height!=rows || info.depth!=depth || info.datatype!=kind || info.samples!=count{
                 return Err((INVALID,"LERC header does not match TIFF segment"));
             }

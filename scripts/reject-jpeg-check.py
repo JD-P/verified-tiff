@@ -12,7 +12,7 @@ for name,module,function,replacement in [
   if path.name!='main.rs':shutil.copyfile(path,dest/path.name)
  path=dest/module;source=path.read_text()
  if name=='jpeg-raster':
-  source=source.replace('Ok(i)=>Ok(Raster {inner:Kind::Jpeg(i)})','Ok(_)=>Err(Error::Unsupported)');path.write_text(source);continue
+  source=source.replace('Ok(i)=>Ok((Raster {inner:Kind::Jpeg(i)},false))','Ok(_)=>Err(Error::Unsupported)');path.write_text(source);continue
  start=source.index('fn '+function);body=source.index('\n{',start);depth=0
  for end in range(body+1,len(source)):
   if source[end]=='{':depth+=1

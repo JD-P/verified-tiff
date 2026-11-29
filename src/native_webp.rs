@@ -66,8 +66,50 @@ pub(super) open spec fn prepared(s:Seq<u8>,w:usize,h:usize) -> Option<prep::Mode
 pub closed spec fn group_requirement(s:Seq<u8>,w:usize,h:usize) -> Option<usize> {
     let p=prepared(s,w,h);if p.is_none(){None}else{Some(p.unwrap().groups)}
 }
-/// This planning pass decodes only small auxiliary images. It does not allocate
-/// entropy tables. The following decode revalidates caller-modifiable scratch.
+/// Checked transform and entropy-map metadata. Borrowing both the input and
+/// the prepared scratch prevents a caller from changing either between phases.
+pub struct LosslessPlan<'a,'b> {
+    input:&'a[u8],area:&'b[Pixel],width:usize,height:usize,plan:prep::Prepared,
+}
+impl<'a,'b> LosslessPlan<'a,'b> {
+    pub closed spec fn matches(&self,s:Seq<u8>,w:usize,h:usize) -> bool {
+        self.input@==s && self.width==w && self.height==h && dimensions(w,h) &&
+        self.area.len()==storage(w,h) && self.plan.valid(s,w,h,self.area.len()) &&
+        prepared(s,w,h)==Some(self.plan.model(self.area@))
+    }
+    pub closed spec fn valid(&self) -> bool {self.matches(self.input@,self.width,self.height)}
+    pub closed spec fn group_count(&self) -> usize {self.plan.groups}
+    pub closed spec fn pixels(&self) -> int {self.width as int*self.height}
+    pub closed spec fn decoded_pixels(&self) -> Option<Seq<Pixel>> {decoded(self.input@,self.width,self.height)}
+    pub closed spec fn decode_fee(&self) -> int {work(self.input@,self.width,self.height)}
+    pub fn groups(&self) -> (n:usize)
+        requires self.valid(),
+        ensures n==self.group_count(),1<=n<=65536,
+    {reveal(group_requirement);self.plan.groups}
+}
+
+/// Check and retain the auxiliary images while the caller allocates entropy groups.
+pub fn prepare_lossless<'a,'b>(s:&'a[u8],w:usize,h:usize,scratch:&'b mut[Pixel],budget:&mut Budget)
+    -> (r:Result<LosslessPlan<'a,'b>,Error>)
+    ensures final(scratch).len()==old(scratch).len(),final(budget).remaining<=old(budget).remaining,
+        r.is_ok()==(dimensions(w,h) && old(scratch).len()>=storage(w,h) && group_requirement(s@,w,h).is_some()
+            && preparation_fee(s.len() as int,w as int*h)<=old(budget).remaining),
+        r.is_ok() ==> r.unwrap().matches(s@,w,h) && r.unwrap().valid(),
+        r.is_ok() ==> final(budget).remaining as int+preparation_fee(s.len() as int,w as int*h)==old(budget).remaining,
+        forall|i:int| storage(w,h)<=i<old(scratch).len() ==> final(scratch)@[i]==old(scratch)@[i],
+{
+    reveal(group_requirement);
+    let cap=scratch_len(w,h)?;
+    if scratch.len()<cap{return Err(Error::OutputTooSmall);}
+    let fee=prepare_cost(s.len(),w,h)?;spend(budget,fee)?;
+    let frame=riff::inspect(s,w,h)?;if frame.kind!=1{return Err(Error::Unsupported);}
+    let bits=crate::deflate_bits::Bits {at:frame.at,bit:0,end:frame.end};
+    let (area,_)=scratch.split_at_mut(cap);
+    let plan=prep::prepare(s,bits,w,h,area)?;
+    Ok(LosslessPlan{input:s,area,width:w,height:h,plan})
+}
+
+/// Query workspace size without retaining the checked scratch.
 pub fn required_groups(s:&[u8],w:usize,h:usize,scratch:&mut[Pixel],budget:&mut Budget) -> (r:Result<usize,Error>)
     ensures final(scratch).len()==old(scratch).len(),final(budget).remaining<=old(budget).remaining,
         r.is_ok()==(dimensions(w,h) && old(scratch).len()>=storage(w,h) && group_requirement(s@,w,h).is_some() && preparation_fee(s.len() as int,w as int*h)<=old(budget).remaining),
@@ -75,12 +117,8 @@ pub fn required_groups(s:&[u8],w:usize,h:usize,scratch:&mut[Pixel],budget:&mut B
         r.is_ok() ==> final(budget).remaining as int+preparation_fee(s.len() as int,w as int*h)==old(budget).remaining,
         forall|i:int|storage(w,h)<=i<old(scratch).len() ==> final(scratch)@[i]==old(scratch)@[i],
 {
-    reveal(group_requirement);let cap=scratch_len(w,h)?;
-    if scratch.len()<cap{return Err(Error::OutputTooSmall);}
-    let fee=prepare_cost(s.len(),w,h)?;spend(budget,fee)?;
-    let f=riff::inspect(s,w,h)?;if f.kind!=1{return Err(Error::Unsupported);}
-    let bits=crate::deflate_bits::Bits {at:f.at,bit:0,end:f.end};let (data,_)=scratch.split_at_mut(cap);
-    let p=prep::prepare(s,bits,w,h,data)?;Ok(p.groups)
+    let plan=prepare_lossless(s,w,h,scratch,budget)?;
+    Ok(plan.groups())
 }
 pub closed spec fn decoded(s:Seq<u8>,w:usize,h:usize) -> Option<Seq<Pixel>> {
     let pp=prepared(s,w,h);
@@ -116,33 +154,70 @@ pub fn decode(s:&[u8],w:usize,h:usize,tables:&mut[EntropyGroup],scratch:&mut[Pix
     assert(w*h<=268435456) by(nonlinear_arith) requires w<=16384,h<=16384;
     let total=w*h;
     if out.len()<total || scratch.len()<cap{return Err(Error::OutputTooSmall);}
-    let fee=prepare_cost(s.len(),w,h)?;spend(budget,fee)?;
-    let f=riff::inspect(s,w,h)?;if f.kind!=1{return Err(Error::Unsupported);}
-    let bits=crate::deflate_bits::Bits {at:f.at,bit:0,end:f.end};
-    let (area,_)=scratch.split_at_mut(cap);let p=prep::prepare(s,bits,w,h,area)?;
-    let ghost plan=p.model(area@);
-    if tables.len()<p.groups{return Err(Error::OutputTooSmall);}
-    let extra=render_cost(w,h,p.groups)?;spend(budget,extra)?;
-    let (groups,_)=tables.split_at_mut(p.groups);let after=prep::read_groups(s,p.bits,p.cache,p.groups,groups)?;
-    assert(groups@.take(p.groups as int) =~= groups@);
-    let (output,_)=out.split_at_mut(total);let mut i=0usize;
-    while i<total
-        invariant i<=total,output.len()==total,forall|j:int|0<=j<i ==> output@[j]==[0u8,0,0,0],
-        decreases total-i,
-    {output[i]=[0u8,0,0,0];i=i+1;}
-    let c=Config {bits:after,w:p.transforms.width,h,subtract:false,cache:p.cache};
-    assert(c.w*h<=total) by(nonlinear_arith) requires c.w<=w,total==w*h,h>0;
-    let (data,_)=area.split_at(p.used);let (_,meta)=data.split_at(p.meta_start);
-    assert(data@ =~= plan.data);
-    assert(meta@ =~= plan.data.subrange(plan.meta_start as int,plan.meta_start as int+plan.meta_count));
-    assert(pix::groups(groups@)==prep::group_finish(s@,plan.bits,plan.cache,Seq::empty(),plan.groups as nat).unwrap().tables);
-    let end=pix::decode(s,c,groups,meta,p.meta_bits,output)?;
-    if end.at!=end.end && (end.bit==0 || end.end-end.at!=1){return Err(Error::Invalid);}
-    assert(output@ =~= output@.take((c.w as int*h) as int)+Seq::new((total as int-c.w as int*h) as nat,|i:int|[0u8,0,0,0]));
-    assert forall|j:int|0<=j<p.transforms.count implies p.transforms.transforms@[j].width as int*p.transforms.transforms@[j].height<=output.len() by {
-        assert(p.transforms.transforms@[j].width as int*h<=w as int*h) by(nonlinear_arith) requires p.transforms.transforms@[j].width<=w,h>0;
+    let plan=prepare_lossless(s,w,h,scratch,budget)?;
+    plan.render(tables,out,budget)
+}
+
+impl<'a,'b> LosslessPlan<'a,'b> {
+    /// Decode from the retained state. This charges the same work as decode()
+    /// after a separate required_groups() call, including its preparation fee.
+    pub fn decode(&self,tables:&mut[EntropyGroup],out:&mut[Pixel],budget:&mut Budget) -> (r:Result<(),Error>)
+        requires self.valid(),
+        ensures final(out).len()==old(out).len(),final(tables).len()==old(tables).len(),final(budget).remaining<=old(budget).remaining,
+            r.is_ok()==(old(out).len()>=self.pixels() && old(tables).len()>=self.group_count()
+                && self.decoded_pixels().is_some() && self.decode_fee()<=old(budget).remaining),
+            r.is_ok() ==> final(out)@.take(self.pixels())==self.decoded_pixels().unwrap(),
+            r.is_ok() ==> final(budget).remaining as int+self.decode_fee()==old(budget).remaining,
+            forall|i:int| self.pixels()<=i<old(out).len() ==> final(out)@[i]==old(out)@[i],
+    {
+        reveal(work);
+        let w=self.width;let h=self.height;
+        assert(w*h<=268435456) by(nonlinear_arith) requires w<=16384,h<=16384;
+        if out.len()<w*h {return Err(Error::OutputTooSmall);}
+        let fee=prepare_cost(self.input.len(),w,h)?;spend(budget,fee)?;
+        self.render(tables,out,budget)
     }
-    inverse::inverse(&p.transforms.transforms,p.transforms.count,data,output)?;
-    Ok(())
+
+    fn render(&self,tables:&mut[EntropyGroup],out:&mut[Pixel],budget:&mut Budget) -> (r:Result<(),Error>)
+        requires self.valid(),old(out).len()>=self.width as int*self.height,
+        ensures final(out).len()==old(out).len(),final(tables).len()==old(tables).len(),final(budget).remaining<=old(budget).remaining,
+            r.is_ok()==(old(tables).len()>=self.plan.groups && decoded(self.input@,self.width,self.height).is_some()
+                && rendering_fee(self.width as int*self.height,self.plan.groups as int)<=old(budget).remaining),
+            r.is_ok() ==> final(out)@.take(self.width as int*self.height)==decoded(self.input@,self.width,self.height).unwrap(),
+            r.is_ok() ==> final(budget).remaining as int+rendering_fee(self.width as int*self.height,self.plan.groups as int)==old(budget).remaining,
+            forall|i:int| self.width as int*self.height<=i<old(out).len() ==> final(out)@[i]==old(out)@[i],
+    {
+        reveal(decoded);
+        let s=self.input;let w=self.width;let h=self.height;let p=&self.plan;let area=self.area;
+        assert(w*h<=268435456) by(nonlinear_arith) requires w<=16384,h<=16384;
+        let total=w*h;
+        let ghost plan=p.model(area@);
+        if tables.len()<p.groups{return Err(Error::OutputTooSmall);}
+        let extra=render_cost(w,h,p.groups)?;spend(budget,extra)?;
+        let (groups,_)=tables.split_at_mut(p.groups);let after=prep::read_groups(s,p.bits,p.cache,p.groups,groups)?;
+        assert(groups@.take(p.groups as int) =~= groups@);
+        // pix::decode overwrites the complete coded prefix. Only the palette
+        // expansion tail needs its initial zero value for the inverse model.
+        let c=Config {bits:after,w:p.transforms.width,h,subtract:false,cache:p.cache};
+        assert(c.w*h<=total) by(nonlinear_arith) requires c.w<=w,total==w*h,h>0;
+        let coded=c.w*h;
+        let (output,_)=out.split_at_mut(total);let mut i=coded;
+        while i<total
+            invariant coded<=i<=total,output.len()==total,forall|j:int|coded<=j<i ==> output@[j]==[0u8,0,0,0],
+            decreases total-i,
+        {output[i]=[0u8,0,0,0];i=i+1;}
+        let (data,_)=area.split_at(p.used);let (_,meta)=data.split_at(p.meta_start);
+        assert(data@ =~= plan.data);
+        assert(meta@ =~= plan.data.subrange(plan.meta_start as int,plan.meta_start as int+plan.meta_count));
+        assert(pix::groups(groups@)==prep::group_finish(s@,plan.bits,plan.cache,Seq::empty(),plan.groups as nat).unwrap().tables);
+        let end=pix::decode(s,c,groups,meta,p.meta_bits,output)?;
+        if end.at!=end.end && (end.bit==0 || end.end-end.at!=1){return Err(Error::Invalid);}
+        assert(output@ =~= output@.take((c.w as int*h) as int)+Seq::new((total as int-c.w as int*h) as nat,|i:int|[0u8,0,0,0]));
+        assert forall|j:int|0<=j<p.transforms.count implies p.transforms.transforms@[j].width as int*p.transforms.transforms@[j].height<=output.len() by {
+            assert(p.transforms.transforms@[j].width as int*h<=w as int*h) by(nonlinear_arith) requires p.transforms.transforms@[j].width<=w,h>0;
+        }
+        inverse::inverse(&p.transforms.transforms,p.transforms.count,data,output)?;
+        Ok(())
+    }
 }
 }

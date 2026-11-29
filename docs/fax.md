@@ -97,6 +97,14 @@ are capped at their own sufficient bounds and charged for actual work.
 A particular file can succeed with substantially less than these conservative
 bounds; the CLI retains its explicit shared work limit.
 
+The C reader presents an original strip or tile as one full-width Group 3/4
+strip to `read_native_fax_strip`. That function captures native samples during
+the original validation and charges the decode fee after the ending succeeds.
+The core proves that applying the TIFF photometric polarity to these samples
+gives the ordinary decoded pixels. The adapter packs the checked native samples
+most-significant bit first and commits after success. The Rust function takes
+private scratch whose prefix may change on failure. [Reader performance](one-pass-reader.md)
+
 ## Proofs and tests
 
 The entire core verification includes the CCITT tries and bit order, exact

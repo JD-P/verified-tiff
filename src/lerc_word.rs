@@ -54,6 +54,29 @@ proof fn model(s:Seq<u8>,at:int,skip:u64,n:u64)
         assert(s[(at*8+j as int)/8]==if j<8{s[at]}else if j<16{s[at+1]}else if j<24{s[at+2]}else if j<32{s[at+3]}else{s[at+4]});
     }
 }
+// Append ghost padding to apply the five-byte model even at the physical end.
+// Every bit of the extracted field is inside the original source.
+proof fn padded_value(s:Seq<u8>,p:int,n:nat)
+    requires 0<=p,p+n<=8*s.len(),n<=9,
+    ensures zb::value(s+seq![0u8,0,0,0],p,n)==zb::value(s,p,n),
+    decreases n,
+{
+    reveal_with_fuel(zb::value,1);
+    if n>0 {padded_value(s,p,(n-1) as nat);}
+}
+pub(super) proof fn pair_field(s:Seq<u8>,at:int,skip:u64,n:u64,a:u8,b:u8)
+    requires 0<=at<s.len(),skip<=7,1<=n<=9,8*at+skip+n<=8*s.len(),a==s[at],
+        skip+n>8 ==> b==s[at+1],
+    ensures extract(word(a,b,0,0,0),skip,n) as int==zb::value(s,8*at+skip,n as nat),
+{
+    let t=s+seq![0u8,0,0,0];
+    model(t,at,skip,n);
+    padded_value(s,8*at+skip,n as nat);
+    let bb=t[at+1];let c=t[at+2];let d=t[at+3];let e=t[at+4];
+    assert(skip+n>8 ==> bb==b);
+    assert(extract(word(a,bb,c,d,e),skip,n)==extract(word(a,b,0,0,0),skip,n))
+        by(bit_vector) requires skip<=7,1<=n<=9,skip+n>8 ==> bb==b;
+}
 #[inline(always)]
 pub(super) fn read(s:&[u8],p:usize,end:usize,n:usize) -> (r:Result<u32,Error>)
     requires end<=s.len(),end<=usize::MAX/8,p<=end*8,n<=32,

@@ -8,9 +8,10 @@ This is an attempt at a formally verified replacement library for
 [libtiff](https://en.wikipedia.org/wiki/LibTIFF) written in
 [Rust](https://rust-lang.org/) and [Verus](https://www.cs.cmu.edu/~csd-phd-blog/2023/rust-verification-with-verus/).
 
-On the November 2026 x86-64 benchmark, the verified reader was 1.18× faster
-than the previous revision across 95 main decode workloads. Its geometric-mean
-decode time was 2.16× that of C libtiff. [Measurements and validation](docs/reader-performance.md)
+On the November 2026 x86-64 benchmark, the verified reader took 1.96× the time
+of C libtiff across 95 main decode workloads, down from 2.15× for the previous
+verified release on the same machine. All 116 benchmark outputs matched that
+release byte for byte. [Measurements and verification](docs/one-pass-reader.md)
 
 I have minimal experience with Rust and zero experience with Verus, so I'm left
 in the strange position of having this artifact but not really knowing if it's any
@@ -30,7 +31,7 @@ which is currently the weak point of the whole library), and implementing more o
 the libtiff API. My goal is to eventually reach full parity with the C libtiff.
 
 Performance varies by codec and operation. The October ARM and earlier x86-64
-measurements below used earlier revisions. [November x86-64 workload table](docs/evidence/reader-performance-x86/measurements.md) · [October ARM workload table](docs/evidence/run-optimization/performance-report.md)
+measurements below used earlier revisions. [November x86-64 workload table](docs/evidence/one-pass-x86/measurements.md) · [October ARM workload table](docs/evidence/run-optimization/performance-report.md)
 
 ## October 2026 ARM benchmark
 

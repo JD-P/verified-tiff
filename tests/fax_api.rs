@@ -50,3 +50,38 @@ fn concrete_fax_witnesses_are_exact() {
         image.decode_with_scratch(&mut out,&mut scratch,&mut work).unwrap();assert_eq!(&out,expected);assert_eq!(work.remaining,0);
     }
 }
+
+#[test]
+fn native_strip_matches_both_passes_at_the_exact_budget_boundary() {
+    // Each one-pixel witness stores a white run with WhiteIsZero presentation.
+    for (&(source,_),last_payload_byte) in CASES[..2].iter().zip([100,98]) {
+        let limits=Limits::conservative();
+        let initial=100_000_000;
+        let mut budget=Budget{remaining:initial};
+        let image=inspect_raster(source,0,&limits,&mut budget).unwrap();
+        let inspect_cost=initial-budget.remaining;
+        let cost=inspect_cost+image.decode_work_limit();
+        for grant in [inspect_cost-1,inspect_cost,cost-1,cost,cost+13] {
+            let mut reference=Budget{remaining:grant};
+            let old=inspect_raster(source,0,&limits,&mut reference).and_then(|fax| {
+                fax.decode_with_scratch(&mut [0u8],&mut [0u8],&mut reference)
+            });
+            let mut current=Budget{remaining:grant};
+            let mut stage=[0x5a;7];
+            let new=verified_tiff::read_native_fax_strip(source,0,&limits,&mut stage,&mut current);
+            assert_eq!(new.as_ref().map(|_|()),old.as_ref().map(|_|()));
+            assert_eq!(current.remaining,reference.remaining);
+            if new.is_ok() {assert_eq!(stage[0],0);}
+            assert_eq!(&stage[1..],&[0x5a;6]);
+        }
+        let mut short=Budget{remaining:cost};
+        assert!(matches!(verified_tiff::read_native_fax_strip(source,0,&limits,&mut [],&mut short),Err(Error::OutputTooSmall)));
+        let mut corrupt=source.to_vec();
+        corrupt[last_payload_byte]|=1;
+        let mut old=Budget{remaining:cost};let mut new=Budget{remaining:cost};let mut stage=[0x5a;7];
+        assert!(inspect_raster(&corrupt,0,&limits,&mut old).is_err());
+        assert!(verified_tiff::read_native_fax_strip(&corrupt,0,&limits,&mut stage,&mut new).is_err());
+        assert_eq!(old.remaining,new.remaining);
+        assert_eq!(&stage[1..],&[0x5a;6]);
+    }
+}

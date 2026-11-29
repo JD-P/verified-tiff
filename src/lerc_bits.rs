@@ -71,13 +71,74 @@ pub(super) closed spec fn decoded(s:Seq<u8>,start:usize) -> Option<(usize,Seq<u3
     }
 }
 pub(super) struct Array {pub at:usize,pub n:usize,pub data:[u32;256]}
+/// Dense 8-bit and 9-bit blocks have a byte-aligned group every eight samples.
+fn unpack_bytes(s:&[u8],p:Plan,data:&mut[u32;256])
+    requires p.entries==0,p.width==8 || p.width==9,p.n<=256,p.at<=p.next<=s.len(),
+        p.at as int*8+p.n*p.width<=p.next as int*8,
+    ensures forall|j:int| 0<=j<p.n ==> #[trigger] final(data)@[j]==item(s@,p,j),
+{
+    if p.width==8 {
+        let bytes=&s[p.at..p.at+p.n];
+        let mut k=0usize;
+        while k<p.n
+            invariant k<=p.n<=256,p.width==8,p.entries==0,bytes@==s@.subrange(p.at as int,p.at as int+p.n),
+                p.at as int+p.n<=s.len(),forall|j:int| 0<=j<k ==> #[trigger] data@[j]==item(s@,p,j),
+            decreases p.n-k,
+        {
+            let a=bytes[k];
+            proof {
+                crate::lerc_word::pair_field(s@,p.at as int+k,0,8,a,0);
+                assert(crate::lerc_word::extract(crate::lerc_word::word(a,0,0,0,0),0,8)==a as u64) by(bit_vector);
+            }
+            data[k]=a as u32;k=k+1;
+        }
+        return;
+    }
+    let mut k=0usize;
+    while k<p.n
+        invariant k<=p.n<=256,k<p.n ==> k%8==0,p.width==9,p.entries==0,p.at<=p.next<=s.len(),
+            p.at as int*8+p.n*9<=p.next as int*8,forall|j:int| 0<=j<k ==> #[trigger] data@[j]==item(s@,p,j),
+        decreases p.n-k,
+    {
+        let n=(p.n-k).min(8);
+        let at=p.at+(k/8)*9;
+        assert(at as int+n+1<=p.next);
+        let bytes=&s[at..at+n+1];
+        let mut j=0usize;
+        while j<n
+            invariant j<=n<=8,k%8==0,k+n<=p.n<=256,p.width==9,p.entries==0,at as int==p.at as int+9*(k/8),
+                bytes@==s@.subrange(at as int,at as int+n+1),at as int+n+1<=s.len(),
+                forall|i:int| 0<=i<k+j ==> #[trigger] data@[i]==item(s@,p,i),
+            decreases n-j,
+        {
+            let a=bytes[j];let b=bytes[j+1];
+            let value=(((a as u32)|((b as u32)<<8))>>(j as u32))&511;
+            proof {
+                crate::lerc_word::pair_field(s@,at as int+j,j as u64,9,a,b);
+                assert(value as u64==crate::lerc_word::extract(crate::lerc_word::word(a,b,0,0,0),j as u64,9))
+                    by(bit_vector) requires j<8,value==(((a as u32)|((b as u32)<<8))>>(j as u32))&511;
+                assert(8*(at as int+j)+j==8*p.at+(k as int+j)*p.width);
+            }
+            data[k+j]=value;j=j+1;
+        }
+        k=k+n;
+    }
+}
+
 pub(super) fn decode_into(s:&[u8],start:usize,data:&mut[u32;256]) -> (r:Result<(usize,usize),Error>)
     ensures r.is_ok()==decoded(s@,start).is_some(),
         r.is_ok() ==> r.unwrap().0==decoded(s@,start).unwrap().0 && r.unwrap().1<=256,
         r.is_ok() ==> final(data)@.take(r.unwrap().1 as int)==decoded(s@,start).unwrap().1,
         r.is_ok() ==> start<r.unwrap().0<=s.len(),
 {
-    reveal(decoded);let p=inspect(s,start)?;let mut k=0usize;
+    reveal(decoded);let p=inspect(s,start)?;
+    if p.entries==0 && (p.width==8 || p.width==9) {
+        unpack_bytes(s,p,data);
+        assert(data@.take(p.n as int) =~= Seq::new(p.n as nat,|j:int|item(s@,p,j)));
+        reveal(plan);
+        return Ok((p.next,p.n));
+    }
+    let mut k=0usize;
     while k<p.n
         invariant plan(s@,start)==Some(p),k<=p.n<=256,p.bits<=31,p.width<=31,p.entries<=255,p.lut<=p.at<=p.next<=s.len(),s.len()<=usize::MAX/8,
             p.at as int*8+p.n*p.width<=p.next as int*8,

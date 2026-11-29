@@ -12,7 +12,7 @@ for name,module,function,replacement in [
   if path.name!='main.rs':shutil.copyfile(path,dest/path.name)
  path=dest/module;source=path.read_text()
  if name=='raster':
-  old='Ok(i)=>Ok(Raster {inner:Kind::Fax(i)})';assert source.count(old)==1
+  old='Ok((i,captured))=>Ok((Raster {inner:Kind::Fax(i)},captured))';assert source.count(old)==1
   path.write_text(source.replace(old,'Ok(_)=>Err(Error::Unsupported)'));continue
  start=source.index('fn '+function);body=source.index('\n{',start);depth=0
  for end in range(body+1,len(source)):
