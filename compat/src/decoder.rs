@@ -58,7 +58,7 @@ impl Handle{
     }
     pub fn read(&mut self,kind:u32,a:usize,b:usize,c:usize,_d:usize,limit:usize)->R<&[u8]>{
         if kind > 2 { self.rendered=None; }
-        let mut budget=Budget{remaining:self.work};
+        let mut budget=self.read_budget();
         match kind{
             0=>{
                 self.native_ok()?;
@@ -113,7 +113,7 @@ impl Handle{
         self.rendered=None;
         self.rgba_ok()?;
         if matches!(self.meta.photo,5|8)||self.ycbcr_raw(){return self.rgba_color(x,y,w,h,orientation);}
-        let mut budget=Budget{remaining:self.work};
+        let mut budget=self.read_budget();
         if !(1..=8).contains(&orientation) || w==0 || h==0{return Err((INVALID,"invalid RGBA dimensions/orientation"));}
         let mut result=Buf::zeros(product(product(w,h)?,4)?,self.limits.max_output,&self.source.mem)?;
         let m=&self.meta;let width=m.width;let height=m.height;let bw=m.bw;let bh=m.bh;let bits=m.bits;
@@ -144,10 +144,10 @@ impl Handle{
                 let segment=geometry::segment(across,(height-1)/bh+1,if planar==2{channels}else{1},bx,by,plane).map_err(err)?;let needed=product(row,self.meta.segment_rows(segment)?)?;
                 let complete=left==bx*bw&&rr==width.min((bx+1)*bw)&&top==by*bh&&bb==height.min((by+1)*bh);
                 let staged=self.rgba_rows(segment,needed,row,top-by*bh,bb-top,complete,&mut budget)?;
-                let cached=if staged.is_none()&&self.rgba_cached_segment(segment,needed)?{self.segment(segment,&mut budget)?;self.cache.take()}else{None};
+                let cached=if staged.is_none()&&self.rgba_cached_segment(segment,needed,complete)?{self.segment(segment,&mut budget)?;self.cache.take()}else{None};
                 for yy in top..bb{
                     let at=(yy-by*bh)*row;
-                    let owned=if staged.is_none()&&cached.is_none(){Some(self.native_range(segment,at,row,&mut budget)?)}else{None};
+                    let owned=if staged.is_none()&&cached.is_none(){Some(self.native_range(segment,at,row,self.meta.tiled && yy+1==bb,&mut budget)?)}else{None};
                     let data=if let Some(d)=&staged {
                         let start=(yy-top)*row;&d[start..start+row]
                     } else if let Some((_,d))=&cached {&d[at..at+row]} else {&**owned.as_ref().unwrap()};

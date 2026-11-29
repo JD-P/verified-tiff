@@ -175,14 +175,15 @@ class ReaderFeatures(unittest.TestCase):
             with self.subTest(codec=codec):
                 self.assertEqual(self.run_reader('capture',image(rows,width,codec=codec),oracle=False),expected)
 
-    def test_medium_deflate_scanlines_reuse_checked_segment(self):
+    def test_medium_deflate_scanlines_resume_within_reserved_budget(self):
         width,height=1024,160
         rng=random.Random(2116)
         rows=[rng.randbytes(width) for _ in range(height)]
         expected=b''.join(rows[y] for y in [0,1,height-1,0])
         data=image(rows,width,codec=8)
         self.assertEqual(self.run_reader('scancache',data,oracle=False),expected)
-        self.assertEqual(self.run_reader('scancache',data,'short',oracle=False),b'\xa5'*width)
+        for codec in (5, 8):
+            self.assertEqual(self.run_reader('scancache',image(rows,width,codec=codec),'short',oracle=False),b'\xa5'*width)
 
     def test_large_color_crops(self):
         for photo,ch,codec in itertools.product([2,5,8],[0],[1,8]):
@@ -267,6 +268,47 @@ class ReaderFeatures(unittest.TestCase):
             custom=[(65000,4,[123456]),(65001,3,[2,500,65535]),(65002,2,b'custom metadata\0')]
             data=assemble([tags,custom],le=le,big=big)[0]
             self.run_reader('custom',data,offset)
+    def test_deflate_checksum_is_reported_on_final_row(self):
+        for codec, width, height in [(8, 32, 4), (32946, 1024, 192), (8, 512, 1025)]:
+            rows = [bytes([y % 256]) * width for y in range(height)]
+            data = bytearray(image(rows, width, codec=codec))
+            data[-1] ^= 1
+            with self.subTest(codec=codec, width=width, height=height):
+                self.assertEqual(self.run_reader('checksumrows', data), b'ok')
+                self.assertEqual(self.run_reader('crop', data, 2, 2, 1, 0, 0),
+                                 bytes([0,0,0,255])*2 + bytes([1,1,1,255])*2)
+                if width == 32:
+                    self.assertEqual(self.run_reader('checksumtight', data, oracle=False), b'ok')
+
+    def test_resumed_strip_is_charged_to_new_multistrip_crop(self):
+        for height in (48, 128):
+            width = 1024
+            strips = [zlib.compress(bytes([value]) * (width * height)) for value in (3, 7)]
+            counts = list(map(len, strips))
+            tags = [(256,4,[width]), (257,4,[2*height]), (258,3,[8]), (259,3,[8]), (262,3,[1]),
+                    (273,4,('SEG',strips)), (277,3,[1]), (278,4,[height]), (279,4,counts)]
+            quota = 8 * max(counts) + 3 * width * height + 64
+            work = (2 if width * height > 65536 else 1) * quota + 4096
+            with self.subTest(rows_per_strip=height):
+                self.assertEqual(self.run_reader('resumebudget', assemble([tags])[0], work, oracle=False), b'ok')
+
+    def test_sized_tile_prefix_and_padded_rgba_tile(self):
+        for tw, th in [(16, 16), (512, 256), (1024, 2048)]:
+            data = bytearray(zlib.compress(bytes(tw * th)))
+            data[-1] ^= 1
+            tags = [(256,4,[9]), (257,4,[3]), (258,3,[8]), (259,3,[8]), (262,3,[1]),
+                    (277,3,[1]), (322,4,[tw]), (323,4,[th]), (324,4,('SEG',[bytes(data)])),
+                    (325,4,[len(data)])]
+            with self.subTest(tile=(tw, th)):
+                self.assertEqual(self.run_reader('checksumtile', assemble([tags])[0]), b'ok')
+
+    def test_incomplete_first_row_fails_immediately(self):
+        for codec, data in [(8,b'invalid header'), (5,b'\x00\x00'), (32773,b'\x02Z')]:
+            tags = [(256,4,[32]), (257,4,[4]), (258,3,[8]), (259,3,[codec]), (262,3,[1]),
+                    (273,4,('SEG',[data])), (277,3,[1]), (278,4,[4]), (279,4,[len(data)])]
+            with self.subTest(codec=codec):
+                self.assertEqual(self.run_reader('badprefix', assemble([tags])[0]), b'ok')
+
     def test_stream_failure_is_atomic(self):
         for codec in [32773,5,8]:
             w,h=1024,192;rows=[bytes([y%256])*w for y in range(h)];good=encode(rows,codec)
@@ -275,7 +317,10 @@ class ReaderFeatures(unittest.TestCase):
             tags=scene(w=w,h=h,ch=1,photo=1)[3]
             for data in bad:
                 fields=[(key,ty,[codec] if key==259 else [h] if key==278 else ('SEG',[data]) if key==273 else [len(data)] if key==279 else values) for key,ty,values in tags]
-                self.run_reader('reject',assemble([fields])[0],oracle=False)
+                file = assemble([fields])[0]
+                self.run_reader('reject',file,oracle=False)
+                self.assertEqual(self.run_reader('crop', file, 2, 2, 1, 0, 0),
+                                 bytes([0,0,0,255])*2 + bytes([1,1,1,255])*2)
     def test_regions(self):
         for photo,ch in [(1,1),(2,3),(5,4),(8,3)]:
             for tiled,orientation in itertools.product([False,True],[1,2,3,4]):

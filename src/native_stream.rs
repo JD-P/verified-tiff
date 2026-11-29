@@ -336,6 +336,7 @@ pub closed spec fn packet_contract(s:Seq<u8>,at:usize,stride:usize,produced:usiz
     &&& (success ==> (!r.3 ==> r.1 as int+r.2<=s.len()))
     &&& (success ==> r.3==(s[at as int]>128))
 }
+#[inline(always)]
 pub fn packet(s:&[u8],at:usize,stride:usize,produced:usize,needed:usize)->(r:Result<(usize,usize,usize,bool),Error>)
     ensures packet_contract(s@,at,stride,produced,needed,r.is_ok(),if r.is_ok(){r.unwrap()}else{(0usize,0usize,0usize,false)}),
 {

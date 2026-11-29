@@ -44,37 +44,44 @@ page. Generated strip-chop arrays also remain implicit. Pointer-returning
 `TIFFGetField` array getters materialize the full requested array, subject to the
 normal limits; allocation failure leaves the caller pointer unchanged.
 
-Uncompressed reads seek directly to the requested rows. The bounded streaming
-path for PackBits, LZW and Deflate uses a 64 KiB input window and fixed codec
-state. On the first read of a segment it captures the requested rows in private
-storage and checks the rest of the stream, including the Deflate checksum.
-The C caller receives the rows after the ending and sample transform succeed.
-A subsequent forward read opens one replay cursor using the quota already
-reserved. Further forward reads resume that cursor. Backward access starts a
-fresh validation. A complete read finishes in the first pass. Optional staging
-and the small-segment cache can serve later reads directly from checked bytes.
-When the first requested scanline starts a Deflate segment with up to 256 KiB
-of decoded samples, the reader can retain the segment if the live limits admit
-the buffer, its sample transform, input window and codec state. Subsequent
-scanlines can use that checked storage in any order. The first read reserves
-the original two stream quotas. Larger segments use bounded replay.
-For RGBA crops, consecutive native rows from one compressed segment can share
-one range request. The grouped rows are limited to 1 MiB and admitted against
-the handle's available memory, including the input window, codec state and
-sample-transform scratch. Tighter memory limits retain individual row reads.
+Uncompressed reads seek directly to the requested rows. For PackBits, LZW and
+Deflate, a scanline or a sized encoded strip/tile read can return the requested
+prefix. A forward read resumes the input window and codec state. A backward
+read restarts from the segment beginning when its requested bytes precede the
+cursor. A successful prefix says that the decoder reached those bytes. To
+validate the whole segment, request it with size `-1`.
 
-Native scanline reads and encoded-strip/tile prefixes allocate requested rows
-rather than the complete segment. Raw prefix reads fetch only the requested
-bytes after checking the declared segment range. Predictor/endian transforms
-operate on complete rows; a very wide row can still exceed configured limits.
-RGBA rendering uses the requested raster and row/color-band scratch.
+The read reaching the last logical byte validates the codec ending and exact
+output length, including permitted Deflate padding in a short final strip.
+Deflate updates one Adler-32 over the stream's uncompressed bytes and compares
+it with the zlib trailer at completion. An error there fails the completing
+call. Earlier scanlines have already been returned. Every call stages its own
+output until decoding and its sample transforms succeed. An RGBA strip crop
+can stop after its requested rows. RGBA tile operations finish each touched
+tile, including storage outside the visible edge.
 
-This is bounded **memory**, not constant-time random access: compressed prefixes
-still validate the entire strip/tile. There is one active stream per handle,
-so alternating separate planes can replay validation. Small segments retain a
-cache. JPEG/OJPEG, ZSTD, LERC, WebP, fax and LogLuv retain complete-segment decoder
-scratch, bounded by the existing limits. An exceptionally large segment in
-those formats can still require raising limits or rechunking the TIFF.
+The input window is at most 64 KiB. An optional private LZW sample buffer of
+at most 1 MiB lets dictionary phrases refer to already produced bytes across
+row boundaries. It is admitted against the handle's available memory. Larger
+segments use the fixed dictionary. When a small segment fits but a persistent
+decoder would exceed the allocation limits, the reader can use a temporary
+decoder and restart it on the next call.
+
+Each new compressed cursor reserves `8 × encoded bytes + 3 × output cap + 64`
+work units for a segment with at most 64 KiB each of encoded and logical
+output. Larger segments retain the previous two-quota admission threshold, including
+the conservative row-based work allowance on subsampled Deflate strips.
+Resuming a cursor in another public operation charges its remaining segment
+quota once against that operation. Within a crop, every newly opened segment
+also needs its own reservation. The work limit applies per API operation.
+
+Grouped RGBA source rows use at most 1 MiB of staging when admitted by the
+allocation limits. Prediction and component swaps can require a complete
+storage row even for a byte-sized request. One handle retains one active
+compressed cursor, so alternating strips or planes can repeat prefix work.
+JPEG/OJPEG, Zstd, LERC, WebP, fax and LogLuv use complete-segment storage
+within the configured limits. Raw prefix reads check the declared source
+range and fetch the requested bytes.
 
 ## Scientific native samples
 
@@ -117,8 +124,8 @@ code. Four new negative gates cover step/phrase/packet/permutation corruption.
 The Deflate batch API additionally proves exact equivalence to a bounded sequence
 of the existing transitions, output bytes, checksum completion, suffix preservation
 and two work units per transition (the former adapter loop plus core step).
-Input-window binding now occurs once per batch. Partial reads keep their complete
-validation-before-exposure policy. New negative gates reject corrupt batch bytes,
+Input-window binding occurs once per batch. A partial read can suspend that
+batch sequence until a later call reaches the trailer. New negative gates reject corrupt batch bytes,
 incorrect charging and an always-error batch; the LERC top-bit refinement has its
 own corruption gate. See [reader-optimization.md](reader-optimization.md).
 

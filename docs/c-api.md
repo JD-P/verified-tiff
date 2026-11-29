@@ -125,10 +125,19 @@ mutation remain unsupported.
 
 Scanlines, encoded strips/tiles, coordinate tile reads, raw strips/tiles,
 geometry/index/size functions, whole-image RGBA, RGBA strips/tiles and basic
-`TIFFRGBAImage` state all work within the supported formats. Large uncompressed, PackBits, LZW and Deflate segments support bounded range
-reads and resumable scanlines; other codecs retain the one-segment cache.
-RGBA uses its output raster plus row or active-segment storage. Pixel reads commit
-to the caller only after success. Raw reads do not preflight image codecs.
+`TIFFRGBAImage` state all work within the supported formats.
+
+**Scanline success covers the requested row.** For PackBits, LZW and Deflate,
+`TIFFReadScanline` and sized `TIFFReadEncodedStrip` or `TIFFReadEncodedTile`
+calls can return a prefix. Forward reads retain codec state, including
+Deflate's running Adler-32. A bad trailer can therefore fail the last
+scanline after earlier rows succeeded. Request an encoded strip or tile with
+size `-1` to check its complete length and ending. A failed call leaves its
+destination untouched.
+
+Strip-based RGBA crops stop after the requested storage rows. RGBA tile
+reads finish each touched tile. Other codecs use the bounded complete-segment
+path. Raw reads fetch stored bytes directly. [Memory and work accounting](reader-features.md#large-image-memory-behavior)
 
 Native reads preserve palette indices, associated-alpha samples, packed row
 padding and padded tile samples. Word samples use host byte order. Generic
@@ -221,7 +230,7 @@ concatenated/skippable frames still fail explicitly.
 Contiguous unsigned 8/16-bit RGB/gray RGBA requests now use specialized verified
 row kernels. Cached segments are borrowed, and completely covered Deflate
 segments up to 1 MiB can use private one-pass staging when allocation limits
-admit it. Tight budgets and larger segments retain bounded replay. Caller
+admit it. Tight budgets and larger segments use bounded streaming. Caller
 buffers remain unchanged on any failed read; see [rgba-optimization.md](rgba-optimization.md).
 
 The kernel pass extends optional complete staging to LZW under the same 1 MiB

@@ -1,8 +1,7 @@
 //! Bounded input windows and resumable native reads at the unverified I/O
 //! boundary. Packet, LZW dictionary, bit and Deflate steps are verified core
-//! operations. Complete validation precedes exposure of any requested bytes.
-//! Validation captures the requested rows into private staging. A subsequent
-//! forward read opens at most one bounded replay cursor for the same segment.
+//! operations. Partial reads retain a budgeted cursor. Reads reaching the last
+//! logical byte check the codec ending before committing their private output.
 use super::*;
 use verified_tiff::{native_stream as core,native_samples as ns,native,adapter_window as window,adapter_bounds as checked};
 const WINDOW:usize=65536;
@@ -30,104 +29,274 @@ impl Input{
     }
     fn remaining_bits(&self)->R<u128>{window::remaining(self.count,self.loaded,self.len,self.at,self.bit).map_err(err)}
 }
-enum Engine{
-    Plain,
-    Pack{data:usize,left:usize,repeat:bool},
-    Lzw{state:core::Lzw,phrase:[u8;4096],at:usize,len:usize,previous_data:bool},
-    Zlib{state:core::Inflater},
+#[derive(Clone, Copy)]
+struct SegmentSpec {
+    off: u64,
+    count: usize,
+    codec: u16,
+    row: usize,
+    needed: usize,
+    cap: usize,
+    reverse: bool,
 }
-pub struct Stream{input:Input,engine:Buf<Engine>,pub produced:usize,needed:usize,cap:usize,row:usize,done:bool,discard:bool,budget:Budget}
-impl Stream{
-    fn new(source:&mut Source,off:u64,count:usize,codec:u16,row:usize,needed:usize,cap:usize,reverse:bool,quota:usize)->R<Self>{
-        if row==0||needed==0||needed>cap{return Err((INVALID,"stream geometry"));}
-        let mut input=Input::new(source,off,count,reverse)?;
-        let mut engine=Buf::new(1,&source.mem)?;
-        let state=match codec{
-            1=>{if count<needed{return Err((INVALID,"short uncompressed segment"));}Engine::Plain},
-            32773=>Engine::Pack{data:0,left:0,repeat:false},
-            5=>{if input.len<2{return Err((INVALID,"short LZW stream"));}Engine::Lzw{state:core::Lzw::new(input.data[0]==0&&input.data[1]&1!=0),phrase:[0;4096],at:0,len:0,previous_data:false}},
-            8|32946=>{let state=core::Inflater::new(&input.data[..input.len],cap).map_err(err)?;input.at=2;Engine::Zlib{state}},
-            _=>return Err((NOTIMPL,"codec requires a complete segment")),
-        };engine.push(state)?;
-        Ok(Self{input,engine,produced:0,needed,cap,row,done:false,discard:false,budget:Budget{remaining:quota}})
+
+enum Engine {
+    Pack { data: usize, left: usize, repeat: bool },
+    Lzw { state: core::Lzw, phrase: [u8;4096], at: usize, len: usize, previous_data: bool },
+    LzwOutput(IndexedLzw),
+    Zlib(core::Inflater),
+}
+
+struct IndexedLzw {
+    state: verified_tiff::LzwOutput,
+    samples: Buf<u8>,
+    first: bool,
+    previous_data: bool,
+    legacy: bool,
+}
+
+impl IndexedLzw {
+    // Work through one resident window at a time so the bit cursor stays local.
+    // Charge for both code actions and every output byte of each data phrase.
+    fn advance(&mut self, input: &mut Input, source: &mut Source, end: usize, finish: bool,
+               budget: &mut Budget) -> R<bool> {
+        let needed = self.samples.len();
+        while self.state.written() < end || finish {
+            input.ensure(source, 3)?;
+            let bytes = &input.data[..input.len];
+            let last = input.loaded == input.count;
+            let (mut at, mut bit) = (input.at, input.bit);
+            let start = self.state.written();
+            // Every code consumes at least nine bits. This upper bound admits
+            // the whole batch before any of its dictionary or copy work.
+            let bound = 2 * (bytes.len() - at) + (needed - start) + 1;
+            if bound > budget.remaining { return Err((LIMIT, "LZW window work limit")); }
+            let mut done = false;
+            while (self.state.written() < end || finish) && (last || bytes.len() - at >= 3) {
+                if self.state.written() == needed && self.previous_data && last
+                    && window::remaining(input.count, input.loaded, input.len, at, bit).map_err(err)? < 8 {
+                    done = true;
+                    break;
+                }
+                let code;
+                (code, at, bit) = core::lzw_code(bytes, at, bit, self.state.width(self.legacy), self.legacy).map_err(err)?;
+                if self.first && code != 256 { return Err((INVALID, "missing initial LZW clear")); }
+                self.first = false;
+                self.previous_data = code != 256 && code != 257;
+                match code {
+                    256 => self.state.clear(&self.samples, needed),
+                    257 => {
+                        if self.state.written() != needed || !last
+                            || window::remaining(input.count, input.loaded, input.len, at, bit).map_err(err)? >= 8 {
+                            return Err((INVALID, "LZW ending/length"));
+                        }
+                        done = true;
+                        break;
+                    }
+                    _ => {
+                        self.state.append(code, self.legacy, needed, &mut self.samples).map_err(err)?;
+                    }
+                }
+            }
+            // A code advances at least one whole input byte, even from a
+            // nonzero bit cursor. Two units per byte cover both code actions.
+            let work = 2 * (at - input.at) + (self.state.written() - start) + usize::from(done);
+            verified_tiff::spend(budget, work).map_err(err)?;
+            input.at = at;
+            input.bit = bit;
+            if done { return Ok(true); }
+        }
+        Ok(false)
     }
-    fn charge(&mut self,n:usize)->R<()>{verified_tiff::spend(&mut self.budget,n).map_err(err)}
-    /// Return the next bounded batch. A zero-length result means a validated
-    /// end marker, not a need-input indication. The caller owns I/O progress.
-    fn pull(&mut self,source:&mut Source,out:&mut[u8])->R<usize>{
-        let mut written=0;
-        while written<out.len()&&!self.done{
-            if !matches!(&self.engine[0],Engine::Zlib{..}){self.charge(1)?;}
-            match &mut self.engine[0]{
-                Engine::Plain=>{
-                    if self.produced==self.needed{self.done=true;continue;}
-                    self.input.ensure(source,1)?;
-                    let n=(out.len()-written).min(self.needed-self.produced).min(self.input.len-self.input.at);
-                    if n==0{return Err((INVALID,"short native segment"));}
-                    out[written..written+n].copy_from_slice(&self.input.data[self.input.at..self.input.at+n]);
-                    self.input.at+=n;self.produced+=n;written+=n;self.charge(n)?;
+}
+
+struct Stream {
+    input: Input,
+    produced: usize,
+    needed: usize,
+    cap: usize,
+    row: usize,
+    done: bool,
+    budget: Budget,
+}
+
+impl Stream {
+    fn open(source: &mut Source, spec: SegmentSpec, quota: usize, retain_lzw_output: bool) -> R<(Self, Engine)> {
+        let SegmentSpec { off, count, codec, row, needed, cap, reverse } = spec;
+        if row == 0 || needed == 0 || needed > cap { return Err((INVALID, "stream geometry")); }
+        let mut input = Input::new(source, off, count, reverse)?;
+        let engine = match codec {
+            32773 => Engine::Pack { data: 0, left: 0, repeat: false },
+            5 => {
+                if input.len < 2 { return Err((INVALID, "short LZW stream")); }
+                let legacy = input.data[0] == 0 && input.data[1] & 1 != 0;
+                // Recorded phrase positions can use the private decoded prefix
+                // directly. Leave space for later rows and predictor scratch.
+                let samples = if retain_lzw_output && source.mem.fits(needed, 4 * needed) {
+                    Buf::zeros(needed, needed, &source.mem).ok()
+                } else { None };
+                if let Some(samples) = samples {
+                    Engine::LzwOutput(IndexedLzw { state: verified_tiff::LzwOutput::new(&samples, needed),
+                                                   samples, first: true, previous_data: false, legacy })
+                } else {
+                    Engine::Lzw { state: core::Lzw::new(legacy), phrase: [0;4096], at: 0, len: 0, previous_data: false }
                 }
-                Engine::Pack{data,left,repeat}=>{
-                    if *left>0{
-                        let n=(*left).min(out.len()-written);
-                        if *repeat{out[written..written+n].fill(self.input.data[*data]);}
-                        else{out[written..written+n].copy_from_slice(&self.input.data[*data..*data+n]);*data+=n;}
-                        *left-=n;self.produced+=n;written+=n;self.charge(n)?;
-                    }else{
-                        self.input.ensure(source,129)?;
-                        if self.input.at==self.input.len{if self.produced!=self.needed{return Err((INVALID,"short PackBits stream"));}self.done=true;continue;}
-                        let (next,at,n,r)=core::packet(&self.input.data[..self.input.len],self.input.at,self.row,self.produced,self.needed).map_err(err)?;
-                        self.input.at=next;*data=at;*left=n;*repeat=r;
-                    }
-                }
-                Engine::Lzw{state,phrase,at,len,previous_data}=>{
-                    if *at<*len{
-                        let n=(*len-*at).min(out.len()-written);
-                        if !self.discard{out[written..written+n].copy_from_slice(&phrase[*at..*at+n]);}*at+=n;self.produced+=n;written+=n;self.charge(n)?;
-                    }else{
-                        if self.produced==self.needed&&*previous_data&&self.input.remaining_bits()?<8{self.done=true;continue;}
-                        self.input.ensure(source,3)?;
-                        let (code,next,bit)=core::lzw_code(&self.input.data[..self.input.len],self.input.at,self.input.bit,state.width(),state.is_legacy()).map_err(err)?;
-                        self.input.at=next;self.input.bit=bit;
-                        *len=if self.discard{state.skip(code)}else{state.code(code,phrase)}.map_err(err)?;*at=0;
-                        if *len>self.needed-self.produced{return Err((INVALID,"excess LZW output"));}
-                        *previous_data=code!=256&&code!=257;
-                        if code==257{
-                            if self.produced!=self.needed||self.input.remaining_bits()?>=8{return Err((INVALID,"LZW ending/length"));}
-                            self.done=true;
+            }
+            8 | 32946 => {
+                let state = core::Inflater::new(&input.data[..input.len], cap).map_err(err)?;
+                input.at = 2;
+                Engine::Zlib(state)
+            }
+            _ => return Err((NOTIMPL, "codec requires a complete segment")),
+        };
+        let stream = Self { input, produced: 0, needed, cap, row, done: false, budget: Budget { remaining: quota } };
+        Ok((stream, engine))
+    }
+
+    /// Decode up to one output span. When skipping, skip_until is the absolute
+    /// start of the requested output, even across scratch-buffer boundaries.
+    fn pull(&mut self, engine: &mut Engine, source: &mut Source, out: &mut [u8], skip_until: usize) -> R<usize> {
+        let discard = self.produced < skip_until;
+        let mut written = 0;
+        let input = &mut self.input;
+        match engine {
+            Engine::Pack { data, left, repeat } => {
+                let mut row_left = self.row - self.produced % self.row;
+                while written < out.len() {
+                    if *left != 0 {
+                        // The previous byte-sized request stopped inside a packet.
+                        let n = (*left).min(out.len() - written);
+                        verified_tiff::spend(&mut self.budget, 1 + n).map_err(err)?;
+                        if !discard {
+                            if *repeat { out[written..written+n].fill(input.data[*data]); }
+                            else { out[written..written+n].copy_from_slice(&input.data[*data..*data+n]); }
                         }
-                        if *len>0{
-                            let n=(*len).min(out.len()-written);
-                            if !self.discard{out[written..written+n].copy_from_slice(&phrase[..n]);}
-                            *at=n;self.produced+=n;written+=n;
-                            // Preserve the old separate phrase-emission iteration charge.
-                            self.charge(n+1)?;
-                        }
+                        if !*repeat { *data += n; }
+                        *left -= n;
+                        self.produced += n;
+                        written += n;
+                        row_left -= n;
+                        if row_left == 0 { row_left = self.row; }
+                        continue;
                     }
+                    input.ensure(source, 129)?;
+                    if input.at == input.len {
+                        verified_tiff::spend(&mut self.budget, 1).map_err(err)?;
+                        if self.produced != self.needed { return Err((INVALID, "short PackBits stream")); }
+                        self.done = true;
+                        break;
+                    }
+                    // Consume complete packets against one stable input slice.
+                    // A partial final packet stays live until the next call.
+                    let bytes = &input.data[..input.len];
+                    let last_window = input.loaded == input.count;
+                    let mut at = input.at;
+                    let mut produced = self.produced;
+                    while written < out.len() && at < bytes.len() && (last_window || bytes.len() - at >= 129) {
+                        let (next, pos, n, run) = core::packet(bytes, at, row_left, 0, self.needed - produced).map_err(err)?;
+                        at = next;
+                        verified_tiff::spend(&mut self.budget, 1).map_err(err)?;
+                        if n == 0 { continue; }
+                        if n > out.len() - written {
+                            (*data, *left, *repeat) = (pos, n, run);
+                            break;
+                        }
+                        verified_tiff::spend(&mut self.budget, n + 1).map_err(err)?;
+                        if !discard {
+                            if run { out[written..written+n].fill(bytes[pos]); }
+                            else { out[written..written+n].copy_from_slice(&bytes[pos..pos+n]); }
+                        }
+                        written += n;
+                        produced += n;
+                        row_left = if n == row_left { self.row } else { row_left - n };
+                    }
+                    input.at = at;
+                    self.produced = produced;
                 }
-                Engine::Zlib{state}=>{
-                    // One window binding and budget loop per bounded output run.
-                    // The core yields with room for the largest next header.
-                    self.input.ensure(source,1024)?;
-                    if state.mode()==4&&self.input.loaded!=self.input.count{return Err((INVALID,"bytes after zlib checksum"));}
-                    if self.input.len<4{return Err((INVALID,"short zlib window"));}
-                    let last=self.input.loaded==self.input.count;
-                    let space=out.len()-written;
-                    let (at,bit,n,done)=state.pull(&self.input.data[..self.input.len],self.input.at,self.input.bit,self.input.len-4,last,&mut out[written..],space,&mut self.budget).map_err(err)?;
-                    self.input.at=at;self.input.bit=bit;
-                    written+=n;self.produced+=n;
-                    if done{if self.produced<self.needed||self.produced>self.cap{return Err((INVALID,"zlib output length"));}self.done=true;}
+            }
+            Engine::Lzw { state, phrase, at, len, previous_data } => {
+                while written < out.len() {
+                    if *at == *len {
+                        verified_tiff::spend(&mut self.budget, 1).map_err(err)?;
+                        if self.produced == self.needed && *previous_data && input.remaining_bits()? < 8 {
+                            self.done = true;
+                            break;
+                        }
+                        input.ensure(source, 3)?;
+                        let (code, next, bit) = core::lzw_code(&input.data[..input.len], input.at, input.bit, state.width(), state.is_legacy()).map_err(err)?;
+                        input.at = next;
+                        input.bit = bit;
+                        // Any phrase skipped this way ends before the first
+                        // requested byte, even if it spans two scratch buffers.
+                        let skip_phrase = skip_until.saturating_sub(self.produced) >= phrase.len();
+                        *len = if skip_phrase { state.skip(code) } else { state.code(code, phrase) }.map_err(err)?;
+                        *at = 0;
+                        if *len > self.needed - self.produced { return Err((INVALID, "excess LZW output")); }
+                        *previous_data = code != 256 && code != 257;
+                        if code == 257 {
+                            if self.produced != self.needed || input.remaining_bits()? >= 8 { return Err((INVALID, "LZW ending/length")); }
+                            self.done = true;
+                            break;
+                        }
+                        if *len == 0 { continue; }
+                    }
+                    let n = (*len - *at).min(out.len() - written);
+                    verified_tiff::spend(&mut self.budget, 1 + n).map_err(err)?;
+                    if !discard { out[written..written+n].copy_from_slice(&phrase[*at..*at+n]); }
+                    *at += n;
+                    self.produced += n;
+                    written += n;
+                }
+            }
+            Engine::LzwOutput(lzw) => {
+                let available = self.needed - self.produced;
+                written = available.min(out.len());
+                let end = self.produced + written;
+                self.done = lzw.advance(input, source, end, out.len() > available, &mut self.budget)?;
+                if !discard { out[..written].copy_from_slice(&lzw.samples[self.produced..end]); }
+                self.produced = end;
+            }
+            Engine::Zlib(state) => {
+                while written < out.len() {
+                    input.ensure(source, 1024)?;
+                    let last = input.loaded == input.count;
+                    if state.mode() == 4 && !last { return Err((INVALID, "bytes after zlib checksum")); }
+                    if input.len < 4 { return Err((INVALID, "short zlib window")); }
+                    let space = out.len() - written;
+                    let (at, bit, n, done) = state.pull(&input.data[..input.len], input.at, input.bit, input.len-4,
+                        last, &mut out[written..], space, &mut self.budget).map_err(err)?;
+                    input.at = at;
+                    input.bit = bit;
+                    written += n;
+                    self.produced += n;
+                    if done {
+                        if self.produced < self.needed || self.produced > self.cap { return Err((INVALID, "zlib output length")); }
+                        self.done = true;
+                        break;
+                    }
                 }
             }
         }
         Ok(written)
     }
-    fn finish(mut self,source:&mut Source)->R<()>{self.discard=true;let mut discard=[0u8;4096];while !self.done{self.pull(source,&mut discard)?;}Ok(())}
-    fn range(&mut self,source:&mut Source,start:usize,out:&mut[u8])->R<()>{
-        if start<self.produced||start>self.needed||out.len()>self.needed-start{return Err((INVALID,"stream range"));}
-        let mut discard=[0u8;4096];
-        while self.produced<start{let n=(start-self.produced).min(discard.len());if self.pull(source,&mut discard[..n])?!=n{return Err((INVALID,"short stream before requested range"));}}
-        let mut at=0;while at<out.len(){let n=self.pull(source,&mut out[at..])?;if n==0{return Err((INVALID,"short stream range"));}at+=n;}
+
+    fn range(&mut self, engine: &mut Engine, source: &mut Source, start: usize, out: &mut [u8], finish: bool) -> R<()> {
+        if start < self.produced || start > self.needed || out.len() > self.needed - start {
+            return Err((INVALID, "stream range"));
+        }
+        if self.produced < start {
+            let mut discard = [0u8;4096];
+            while self.produced < start {
+                let n = (start - self.produced).min(discard.len());
+                if self.pull(engine, source, &mut discard[..n], start)? != n { return Err((INVALID, "short stream before requested range")); }
+            }
+        }
+        if self.pull(engine, source, out, 0)? != out.len() { return Err((INVALID, "short stream range")); }
+        if finish && !self.done {
+            let mut discard = [0u8;4096];
+            // Consume permitted final-strip padding, then the codec ending.
+            while !self.done { self.pull(engine, source, &mut discard, usize::MAX)?; }
+        }
         Ok(())
     }
 }
@@ -137,19 +306,36 @@ enum NativeRange {
     Cached(std::ops::Range<usize>),
 }
 
-#[derive(Clone,Copy)]
-struct StreamSpec {off:u64,count:usize,codec:u16,row:usize,needed:usize,cap:usize,reverse:bool,quota:usize}
-impl StreamSpec {
-    fn open(self,source:&mut Source)->R<Stream>{
-        Stream::new(source,self.off,self.count,self.codec,self.row,self.needed,self.cap,self.reverse,self.quota)
+/// A live cursor owns the input window, dictionary/checksum and remaining
+/// segment quota. Its decoded prefix is not a whole-segment cache entry.
+pub struct Cached {
+    segment: usize,
+    stream: Stream,
+    engine: Buf<Engine>,
+    reserved_in_call: bool,
+}
+
+impl Cached {
+    fn read(&mut self, source: &mut Source, first: usize, out: &mut [u8], finish: bool, budget: &mut Budget) -> R<()> {
+        if !self.reserved_in_call {
+            // Pay for the remaining work before the operation opens any more segments.
+            verified_tiff::spend(budget, self.stream.budget.remaining).map_err(err)?;
+        }
+        self.stream.range(&mut self.engine[0], source, first, out, finish)?;
+        self.reserved_in_call = true;
+        Ok(())
     }
 }
-// A fresh validation already captured the first request. Open the replay cursor
-// only for a subsequent forward read, using the quota reserved by the first.
-pub struct Cached {k:usize,next:usize,spec:StreamSpec,stream:Option<Stream>}
-impl Handle{
-    /// Stage consecutive RGBA source rows together when they fit. A crop can
-    /// then capture every requested row during the segment's validation pass.
+
+impl Handle {
+    pub fn read_budget(&mut self) -> Budget {
+        if let Some(cursor) = &mut self.stream {
+            cursor.reserved_in_call = false;
+        }
+        Budget { remaining: self.work }
+    }
+
+    /// Stage consecutive RGBA source rows together when they fit.
     pub fn rgba_rows(&mut self, k:usize, needed:usize, row:usize, first_row:usize,
                      rows:usize, complete:bool, budget:&mut Budget)->R<Option<Buf<u8>>>{
         let bytes=if complete {needed} else {product(row,rows)?};
@@ -167,10 +353,13 @@ impl Handle{
             if !matches!(self.meta.compression,5|8|32946|32773) || (!complete && rows<=1)
                 || bytes>1024*1024 || bytes>self.limits.max_output {return Ok(None);}
             let count=usize::try_from(self.meta.counts.get(&mut self.source,k)?).map_err(|_|(LIMIT,"segment count overflow"))?;
-            if needed<=65536 && count<=65536 {return Ok(None);}
-            if !self.fits_stream_buffer(bytes,count)? {return Ok(None);}
+            if needed <= WINDOW && count <= WINDOW {
+                if complete || self.meta.tiled { return Ok(None); }
+                let copies = if self.meta.predictor == 1 && self.meta.le == cfg!(target_endian="little") { 1 } else { 3 };
+                if !self.source.mem.fits(bytes.max(count), bytes * copies + count) { return Ok(None); }
+            } else if !self.fits_stream_buffer(bytes,count)? { return Ok(None); }
         }
-        self.native_range(k,product(first_row,row)?,bytes,budget).map(Some)
+        self.native_range(k,product(first_row,row)?,bytes,self.meta.tiled,budget).map(Some)
     }
     fn fits_stream_buffer(&self,bytes:usize,count:usize)->R<bool>{
         let window=count.min(WINDOW);
@@ -181,9 +370,9 @@ impl Handle{
         Ok(bytes<=self.limits.max_output && window<=self.source.input
             && self.source.mem.fits(bytes.max(window).max(engine),total))
     }
-    pub fn rgba_cached_segment(&mut self,k:usize,needed:usize)->R<bool>{
+    pub fn rgba_cached_segment(&mut self,k:usize,needed:usize,complete:bool)->R<bool>{
         if !self.streaming_codec(){return Ok(true);}
-        if self.meta.compression==1||needed>65536{return Ok(false);}
+        if self.meta.compression==1||needed>65536||(!complete && !self.meta.tiled){return Ok(false);}
         Ok(self.meta.counts.get(&mut self.source,k)?<=65536)
     }
     pub fn streaming_codec(&self)->bool{matches!(self.meta.compression,1|32773|5|8|32946)}
@@ -220,8 +409,8 @@ impl Handle{
             }else{Ok(raw)}
         }else{Err((NOTIMPL,"sample predictor"))}
     }
-    pub fn native_range(&mut self,k:usize,start:usize,len:usize,budget:&mut Budget)->R<Buf<u8>>{
-        match self.prepare_range(k, start, len, budget, None)? {
+    pub fn native_range(&mut self,k:usize,start:usize,len:usize,finish_tile:bool,budget:&mut Budget)->R<Buf<u8>>{
+        match self.prepare_range(k, start, len, budget, None, finish_tile)? {
             NativeRange::Owned(bytes) => Ok(bytes),
             NativeRange::Cached(range) => {
                 let bytes = &self.cache.as_ref().unwrap().1[range];
@@ -233,22 +422,41 @@ impl Handle{
     }
 
     pub fn read_native(&mut self, k:usize, start:usize, len:usize, budget:&mut Budget) -> R<&[u8]> {
-        let previous = self.rendered.take().filter(|b| self.meta.compression == 1 && b.len() == len);
-        match self.prepare_range(k, start, len, budget, previous)? {
+        // The normal forward scan can reuse both live buffers in place. This
+        // cursor was opened under the current directory and sample settings.
+        if self.meta.predictor == 1 && (self.meta.le == cfg!(target_endian="little") || self.meta.bits <= 8) {
+            if let (Some(cursor), Some(row)) = (&mut self.stream, &mut self.rendered) {
+                if cursor.segment == k && start == cursor.stream.produced && len == cursor.stream.row && row.len() == len {
+                    let finish = len == cursor.stream.needed - start;
+                    let result = cursor.read(&mut self.source, start, row, finish, budget);
+                    if finish || result.is_err() { self.stream = None; }
+                    result?;
+                    return Ok(self.rendered.as_ref().unwrap());
+                }
+            }
+        }
+        let previous = self.rendered.take().filter(|b| b.len() == len);
+        match self.prepare_range(k, start, len, budget, previous, false)? {
             NativeRange::Owned(bytes) => Ok(self.rendered.insert(bytes)),
             NativeRange::Cached(range) => Ok(&self.cache.as_ref().unwrap().1[range]),
         }
     }
 
     fn prepare_range(&mut self, k:usize, start:usize, len:usize, budget:&mut Budget,
-                     previous:Option<Buf<u8>>) -> R<NativeRange> {
+                     previous:Option<Buf<u8>>, finish_tile:bool) -> R<NativeRange> {
         let rows=self.meta.segment_rows(k)?;let (row,rows)=self.native_layout(self.meta.bw,rows)?;let needed=product(row,rows)?;
         if start>needed||len>needed-start{return Err((INVALID,"native range outside segment"));}
         if self.meta.compression != 1 && self.cache.as_ref().is_some_and(|(index, _)| *index == k) {
             return Ok(NativeRange::Cached(start..start+len));
         }
-        let off=self.meta.offsets.get(&mut self.source,k)?;
-        let count=usize::try_from(self.meta.counts.get(&mut self.source,k)?).map_err(|_|(LIMIT,"segment count overflow"))?;
+        let (off, count) = match &self.stream {
+            Some(cursor) if cursor.segment == k => (cursor.stream.input.off, cursor.stream.input.count),
+            _ => {
+                let off = self.meta.offsets.get(&mut self.source, k)?;
+                let count = usize::try_from(self.meta.counts.get(&mut self.source, k)?).map_err(|_| (LIMIT, "segment count overflow"))?;
+                (off, count)
+            }
+        };
         if len==0{return Buf::new(0,&self.source.mem).map(NativeRange::Owned);}
         if self.meta.compression==1&&self.streaming_codec(){
             if count<needed||off>self.source.len||count as u64>self.source.len-off{return Err((INVALID,"uncompressed segment range"));}
@@ -266,61 +474,97 @@ impl Handle{
             if first==start&&last==end{return Ok(NativeRange::Owned(raw));}
             let mut out=Buf::zeros(len,self.limits.max_output,&self.source.mem)?;out.copy_from_slice(&raw[start-first..end-first]);return Ok(NativeRange::Owned(out));
         }
-        let small=needed<=65536&&count<=65536;
-        let copies=if self.meta.predictor==1&&self.meta.le==cfg!(target_endian="little"){1}else{3};
-        let whole_lzw=if self.meta.compression==5 && !small && needed<=1048576 && count<=1048576 && needed<=self.limits.max_output && count<=self.source.input{
-            let decode=product(needed,copies)?.checked_add(count).ok_or((LIMIT,"LZW staging extent"))?;
-            let peak=if start==0&&len==needed{decode}else{decode.max(needed.checked_add(len).ok_or((LIMIT,"LZW cache extent"))?)};
-            self.source.mem.fits(needed.max(count),peak)
-        }else{false};
-        if whole_lzw {
-            let quota=native::work_limit(count,needed).map_err(err)?;let total=product(quota,2)?;
-            if total>budget.remaining{return Err((LIMIT,"LZW validation/decode budget"));}
-            budget.remaining-=quota;self.stream=None;
-            if start==0&&len==needed{
-                self.cache=None;let encoded=self.source.read(off,count)?;
-                return self.decode_segment(k,encoded,budget).map(NativeRange::Owned);
+        let small = needed <= 65536 && count <= 65536;
+        let whole = start == 0 && len == needed;
+        let previous = previous.filter(|_| !whole);
+        if !self.streaming_codec() || (whole && small) {
+            self.stream = None;
+            self.segment(k, budget)?;
+            return Ok(NativeRange::Cached(start..start + len));
+        }
+        let cap = if matches!(self.meta.compression, 8 | 32946) && !self.meta.tiled {
+            let (stride, groups) = self.native_layout(self.meta.bw, self.meta.bh)?;
+            product(stride, groups)?
+        } else {
+            needed
+        };
+        if small && cap > self.limits.max_output { return Err((LIMIT, "native segment output limit")); }
+        if whole && self.meta.compression == 5 && needed <= 1048576 && count <= 1048576
+            && needed <= self.limits.max_output && count <= self.source.input {
+            let copies = if self.meta.predictor == 1 && self.meta.le == cfg!(target_endian="little") { 1 } else { 3 };
+            let peak = product(needed, copies)?.checked_add(count).ok_or((LIMIT, "LZW staging extent"))?;
+            if self.source.mem.fits(needed.max(count), peak) {
+                self.stream = None;
+                self.cache = None;
+                let quota = native::work_limit(count, needed).map_err(err)?;
+                verified_tiff::spend(budget, product(quota, 2)?).map_err(err)?;
+                let encoded = self.source.read(off, count)?;
+                return self.decode_segment(k, encoded, &mut Budget { remaining: quota }).map(NativeRange::Owned);
             }
         }
-        if whole_lzw || !self.streaming_codec() || small {
-            self.segment(k,budget)?;
-            return Ok(NativeRange::Cached(start..start+len));
-        }
-        // A scanline traversal starting at the beginning of a modest Deflate
-        // segment can retain all checked samples within the existing limits.
-        let cache_rows=matches!(self.meta.compression,8|32946) && start==0 && len==row && row<needed
-            && needed<=256*1024 && self.fits_stream_buffer(needed,count)?;
-        let (first,last)=if cache_rows {(0,needed)} else {checked::row_range(needed,row,start,len).map_err(err)?};
-        let end=start+len;
-        let mut raw=Buf::zeros(last-first,self.limits.max_output,&self.source.mem)?;
-        let cached=self.stream.take().filter(|c| c.k==k && c.next<=first);
-        let next=if let Some(mut cached)=cached {
-            let mut stream=match cached.stream.take() {
-                Some(stream)=>stream,
-                None=>cached.spec.open(&mut self.source)?,
-            };
-            stream.range(&mut self.source,first,&mut raw)?;
-            Cached{k,next:last,spec:cached.spec,stream:Some(stream)}
+
+        let end = start + len;
+        // Predictors and component swaps need their complete source rows.
+        let (first, last) = if self.meta.predictor == 1
+            && (self.meta.le == cfg!(target_endian="little") || self.meta.bits <= 8) {
+            (start, end)
         } else {
-            self.cache=None;
-            let codec=self.meta.compression;
-            let cap=if matches!(codec,8|32946) && !self.meta.tiled {product(row,self.meta.bh)?} else {needed};
-            let quota=native::work_limit(count,cap).map_err(err)?;
-            verified_tiff::spend(budget,product(quota,2)?).map_err(err)?;
-            let spec=StreamSpec{off,count,codec,row,needed,cap,reverse:self.meta.fill==2,quota};
-            let mut check=spec.open(&mut self.source)?;
-            check.range(&mut self.source,first,&mut raw)?;
-            check.finish(&mut self.source)?;
-            Cached{k,next:last,spec,stream:None}
+            checked::row_range(needed, row, start, len).map_err(err)?
         };
-        let native=self.transform_native(raw,row)?;
-        if cache_rows {
-            self.cache=Some((k,native));
-            return Ok(NativeRange::Cached(0..len));
-        }
-        if last<needed {self.stream=Some(next);}
-        if first==start&&last==end{return Ok(NativeRange::Owned(native));}
-        let mut out=Buf::zeros(len,self.limits.max_output,&self.source.mem)?;out.copy_from_slice(&native[start-first..end-first]);
-        Ok(NativeRange::Owned(out))
+        let cached = self.stream.take().filter(|c| c.segment == k && c.stream.produced <= first);
+        if cached.is_none() { self.cache = None; }
+        let mut raw = match previous.filter(|buf| buf.len() == last - first) {
+            Some(buf) => buf,
+            None => Buf::zeros(last - first, self.limits.max_output, &self.source.mem)?,
+        };
+        let finish = end == needed || finish_tile;
+        let next = if let Some(mut cursor) = cached {
+            cursor.read(&mut self.source, first, &mut raw, finish, budget)?;
+            if finish { None } else { Some(cursor) }
+        } else {
+            // Subsampled Deflate strips retain the original conservative work
+            // allowance for every image row. Codec output uses storage bands.
+            let work_cap = if !small && !self.meta.tiled && matches!(self.meta.compression, 8 | 32946) {
+                product(row, self.meta.bh)?
+            } else { cap };
+            let quota = native::work_limit(count, work_cap).map_err(err)?;
+            let reservation = if small { quota } else { product(quota, 2)? };
+            verified_tiff::spend(budget, reservation).map_err(err)?;
+            let spec = SegmentSpec { off, count, codec: self.meta.compression, row, needed, cap, reverse: self.meta.fill == 2 };
+            self.open_range(k, spec, quota, first, &mut raw, finish)?
+        };
+        let native = self.transform_native(raw, row)?;
+        let result = if first == start && last == end {
+            native
+        } else {
+            let mut out = Buf::new(len, &self.source.mem)?;
+            out.extend(&native[start-first..end-first])?;
+            out
+        };
+        self.stream = next;
+        Ok(NativeRange::Owned(result))
     }
+
+    fn open_range(&mut self, segment: usize, spec: SegmentSpec, quota: usize, first: usize,
+                  out: &mut [u8], finish: bool) -> R<Option<Cached>> {
+        // Small segments formerly used a stack decoder. Keep that option when
+        // a persistent codec state would exceed the handle's allocation limits.
+        let size = std::mem::size_of::<Engine>();
+        let window = spec.count.min(WINDOW);
+        let small = spec.needed <= WINDOW && spec.count <= WINDOW;
+        let transforms = self.meta.predictor != 1 || (self.meta.bits > 8 && self.meta.le != cfg!(target_endian="little"));
+        let retain = !small || self.source.mem.fits(size.max(window), size + window + if transforms { 3 * out.len() } else { 0 });
+        let mut storage = if retain { Some(Buf::new(1, &self.source.mem)?) } else { None };
+        let retain_lzw_output = retain && spec.needed <= 1024 * 1024 && spec.needed <= self.limits.max_output;
+        let (mut stream, mut engine) = Stream::open(&mut self.source, spec, quota, retain_lzw_output)?;
+        stream.range(&mut engine, &mut self.source, first, out, finish)?;
+        if !finish {
+            if let Some(mut storage) = storage.take() {
+                storage.push(engine)?;
+                return Ok(Some(Cached { segment, stream, engine: storage, reserved_in_call: true }));
+            }
+        }
+        Ok(None)
+    }
+
 }

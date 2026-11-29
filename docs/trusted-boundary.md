@@ -1,5 +1,7 @@
 # Trusted boundary
 
+The C adapter retains the input window, private row and codec cursor for incremental PackBits, LZW and Deflate reads. The core proves packet, dictionary/phrase, output-frame and Deflate/checksum transitions. Window continuity across calls, matching state to the directory and segment, and publication through C pointers are adapter responsibilities. [Incremental read contract](reader-features.md#large-image-memory-behavior)
+
 For eligible RGBA reads, the C caller supplies writable word storage. The adapter checks the address extent, alignment, private-plane disjointness and rectangle geometry before forming a `MaybeUninit<u32>` slice. The checked row functions initialize the exact ABGR words after the complete LZW validation has succeeded. Caller allocation validity and the adapter’s composition of those conditions remain FFI responsibilities. [Public reader and proof](full-image-reader.md)
 
 [ARM build tooling](arm.md) compiles these same audited sources on aarch64.

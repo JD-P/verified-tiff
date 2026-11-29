@@ -35,7 +35,7 @@ impl Handle {
         let luma=if photo==6{self.reals(529,[0.299,0.587,0.114])?}else{[0.299,0.587,0.114]};let rbw=if photo==6{self.reals(532,[0.,255.,128.,255.,128.,255.])?}else{[0.,255.,128.,255.,128.,255.]};
         if luma.iter().any(|v|*v<0.||*v>1.)||luma[1]<=0.||rbw.iter().any(|v|*v<0.||*v>255.){return Err((INVALID,"YCbCr conversion coefficients"));}
         let mut out=Buf::zeros(product(product(w,h)?,4)?,self.limits.max_output,&self.source.mem)?;
-        let mut budget=Budget{remaining:self.work};if out.len()>budget.remaining{return Err((LIMIT,"RGBA color work limit"));}budget.remaining-=out.len();
+        let mut budget=self.read_budget();if out.len()>budget.remaining{return Err((LIMIT,"RGBA color work limit"));}budget.remaining-=out.len();
         for by in y/bh..=(bottom-1)/bh{for bx in x/bw..=(right-1)/bw{
             let k=by*across+bx;let rr=right.min((bx+1)*bw);let bb=bottom.min((by+1)*bh);let left=x.max(bx*bw);let top=y.max(by*bh);
             let mut band=None;let mut band_index=usize::MAX;
@@ -52,14 +52,14 @@ impl Handle {
                     let index=ly/vs;
                     if index!=band_index{
                         let bytes=product((bw-1)/hs+1,hs*vs+2)?;
-                        band=Some(self.native_range(k,index*bytes,bytes,&mut budget)?);band_index=index;
+                        band=Some(self.native_range(k,index*bytes,bytes,self.meta.tiled && index==(bb-1-by*bh)/vs,&mut budget)?);band_index=index;
                     }
                 }else if planar==1{
-                    if staged.is_none(){direct=Some(self.native_range(k,ly*row,row,&mut budget)?);}
+                    if staged.is_none(){direct=Some(self.native_range(k,ly*row,row,self.meta.tiled && yy+1==bb,&mut budget)?);}
                 }else{
                     for _ in 0..product(rr-left,ch)?{words.push(0u16)?;}
                     for plane in 0..if planar==2{ch}else{1}{
-                        let data=self.native_range(geometry::segment(across,(height-1)/bh+1,if planar==2{ch}else{1},bx,by,plane).map_err(err)?,ly*row,row,&mut budget)?;
+                        let data=self.native_range(geometry::segment(across,(height-1)/bh+1,if planar==2{ch}else{1},bx,by,plane).map_err(err)?,ly*row,row,self.meta.tiled && yy+1==bb,&mut budget)?;
                         for xx in left..rr{for c in 0..if planar==2{1}else{ch}{
                             let ci=if planar==2{plane}else{c};let index=(xx-bx*bw)*if planar==2{1}else{ch}+c;
                             words[(xx-left)*ch+ci]=decoder::sample(&data,0,index,bits)? as u16;

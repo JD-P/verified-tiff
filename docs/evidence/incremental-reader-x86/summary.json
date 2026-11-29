@@ -1,0 +1,203 @@
+{
+  "baseline": "1a58ad8b1359410aa4178968e3918b833817355c",
+  "platform": "x86_64 Linux, Intel Xeon Platinum 8370C",
+  "verified": 2030,
+  "errors": 0,
+  "negative_checks": 183,
+  "verification": "Pinned whole-crate verification and all negative checks from scripts/verify.sh. Independent standalone mutation drivers ran concurrently on the same sources. The combined log follows the release script order.",
+  "source_sha256": {
+    "src/lib.rs": "246442cb00b30da132ad0f6ebba434446b531ff5ef229b17c66eaeef8f5df4fc",
+    "src/native_stream.rs": "8ba14567b91e4cdef4868e1798fce30da8405738ed9e22e59ae95950a004b71b",
+    "compat/src/stream.rs": "8408944c4cf46e6335b85e6e8ece3622a64590d2928a0a9936135a0a27e652e6",
+    "compat/src/decoder.rs": "cc0b7601c790cd0a80ba23540f9e683c414d7f20f84ba4211aa47bf21cae82f8",
+    "compat/src/color.rs": "2a27ab66c198bbbf617d132bb666f3512453718e9723080253361d34028e0326",
+    "compat/src/gray.rs": "4715532d1f503c0b9c7add942e541231ce20c6b292420e242980541cf31894c9",
+    "compat/tests/reader_features.c": "fd6f6bb7dde4fd39b21f796e0f62addb0cfe121bc7bf44d489e7f7781d29230d",
+    "compat/tests/reader_features.py": "deea41c7487068844d67103786d39e184fd815b60854edb5645af309a9ee0e52",
+    "scripts/reject-run-optimization.py": "2acacc1578032545366b1da9d491450aa8608596df7989d14f87915ed31d9534",
+    "scripts/verify.sh": "b04a56a1aa94617cb8280e0066ddcbc26a5d78b939a6ac7752daae30fca51db1",
+    "benchmarks/full-image-gap.py": "82a66b9e1fee092441c1d7a1717ae42de47cfdf3f29122d6359debb10bdb9551",
+    "benchmarks/reader.c": "40826303b3eadc6a5bad612a4f6893fef9e875bf026f917cdbdd49629013d652",
+    "benchmarks/reader-call.c": "67222aab9c1947fe5404a6c54646d069625a6afde6884de3ac4c2deb8f801525"
+  },
+  "runtime": {
+    "rust_tests": 87,
+    "python_core_tests": 98,
+    "python_compat_tests_per_build": 78,
+    "original_corpus": 31,
+    "fuzz_iterations": 20000,
+    "pillow": {
+      "pillow_version": "13.0.0",
+      "forced_libtiff": true,
+      "loader_binding_confirmed": true,
+      "exact_files": 12
+    },
+    "pinned_upstream_c_tests": 108,
+    "forced_scalar_webp": true,
+    "asan_ubsan_c": true,
+    "c_coverage": {
+      "public_symbols": 198,
+      "emitted_functions": 243,
+      "lines": 1363,
+      "branches": 1465
+    }
+  },
+  "measurements": {
+    "workloads": 116,
+    "main_workloads": 95,
+    "exact_previous": 116,
+    "exact_c": 114,
+    "main_geometric_mean_relative_to_c": {
+      "before": 1.8446293433481273,
+      "after": 1.8505493407309228
+    },
+    "paired_ms": {
+      "large-strip-deflate/firstrow": {
+        "before": {
+          "q1": 9.087106,
+          "median": 9.3147414,
+          "q3": 9.5075696
+        },
+        "after": {
+          "q1": 0.0324118958,
+          "median": 0.0326228019,
+          "q3": 0.0342757079
+        },
+        "reference": {
+          "q1": 0.034170772599999996,
+          "median": 0.0346239541,
+          "q3": 0.0350560647
+        }
+      },
+      "large-strip-lzw/firstrow": {
+        "before": {
+          "q1": 46.6354233,
+          "median": 46.8574585,
+          "q3": 48.410109
+        },
+        "after": {
+          "q1": 0.034711938000000005,
+          "median": 0.0354749236,
+          "q3": 0.0395394749
+        },
+        "reference": {
+          "q1": 0.378240701,
+          "median": 0.382542228,
+          "q3": 0.396645741
+        }
+      },
+      "large-strip-deflate/crop": {
+        "before": {
+          "q1": 9.12613245,
+          "median": 9.26071867,
+          "q3": 9.733638599999999
+        },
+        "after": {
+          "q1": 4.70979669,
+          "median": 4.75057654,
+          "q3": 4.79792937
+        },
+        "reference": {
+          "q1": 4.50090067,
+          "median": 4.54398393,
+          "q3": 4.80249082
+        }
+      },
+      "large-strip-lzw/crop": {
+        "before": {
+          "q1": 36.823501,
+          "median": 37.1203,
+          "q3": 37.5441512
+        },
+        "after": {
+          "q1": 24.149375600000003,
+          "median": 24.429296100000002,
+          "q3": 24.5705574
+        },
+        "reference": {
+          "q1": 12.3601854,
+          "median": 12.9630676,
+          "q3": 13.8197595
+        }
+      },
+      "gray-packbits/scan": {
+        "before": {
+          "q1": 0.9329324059999999,
+          "median": 0.951106558,
+          "q3": 0.9826729000000001
+        },
+        "after": {
+          "q1": 0.907959713,
+          "median": 0.9150901189999999,
+          "q3": 0.941545355
+        },
+        "reference": {
+          "q1": 2.84258876,
+          "median": 2.87361934,
+          "q3": 2.89711196
+        }
+      },
+      "gray-lzw/scan": {
+        "before": {
+          "q1": 1.54496091,
+          "median": 1.55231244,
+          "q3": 1.5576023600000002
+        },
+        "after": {
+          "q1": 1.99060959,
+          "median": 2.00452019,
+          "q3": 2.03311595
+        },
+        "reference": {
+          "q1": 1.12583917,
+          "median": 1.13361326,
+          "q3": 1.15346069
+        }
+      },
+      "complex64-lzw/scan": {
+        "before": {
+          "q1": 20.177086199999998,
+          "median": 20.426113899999997,
+          "q3": 21.0610899
+        },
+        "after": {
+          "q1": 25.346897600000002,
+          "median": 25.8388561,
+          "q3": 28.3439947
+        },
+        "reference": {
+          "q1": 13.0076938,
+          "median": 13.4220005,
+          "q3": 14.726756400000001
+        }
+      },
+      "gray-deflate/scan": {
+        "before": {
+          "q1": 0.859366726,
+          "median": 0.863188683,
+          "q3": 0.881939245
+        },
+        "after": {
+          "q1": 0.9694384960000001,
+          "median": 0.983641729,
+          "q3": 0.995270175
+        },
+        "reference": {
+          "q1": 0.583605014,
+          "median": 0.5908408660000001,
+          "q3": 0.5934376450000001
+        }
+      }
+    }
+  },
+  "evidence_sha256": {
+    "callbacks.json": "6eeb2b28b5a6fa07ab606507416f822ac5d70bf3dd9ab7b524d1e0e9407b83ce",
+    "calls.json.gz": "618f038a4e58dc1b4c06d220ce8a63138f1c606cdc55f8d89dc58fcb0f8a4e4f",
+    "profiles.json.gz": "0adc937fababa6e7624b0ef9a905c30d30c76a00f95f7d745a969ef978e688d1",
+    "proof-gate.log.gz": "cd480ed366a0b25349c6029d53540ba789e19a074aa65f367efc4b29f72d5790",
+    "release.json.gz": "ce27a4a738eda244128e200491af4a7d5323abbaf8e09a5023f20362d5839582",
+    "runtime.log.gz": "72d86234ccfe4d154f030b152f6e7765ea7761356825bfc336e01a9b50fd264f",
+    "scanlines.json.gz": "48c9ed7174e89540a8280928a7c4ec2dd7a50476a624108244dc9f67c2234892",
+    "verification-summary.json": "6d89621ca391679bdc37b68142306d96cdd8f351346c83af6c404d60d1879941"
+  }
+}

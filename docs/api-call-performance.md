@@ -1,5 +1,9 @@
 # Where C libtiff is faster
 
+The table below profiles an earlier revision. Current scanline and crop
+timings are available in the [incremental reader measurements](incremental-reader.md).
+
+
 On an Intel Xeon Platinum 8370C, C libtiff 4.7.1 had the lower median on **84 of 95 main decode workloads** and **99 of all 116 measured workloads** against verified-tiff at `89c5713`. Giving each main decode workload equal weight, verified time was **1.97× C time**. The largest ratio was a partial scanline read. The largest absolute gap was a full-color WebP render. [Every workload by public API](evidence/api-path-x86/workloads.md) · [Ranked CSV with timings, hotspots and input-byte counts](evidence/api-path-x86/workloads.csv)
 
 | Main decode operation | Work per handle | C had the lower median |

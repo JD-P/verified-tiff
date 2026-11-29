@@ -1,0 +1,154 @@
+{
+  "scope": "Payload bytes returned by memory callbacks after open, one public operation. Intersect callback ranges with strip payload ranges.",
+  "source_sha256": "e03d6e3a11a431389e73a53f0456f0bcf05aa6d0f0daa8c10747da7a097a803d",
+  "records": [
+    {
+      "name": "large-strip-deflate",
+      "mode": "firstrow",
+      "input_sha256": "c9b7bbf7265de0959afc1baeaea0f09d984f2e0cb89eb9b67c4c973bb6913b64",
+      "geometry": {
+        "width": 4096,
+        "height": 4096,
+        "tiled": false,
+        "stored_segments": 1,
+        "rows_per_strip": 4096,
+        "tile_width": null,
+        "tile_height": null,
+        "codec": 8,
+        "predictor": 1
+      },
+      "encoded_bytes": 91468,
+      "engines": {
+        "before": {
+          "read_calls": 2,
+          "bytes_returned": 91468,
+          "payload_bytes": 91468,
+          "distinct_payload_bytes": 91468
+        },
+        "after": {
+          "read_calls": 1,
+          "bytes_returned": 65536,
+          "payload_bytes": 65536,
+          "distinct_payload_bytes": 65536
+        },
+        "reference": {
+          "read_calls": 1,
+          "bytes_returned": 91468,
+          "payload_bytes": 91468,
+          "distinct_payload_bytes": 91468
+        }
+      }
+    },
+    {
+      "name": "large-strip-deflate",
+      "mode": "crop",
+      "input_sha256": "c9b7bbf7265de0959afc1baeaea0f09d984f2e0cb89eb9b67c4c973bb6913b64",
+      "geometry": {
+        "width": 4096,
+        "height": 4096,
+        "tiled": false,
+        "stored_segments": 1,
+        "rows_per_strip": 4096,
+        "tile_width": null,
+        "tile_height": null,
+        "codec": 8,
+        "predictor": 1
+      },
+      "encoded_bytes": 91468,
+      "engines": {
+        "before": {
+          "read_calls": 2,
+          "bytes_returned": 91468,
+          "payload_bytes": 91468,
+          "distinct_payload_bytes": 91468
+        },
+        "after": {
+          "read_calls": 1,
+          "bytes_returned": 65536,
+          "payload_bytes": 65536,
+          "distinct_payload_bytes": 65536
+        },
+        "reference": {
+          "read_calls": 1,
+          "bytes_returned": 91468,
+          "payload_bytes": 91468,
+          "distinct_payload_bytes": 91468
+        }
+      }
+    },
+    {
+      "name": "large-strip-lzw",
+      "mode": "firstrow",
+      "input_sha256": "b696a4ba4ce1a669791f5418659100fad347fd1993c1c6588db1fda25d5d836b",
+      "geometry": {
+        "width": 4096,
+        "height": 4096,
+        "tiled": false,
+        "stored_segments": 1,
+        "rows_per_strip": 4096,
+        "tile_width": null,
+        "tile_height": null,
+        "codec": 5,
+        "predictor": 1
+      },
+      "encoded_bytes": 5544799,
+      "engines": {
+        "before": {
+          "read_calls": 85,
+          "bytes_returned": 5544799,
+          "payload_bytes": 5544799,
+          "distinct_payload_bytes": 5544799
+        },
+        "after": {
+          "read_calls": 1,
+          "bytes_returned": 65536,
+          "payload_bytes": 65536,
+          "distinct_payload_bytes": 65536
+        },
+        "reference": {
+          "read_calls": 2,
+          "bytes_returned": 5544799,
+          "payload_bytes": 5544799,
+          "distinct_payload_bytes": 5544799
+        }
+      }
+    },
+    {
+      "name": "large-strip-lzw",
+      "mode": "crop",
+      "input_sha256": "b696a4ba4ce1a669791f5418659100fad347fd1993c1c6588db1fda25d5d836b",
+      "geometry": {
+        "width": 4096,
+        "height": 4096,
+        "tiled": false,
+        "stored_segments": 1,
+        "rows_per_strip": 4096,
+        "tile_width": null,
+        "tile_height": null,
+        "codec": 5,
+        "predictor": 1
+      },
+      "encoded_bytes": 5544799,
+      "engines": {
+        "before": {
+          "read_calls": 85,
+          "bytes_returned": 5544799,
+          "payload_bytes": 5544799,
+          "distinct_payload_bytes": 5544799
+        },
+        "after": {
+          "read_calls": 44,
+          "bytes_returned": 2883521,
+          "payload_bytes": 2883521,
+          "distinct_payload_bytes": 2883521
+        },
+        "reference": {
+          "read_calls": 2,
+          "bytes_returned": 5544799,
+          "payload_bytes": 5544799,
+          "distinct_payload_bytes": 5544799
+        }
+      }
+    }
+  ]
+}

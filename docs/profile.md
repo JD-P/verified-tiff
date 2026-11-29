@@ -2,10 +2,10 @@
 
 A bounded single-strip LZW RGBA read can validate the packed plane before expanding straight to caller storage. The JPEG prefix decoder reuses its validated lookahead cursor. The ordinary VP8 release build specializes its fixed probability-tree calls. [Public API performance and bounds](full-image-reader.md)
 
-The C reader captures fax samples and partial compressed rows during stream
-validation. VP8L can retain checked auxiliary images across entropy-table
-allocation. These paths preserve the original work charges, strict codec
-endings and caller-visible bytes. [Single-pass reader measurements](one-pass-reader.md)
+The C reader captures fax samples during stream validation. PackBits, LZW and
+Deflate scanline reads can return a prefix and validate the ending on completion. VP8L can retain checked auxiliary images across entropy-table
+allocation. Completed reads preserve strict codec endings. Valid inputs retain
+their pixel bytes and conservative work quotas. [Incremental reader measurements](incremental-reader.md)
 
 The [aarch64 Linux build](arm.md) uses this same profile and decoder source,
 with existing scalar WebP dispatch. It adds no accepted TIFF representation
@@ -347,7 +347,7 @@ is unchanged; the new core contracts are local step/sample refinements.
 The [Deflate/LERC optimization](reader-optimization.md) changes execution cost,
 not accepted formats or resource limits. Deflate batches refine the existing
 transition model; complete native segment requests use private staging to avoid
-replay. Partial requests retain bounded memory and full validation before exposure.
+replay. Partial C requests retain bounded memory and validate the consumed prefix.
 LERC's top-bit search retains its original integer/software-IEEE semantics.
 
 The [RGBA optimization](rgba-optimization.md) specializes contiguous native

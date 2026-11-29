@@ -1,5 +1,17 @@
 # Proof ledger
 
+## Incremental C scanlines
+
+`LzwOutput::append` proves that each accepted data code appends exactly its
+modeled phrase to private output, preserves earlier bytes and storage past
+the phrase, and maintains a bounded dictionary of valid phrase positions.
+`lz_decode_once` composes those same steps and still proves whole-stream
+acceptance and byte equality. Deflate's transitions retain their checked
+output, checksum and work contracts. The whole-core run checked 2,030 obligations with zero errors. The C adapter
+decides when to suspend a decoder and when to require its ending. Tests compare public return values and
+pixels with C libtiff and check caller buffers, callback restarts and
+multi-strip work accounting. [Proof receipt](evidence/incremental-reader-x86/verification-summary.json) · [Public read contract](reader-features.md#large-image-memory-behavior)
+
 ## Direct grayscale output and JPEG lookahead
 
 The grayscale kernels prove the value of each initialized ABGR word in a bilevel or gray8 row. The bilevel table specifies which input bit controls each pixel, including at a partial final byte. The JPEG prefix cursor proves equality to the existing bit-by-bit cursor after consuming the actual Huffman code length, including byte stuffing. The VP8 tree walk keeps its original acceptance and depth contracts when inlined. The C adapter checks source and destination extents and decodes into bounded private storage before passing a caller row to the grayscale kernel. [Implementation and verification evidence](full-image-reader.md)
@@ -19,9 +31,9 @@ equal to the scalar upsampling and color conversion. LERC's dense unpacking
 refines the original per-bit fields through the physical end of the input.
 Its four-word Fletcher update refines four steps of the existing checksum.
 
-The C adapter privately stages partial reads until the stream ending is
-checked. Its scanline cache test exercises the exact two-quota boundary and
-one unit less. Callback behavior, continuity across replay, allocation ownership
+At the time of those measurements the C adapter staged partial reads until
+the stream ending was checked. The current incremental scanline test still
+exercises the exact two-quota boundary and one unit less. Callback behavior, continuity across replay, allocation ownership
 and C pointer validity remain adapter responsibilities. [Measurements and proof receipts](one-pass-reader.md)
 
 ## Earlier reader optimizations

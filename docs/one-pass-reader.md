@@ -1,5 +1,9 @@
 # Reusing validated TIFF data
 
+These measurements describe the earlier whole-strip validation policy.
+[Current partial-read behavior and measurements](incremental-reader.md)
+
+
 Across 95 main decode workloads on an Intel Xeon Platinum 8370C, the verified reader took **1.96× the time of C libtiff 4.7.1**, down from 2.15× for the previous verified release rebuilt on the same machine. That is a 1.10× geometric-mean speedup. The verified reader matched or beat C on 11 of the 95. All 116 outputs matched the previous release byte for byte. [All workload medians](evidence/one-pass-x86/measurements.md) · [Raw samples](evidence/one-pass-x86/results.json.gz)
 
 | Public C API workload | Previous verified ms | Current verified ms | C libtiff ms | Previous ÷ current |
@@ -42,7 +46,7 @@ For a fax strip the segment fee is `64 × compressed_bytes + 4 × stored_pixels 
 
 ## What the remaining gap costs
 
-On the 4096 × 4096 single-strip Deflate image, stock C returned the first row in 0.035 ms. A matched C/zlib control that stopped after that row took 0.035 ms. The same control took 7.748 ms when it checked the full stream length, ending and checksum before publishing the row. The verified reader took 9.338 ms. The extra work in the C control accounts for about 83% of this particular stock-C-to-verified latency gap. Corrupting the last checksum byte preserved the prefix's pixels and made full validation fail. The contract requires reaching the trailer even for row zero. These times are specific to this fixture and zlib build. The controls use 13 shuffled batches of at least 180 ms. [Control measurements](evidence/one-pass-x86/validation-controls.json.gz)
+On the 4096 × 4096 single-strip Deflate image, stock C returned the first row in 0.035 ms. A matched C/zlib control that stopped after that row took 0.035 ms. The same control took 7.748 ms when it checked the full stream length, ending and checksum before publishing the row. The verified reader took 9.338 ms. The extra work in the C control accounts for about 83% of this particular stock-C-to-verified latency gap. Corrupting the last checksum byte preserved the prefix's pixels and made full validation fail. That release required reaching the trailer even for row zero. These times are specific to this fixture and zlib build. The controls use 13 shuffled batches of at least 180 ms. [Control measurements](evidence/one-pass-x86/validation-controls.json.gz)
 
 For a fresh read of row 4,094, the operation must traverse most of the strip anyway. Callback byte counts below cover the compressed payload during the read itself. Timings include opening the handle. The comparison used 11 shuffled batches of at least 150 ms.
 

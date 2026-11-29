@@ -23,10 +23,11 @@ pub unsafe extern "C" fn vt_try_gray(
         }
         let (x, y, w, rows) = (x as usize, y as usize, width as usize, height as usize);
         if w == 0 || rows == 0 || w > 65536 || x > m.width || w > m.width - x
-            || y > m.height || rows > m.height - y || (m.bits == 1 && x % 8 != 0)
+            || y > m.height || rows != m.height - y || (m.bits == 1 && x % 8 != 0)
         {
             return Ok(0);
         }
+        // A crop ending earlier uses the resumable reader and leaves the suffix unread.
         let (flip_x, flip_y) = adapter_geometry::orientation(m.orientation, orientation as usize).map_err(err)?;
         if flip_x { return Ok(0); }
 

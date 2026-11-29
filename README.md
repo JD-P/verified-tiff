@@ -8,6 +8,11 @@ This is an attempt at a formally verified replacement library for
 [libtiff](https://en.wikipedia.org/wiki/LibTIFF) written in
 [Rust](https://rust-lang.org/) and [Verus](https://www.cs.cmu.edu/~csd-phd-blog/2023/rust-verification-with-verus/).
 
+On a 4,096 × 4,096 single-strip image, the first Deflate scanline now takes
+0.033 ms including open and close, down from 9.315 ms. C libtiff took 0.035 ms.
+The scanline read retains the running checksum and checks the trailer when a
+read finishes the strip. [Incremental scanline measurements and error behavior](docs/incremental-reader.md)
+
 On the November 2026 x86-64 benchmark, three complete public reads of
 textured WebP, bilevel LZW and textured JPEG took 171 ms in total, down from
 291 ms in the previous verified release. C libtiff took 97 ms. Across 95 main

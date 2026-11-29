@@ -196,7 +196,7 @@ the original Raster theorem to claim end-to-end C integration verification.
 
 Read-side extensions are specified in docs/reader-features.md. Preserve lazy
 strile metadata, allocation accounting, failure-atomic cropped/partial reads,
-resumable validation before exposure, and the original strict codec endings.
+resumable prefix validation, and strict endings on completing reads.
 `native_stream` proves local packet/dictionary/Deflate transitions; it does not
 verify adapter input-window continuity. Preserve all four reader negative gates,
 component permutation/suffix contracts, IEEE16/24 Predictor 3 proofs, and
@@ -209,7 +209,7 @@ Preserve LERC's top-bit equivalence to the original software IEEE model,
 Deflate batch exact acceptance/state/bytes/frame/work contracts, all four
 reject-reader-optimization gates and the scalar API. Complete native Deflate
 segments may decode once only while output is private until checksum/ending
-validation. Partial reads retain validation-before-exposure and bounded replay.
+validation. Partial calls validate the bytes needed for the request and retain bounded state.
 Keep conservative quotas, tests/stream_batch.rs, the independent zlib fixtures,
 numeric boundary tests and C failed-read buffer checks. Before/after benchmarks
 must require exact output bytes including JPEG and current full-crate proof hashes.
@@ -230,7 +230,7 @@ normal narrowing equivalence, VP8 filter/DC transform and VP8L coordinate
 models, Predictor 3 coordinates and all eight reject-kernel gates. Packed RGBA
 lookup tables and Lab gamma tables remain unverified adapter presentation code.
 LZW complete staging has the same private-output, conservative-budget and 1 MiB
-optional RGBA admission rules as Deflate. Partial reads still validate endings.
+optional RGBA admission rules as Deflate. A completing read validates the ending.
 Run the packed crop matrix, exhaustive VP8 DC oracle and LERC tie/carry tests;
 retain exact before/after comparisons including JPEG.
 
@@ -314,5 +314,6 @@ The fused fax, partial-strip and WebP paths are documented in
 `docs/one-pass-reader.md`. Preserve their conservative work charges, codec
 endings and private output staging. The callback regression counts payload
 bytes for a late-row read and a multirow crop, and checks that a failed read
-can be retried. A cached first scanline of a Deflate segment retains both work
-reservations and the 256 KiB staging cap.
+can be retried. Partial scanlines preserve their size-dependent work reservations and stop after
+the requested output. Preserve the corrupt-trailer, callback, tight-allocation
+and resumed multi-strip budget tests described in docs/reader-features.md.

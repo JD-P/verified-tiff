@@ -112,6 +112,13 @@ int main(int argc,char **argv){
   const char *mode=argv[1];
   TIFFOpenOptions *options=TIFFOpenOptionsAlloc();assert(options);
 #ifndef ORACLE
+  if(!strcmp(mode,"resumebudget")){
+    assert(argc==5 && VTIFFOpenOptionsSetLimits(options,INT64_MAX,1<<20,strtoull(argv[4],NULL,10)));
+  }
+  if(!strcmp(mode,"checksumtight")){
+    TIFFOpenOptionsSetMaxSingleMemAlloc(options,16384);
+    TIFFOpenOptionsSetMaxCumulatedMemAlloc(options,65536);
+  }
   if(!strcmp(mode,"croptight")){
     TIFFOpenOptionsSetMaxSingleMemAlloc(options,524288);TIFFOpenOptionsSetMaxCumulatedMemAlloc(options,524288);
     assert(VTIFFOpenOptionsSetLimits(options,INT64_MAX,524288,1000000000));
@@ -182,26 +189,31 @@ int main(int argc,char **argv){
     if(short_budget){
       memset(row,0xa5,n+8);
       assert(TIFFReadScanline(t,row,0,0)==-1);
-      for(size_t i=0;i<n+8;i++)assert(row[i]==0xa5);
+      expect_fill(row,n+8);
+      size_t size=(size_t)TIFFStripSize(t);
+      uint8_t *strip=malloc(size+8);assert(strip);memset(strip,0xa5,size+8);
+      assert(TIFFReadEncodedStrip(t,0,strip,-1)==-1 && io.payload_bytes==0);
+      expect_fill(strip,size+8);free(strip);
       save(argv[3],row,n);free(row);TIFFClose(t);assert(io.closed==1);free(bytes);return 0;
     }
     if(scancache){
       FILE *out=fopen(argv[3],"wb");assert(out);memset(row,0xa5,n+8);
       uint32_t requests[]={0,1,h-1,0};
-      io.payload_bytes=0;
       for(size_t i=0;i<sizeof(requests)/sizeof(requests[0]);i++){
+        io.payload_bytes=0;
         assert(TIFFReadScanline(t,row,requests[i],0)==1);
-        assert(io.payload_bytes==count);
-        for(size_t j=n;j<n+8;j++)assert(row[j]==0xa5);
+        if(i==0 || i==3) assert(io.payload_bytes>0 && io.payload_bytes<count);
+        if(i==1) assert(io.payload_bytes==0);
+        expect_fill(row+n,8);
         assert(fwrite(row,1,n,out)==n);
-        // All subsequent rows, including the backward read, come from checked storage.
-        io.fail_at=io.payload_start;
+        // Row one is already in the live input window. Later rows may refill.
+        io.fail_at=i==0?io.payload_start:0;
       }
       assert(!fclose(out));free(row);TIFFClose(t);assert(io.closed==1);free(bytes);return 0;
     }
     uint32_t y=h*3/4;
-    // Fail after the requested row during validation, then retry the same handle.
-    io.fail_at=io.payload_end-1;memset(row,0xa5,n+8);
+    // Fail a refill needed to reach this row, then retry on the same handle.
+    io.fail_at=io.payload_start+65536;memset(row,0xa5,n+8);
     assert(TIFFReadScanline(t,row,y,0)==-1);
     for(size_t i=0;i<n+8;i++)assert(row[i]==0xa5);
     io.fail_at=0;io.payload_bytes=0;
@@ -210,7 +222,7 @@ int main(int argc,char **argv){
     for(size_t i=0;i<sizeof(requests)/sizeof(requests[0]);i++){
       size_t prior=io.payload_bytes;
       assert(TIFFReadScanline(t,row,requests[i],0)==1);
-      if(i==0 || i==3)assert(io.payload_bytes-prior==count);
+      if(i==0 || i==3)assert(io.payload_bytes>prior && io.payload_bytes-prior<count);
       for(size_t j=n;j<n+8;j++)assert(row[j]==0xa5);
       assert(fwrite(row,1,n,out)==n);
     }
@@ -220,7 +232,7 @@ int main(int argc,char **argv){
     crop.req_orientation=ORIENTATION_TOPLEFT;crop.col_offset=7;crop.row_offset=(int)y;
     uint32_t raster[cw*ch+2];memset(raster,0xa5,sizeof(raster));io.payload_bytes=0;
     assert(TIFFRGBAImageGet(&crop,raster,cw,ch));
-    assert(io.payload_bytes==count && raster[cw*ch]==UINT32_C(0xa5a5a5a5) && raster[cw*ch+1]==UINT32_C(0xa5a5a5a5));
+    assert(io.payload_bytes>0 && io.payload_bytes<count && raster[cw*ch]==UINT32_C(0xa5a5a5a5) && raster[cw*ch+1]==UINT32_C(0xa5a5a5a5));
     for(size_t i=0;i<cw*ch;i++){
       uint8_t v=(uint8_t)TIFFGetR(raster[i]);
       assert(v==TIFFGetG(raster[i]) && v==TIFFGetB(raster[i]) && TIFFGetA(raster[i])==255);
@@ -275,14 +287,93 @@ int main(int argc,char **argv){
     uint8_t buffer[8192];assert(TIFFReadBufferSetup(t,buffer,sizeof(buffer)));b.buffer=buffer;b.buffer_size=sizeof(buffer);b.maxread=0;
     tmsize_t n=TIFFScanlineSize(t);uint8_t *row=malloc((size_t)n);assert(row&&TIFFReadScanline(t,row,0,0)==1&&b.reads>0);assert(b.maxread<=sizeof(buffer));free(row);
     TIFFClose(t);assert(a.closed==0&&b.closed==1);free(bytes);save(argv[3],"ok",2);return 0;
+  }else if(!strcmp(mode,"badprefix")){
+    const size_t width=(size_t)TIFFScanlineSize(t);
+    uint8_t *row=malloc(width+8);assert(row);memset(row,0xa5,width+8);
+    assert(TIFFReadScanline(t,row,0,0)==-1);
+#ifndef ORACLE
+    expect_fill(row,width+8);
+#endif
+    free(row);save(argv[3],"ok",2);
+  }else if(!strcmp(mode,"resumebudget")){
+#ifndef ORACLE
+    uint32_t rows=0;assert(TIFFGetField(t,TIFFTAG_ROWSPERSTRIP,&rows) && rows>=3);
+    size_t width=(size_t)TIFFScanlineSize(t);
+    uint8_t *row=malloc(width);assert(row && TIFFReadScanline(t,row,0,0)==1);free(row);
+    TIFFRGBAImage im;char message[1024];
+    assert(TIFFRGBAImageBegin(&im,t,1,message));im.req_orientation=ORIENTATION_TOPLEFT;
+    im.row_offset=1;
+    uint32_t *pixels=malloc((rows+1)*sizeof(*pixels));assert(pixels);
+    memset(pixels,0xa5,(rows+1)*sizeof(*pixels));
+    // This call must pay for both the resumed strip and the new strip.
+    assert(!TIFFRGBAImageGet(&im,pixels,1,rows));
+    expect_fill((const uint8_t*)pixels,(rows+1)*sizeof(*pixels));
+    im.row_offset=(int)rows;assert(TIFFRGBAImageGet(&im,pixels,1,1));
+    assert(pixels[0]==UINT32_C(0xff070707));
+    TIFFRGBAImageEnd(&im);free(pixels);save(argv[3],"ok",2);
+#endif
+  }else if(!strcmp(mode,"checksumtile")){
+    uint8_t bytes[7];memset(bytes,0xa5,sizeof(bytes));
+    assert(TIFFReadEncodedTile(t,0,bytes,3)==3);
+    for(size_t i=0;i<3;i++)assert(bytes[i]==0);
+    for(size_t i=3;i<sizeof(bytes);i++)assert(bytes[i]==0xa5);
+    size_t size=(size_t)TIFFTileSize(t);
+    uint8_t *tile=malloc(size+8);assert(tile);memset(tile,0xa5,size+8);
+    assert(TIFFReadEncodedTile(t,0,tile,-1)==-1);
+#ifndef ORACLE
+    expect_fill(tile,size+8);
+#endif
+    free(tile);
+    TIFFRGBAImage image;
+    char message[1024];
+    assert(TIFFRGBAImageBegin(&image,t,1,message));
+    image.req_orientation=ORIENTATION_TOPLEFT;
+    uint32_t crop[4];memset(crop,0xa5,sizeof(crop));
+    assert(!TIFFRGBAImageGet(&image,crop,2,2));
+#ifndef ORACLE
+    expect_fill((const uint8_t *)crop,sizeof(crop));
+#endif
+    TIFFRGBAImageEnd(&image);save(argv[3],"ok",2);
+  }else if(!strcmp(mode,"checksumrows")||!strcmp(mode,"checksumtight")){
+    uint32_t height=0;
+    const size_t width=(size_t)TIFFScanlineSize(t);
+    assert(TIFFGetField(t,TIFFTAG_IMAGELENGTH,&height) && height>1 && width>=4);
+    uint8_t *row=malloc(width+8);assert(row);
+    for(uint32_t y=0;y<height;y++){
+      memset(row,0xa5,width+8);
+      int status=TIFFReadScanline(t,row,y,0);
+      if(y==height-1){
+        assert(status==-1);
+#ifndef ORACLE
+        expect_fill(row,width+8);
+#endif
+      }else{
+        assert(status==1);
+        for(size_t i=0;i<width;i++)assert(row[i]==(uint8_t)y);
+        for(size_t i=width;i<width+8;i++)assert(row[i]==0xa5);
+      }
+    }
+    memset(row,0xa5,width+8);
+    assert(TIFFReadEncodedStrip(t,0,row,3)==3);
+    for(size_t i=0;i<3;i++)assert(row[i]==0);
+    for(size_t i=3;i<width+8;i++)assert(row[i]==0xa5);
+    free(row);save(argv[3],"ok",2);
   }else if(!strcmp(mode,"rejectrgba")){
     uint32_t w=0,h=0;assert(TIFFGetField(t,TIFFTAG_IMAGEWIDTH,&w)&&TIFFGetField(t,TIFFTAG_IMAGELENGTH,&h));
     size_t size=(size_t)w*h*4;uint32_t *rgba=malloc(size+16);assert(rgba);memset(rgba,0xa5,size+16);
     assert(!TIFFReadRGBAImageOriented(t,w,h,rgba,ORIENTATION_TOPLEFT,1));for(size_t i=0;i<size+16;i++)assert(((uint8_t*)rgba)[i]==0xa5);free(rgba);save(argv[3],"ok",2);
   }else if(!strcmp(mode,"reject")){
-    tmsize_t n=TIFFScanlineSize(t);uint8_t *row=malloc((size_t)n+16);assert(row);memset(row,0xa5,(size_t)n+16);assert(TIFFReadScanline(t,row,0,0)==-1);for(size_t i=0;i<(size_t)n+16;i++)assert(row[i]==0xa5);free(row);
-    /* Complete reads may validate while decoding into private staging, but
-     * checksum/truncation/end errors must never expose that partial result. */
+    uint32_t rows=0;assert(TIFFGetField(t,TIFFTAG_IMAGELENGTH,&rows) && rows>1);
+    tmsize_t n=TIFFScanlineSize(t);
+    uint8_t *row=malloc((size_t)n+16);assert(row);memset(row,0xa5,(size_t)n+16);
+    assert(TIFFReadScanline(t,row,0,0)==1);
+    for(size_t i=0;i<(size_t)n;i++)assert(row[i]==0);
+    for(size_t i=(size_t)n;i<(size_t)n+16;i++)assert(row[i]==0xa5);
+    memset(row,0xa5,(size_t)n+16);
+    assert(TIFFReadScanline(t,row,rows-1,0)==-1);
+    for(size_t i=0;i<(size_t)n+16;i++)assert(row[i]==0xa5);
+    free(row);
+    /* Complete calls still check strict endings before publishing. */
     n=TIFFStripSize(t);assert(n>0);uint8_t *strip=malloc((size_t)n+16);assert(strip);memset(strip,0xa5,(size_t)n+16);
     assert(TIFFReadEncodedStrip(t,0,strip,n)==-1);for(size_t i=0;i<(size_t)n+16;i++)assert(strip[i]==0xa5);free(strip);
     uint32_t w=0,h=0;assert(TIFFGetField(t,TIFFTAG_IMAGEWIDTH,&w)&&TIFFGetField(t,TIFFTAG_IMAGELENGTH,&h));

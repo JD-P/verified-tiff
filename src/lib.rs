@@ -205,6 +205,7 @@ pub fn mul(a: usize, b: usize) -> (r: Result<usize, Error>)
 #[derive(Debug, Clone, Copy)]
 pub struct Budget { pub remaining: usize }
 
+#[inline]
 pub fn spend(b: &mut Budget, n: usize) -> (r: Result<(), Error>)
     ensures final(b).remaining <= old(b).remaining,
         r.is_ok() == (n <= old(b).remaining),
@@ -656,10 +657,10 @@ fn convert_alpha(_s:&[u8],g:Geometry,n:usize,output:&mut [u8])
 }
 
 // Modern TIFF LZW and old libtiff LSB-packed LZW share a bounded dictionary.
-spec fn lz_initial() -> Seq<Seq<u8>> {
+pub closed spec fn lz_initial() -> Seq<Seq<u8>> {
     Seq::new(258, |i: int| if i < 256 { seq![i as u8] } else { Seq::empty() })
 }
-spec fn lz_width(n: int, legacy: bool) -> int {
+pub closed spec fn lz_width(n: int, legacy: bool) -> int {
     if legacy {
         if n < 512 { 9 } else if n < 1024 { 10 } else if n < 2048 { 11 } else { 12 }
     } else {
@@ -669,14 +670,14 @@ spec fn lz_width(n: int, legacy: bool) -> int {
 spec fn lz_defined(d: Seq<Seq<u8>>, c: int) -> bool {
     0 <= c < 256 || 258 <= c < d.len()
 }
-spec fn lz_data_ok(d: Seq<Seq<u8>>, prev: int, c: int, legacy: bool) -> bool {
+pub closed spec fn lz_data_ok(d: Seq<Seq<u8>>, prev: int, c: int, legacy: bool) -> bool {
     (prev == 256 || d.len() < 4096 || legacy)
     && (lz_defined(d,c) || (c == d.len() && lz_defined(d,prev)))
 }
-spec fn lz_phrase(d: Seq<Seq<u8>>, prev: int, c: int) -> Seq<u8> {
+pub closed spec fn lz_phrase(d: Seq<Seq<u8>>, prev: int, c: int) -> Seq<u8> {
     if c == d.len() { d[prev].push(d[prev][0]) } else { d[c] }
 }
-spec fn lz_after(d: Seq<Seq<u8>>, prev: int, c: int) -> Seq<Seq<u8>> {
+pub closed spec fn lz_after(d: Seq<Seq<u8>>, prev: int, c: int) -> Seq<Seq<u8>> {
     if prev == 256 || d.len() == 4096 { d } else { d.push(d[prev].push(lz_phrase(d,prev,c)[0])) }
 }
 
@@ -1054,6 +1055,150 @@ fn copy_from_prefix(out:&mut[u8],src:usize,dst:usize,n:usize)
     dest.copy_from_slice(source);
 }
 
+/// Dictionary entries refer to completed phrases in private, retained output.
+/// Consecutive starts give each phrase length including its successor's first byte.
+pub struct LzwOutput {
+    positions: [u32;4097],
+    next: usize,
+    previous: usize,
+    previous_start: usize,
+    produced: usize,
+    dictionary: Ghost<Seq<Seq<u8>>>,
+}
+
+impl LzwOutput {
+    pub closed spec fn count(&self) -> int { self.produced as int }
+    pub closed spec fn prev(&self) -> int { self.previous as int }
+    pub closed spec fn dict(&self) -> Seq<Seq<u8>> { self.dictionary@ }
+    pub closed spec fn wire_width(&self,legacy:bool) -> int { lz_width(self.next as int,legacy) }
+    pub closed spec fn valid(&self, out:Seq<u8>, needed:usize) -> bool {
+        let d = self.dictionary@;
+        &&& 258 <= self.next <= 4096 && d.len() == self.next
+        &&& self.previous == 256 || lz_defined(d,self.previous as int)
+        &&& self.previous == 256 ==> self.next == 258
+        &&& self.previous_start <= self.produced <= needed <= u32::MAX
+        &&& needed <= out.len()
+        &&& forall|c:int| 0<=c<256 ==> #[trigger] d[c]==seq![c as u8]
+        &&& forall|c:int| 258<=c<self.next ==> 1<=#[trigger] d[c].len()<=c+1
+            && self.positions@[c] as int+d[c].len()==self.positions@[c+1] as int+1
+            && self.positions@[c] as int+d[c].len()<=self.produced
+        &&& forall|c:int,k:int| 258<=c<self.next && 0<=k<d[c].len() ==>
+            #[trigger] out[self.positions@[c] as int+k]==d[c][k]
+        &&& self.previous != 256 ==> self.previous_start as int+d[self.previous as int].len()==self.produced
+            && (self.next<4096 ==> self.positions@[self.next as int]==self.previous_start)
+        &&& forall|k:int| self.previous!=256 && 0<=k<d[self.previous as int].len() ==>
+            out[self.previous_start as int+k]==d[self.previous as int][k]
+    }
+
+    pub fn new(out:&[u8],needed:usize) -> (r:Self)
+        requires needed<=u32::MAX,needed<=out.len(),
+        ensures r.valid(out@,needed),r.count()==0,r.prev()==256,r.dict()==lz_initial(),
+    {
+        Self {positions:[0u32;4097],next:258,previous:256,previous_start:0,produced:0,dictionary:Ghost(lz_initial())}
+    }
+
+    #[inline(always)]
+    pub fn clear(&mut self,out:&[u8],needed:usize)
+        requires old(self).valid(out@,needed),
+        ensures final(self).valid(out@,needed),final(self).count()==old(self).count(),
+            final(self).prev()==256,final(self).dict()==lz_initial(),
+    {
+        self.next=258; self.previous=256; self.dictionary=Ghost(lz_initial());
+    }
+
+    #[inline(always)]
+    pub fn written(&self) -> (r:usize) ensures r==self.count(), { self.produced }
+
+    #[inline(always)]
+    pub fn width(&self,legacy:bool) -> (r:usize)
+        ensures r==self.wire_width(legacy),9<=r<=12,
+    { LzTable::width(self.next,legacy) }
+
+    #[inline(always)]
+    pub fn append(&mut self,code:usize,legacy:bool,needed:usize,output:&mut[u8]) -> (r:Result<usize,Error>)
+        requires old(self).valid(old(output)@,needed),code<4096,code!=256,code!=257,
+        ensures
+            r.is_ok()==(lz_data_ok(old(self).dict(),old(self).prev(),code as int,legacy)
+                && lz_phrase(old(self).dict(),old(self).prev(),code as int).len()<=needed-old(self).count()),
+            final(output).len()==old(output).len(),
+            r.is_err() ==> final(output)@==old(output)@,
+            r.is_ok() ==> final(self).valid(final(output)@,needed) && final(self).prev()==code
+                && final(self).dict()==lz_after(old(self).dict(),old(self).prev(),code as int)
+                && final(self).count()==old(self).count()+r.unwrap() && 1<=r.unwrap()<=4096
+                && r.unwrap()==lz_phrase(old(self).dict(),old(self).prev(),code as int).len(),
+            r.is_ok() ==> forall|k:int|0<=k<r.unwrap() ==> #[trigger] final(output)@[old(self).count() as int+k]
+                ==lz_phrase(old(self).dict(),old(self).prev(),code as int)[k],
+            forall|k:int|0<=k<old(output).len() && (k<old(self).count() || k>=final(self).count()) ==>
+                final(output)@[k]==old(output)@[k],
+    {
+        let mut next=self.next;
+        let previous=self.previous;
+        let previous_start=self.previous_start;
+        let produced=self.produced;
+        let positions=&mut self.positions;
+        let ghost d=self.dictionary@;
+        let ghost old_next=next;
+        if code > next || (code == next && previous == 256)
+            || (next == 4096 && !legacy && previous != 256) { return Err(Error::Invalid); }
+        assert(lz_data_ok(d,previous as int,code as int,legacy));
+        if previous!=256 { assert(1<=d[previous as int].len()<=previous+1); }
+        let n = if code < 256 { 1 } else if code < next {
+            assert(1<=d[code as int].len()<=code+1);
+            assert(positions@[code as int] as int+d[code as int].len()==positions@[code as int+1] as int+1);
+            (positions[code+1] - positions[code]) as usize + 1
+        } else {
+            produced - previous_start + 1
+        };
+        assert(n==lz_phrase(d,previous as int,code as int).len() && n>0);
+        if n>needed-produced{return Err(Error::Invalid);}
+        let ghost before=output@;let ghost old_positions=positions@;
+        if code<256{output[produced]=code as u8;}
+        else if code<next{
+            let src=positions[code] as usize;
+            copy_from_prefix(output,src,produced,n);
+        }else{
+            let old_len=n-1;
+            copy_from_prefix(output,previous_start,produced,old_len);
+            output[produced+old_len]=output[previous_start];
+        }
+        assert forall|k:int|0<=k<n implies output@[produced as int+k]==lz_phrase(d,previous as int,code as int)[k] by {
+            if code>=256 && code<next {assert(before[positions@[code as int] as int+k]==d[code as int][k]);}
+            else if code>=next {
+                if k<n-1 {assert(before[previous_start as int+k]==d[previous as int][k]);}
+                else {assert(k==n-1);assert(before[previous_start as int]==d[previous as int][0]);}
+            }
+        };
+        let ghost dictionary=lz_after(d,previous as int,code as int);
+        if previous == 256 {
+            positions[next]=produced as u32;
+        } else if next < 4096 {
+            positions[next+1]=produced as u32;
+            next+=1;
+        }
+        assert forall|c:int,k:int|258<=c<next && 0<=k<dictionary[c].len() implies #[trigger] output@[positions@[c] as int+k]==dictionary[c][k] by {
+            if c<old_next {assert(positions@[c]==old_positions[c]);assert(before[positions@[c] as int+k]==d[c][k]);}
+            else {
+                assert(c==old_next);assert(positions@[c]==previous_start);
+                if k<d[previous as int].len(){assert(before[previous_start as int+k]==d[previous as int][k]);}
+                else {assert(k==d[previous as int].len());assert(previous_start as int+k==produced);}
+            }
+        };
+        assert forall|c:int| 258<=c<next implies 1<=#[trigger] dictionary[c].len()<=c+1
+            && positions@[c] as int+dictionary[c].len()==positions@[c+1] as int+1 by {
+            if c<old_next {
+                assert(dictionary[c]==d[c]);
+            } else { assert(c==old_next && previous<c); }
+        }
+        assert(dictionary[code as int] =~= lz_phrase(d,previous as int,code as int));
+        self.next=next;
+        self.previous=code;
+        self.previous_start=produced;
+        self.produced=produced+n;
+        self.dictionary=Ghost(dictionary);
+        Ok(n)
+    }
+}
+
 fn lz_decode_once(s:&[u8],needed:usize,output:&mut[u8])->(r:Result<(),Error>)
     requires needed<=u32::MAX,needed<=old(output).len(),
     ensures r.is_ok()==lzw_valid(s@,0,s.len() as int,needed as int),
@@ -1065,116 +1210,39 @@ fn lz_decode_once(s:&[u8],needed:usize,output:&mut[u8])->(r:Result<(),Error>)
     let legacy=lz_is_legacy(s,0,s.len());
     let mut bits=LzBits{at:0,bit:0,end:s.len(),legacy};
     if bits.read(s,9)?!=256{return Err(Error::Invalid);}
-    // Entry c is the preceding phrase plus the first byte of its successor.
-    // Consecutive starts therefore give both the location and length. The last
-    // slot records the end of the preceding phrase when the dictionary freezes.
-    let mut positions=[0u32;4097];
-    let mut next=258usize;
-    let mut previous=256usize;
-    let ghost mut dictionary=lz_initial();
-    let mut produced=0usize;let mut previous_start=0usize;
+    let mut state=LzwOutput::new(output,needed);
     loop
-        invariant bits.valid(s@),bits.end==s.len(),bits.legacy==lz_legacy(s@,0,s.len() as int),258<=next<=4096, dictionary.len()==next,
-            previous==256 || lz_defined(dictionary, previous as int),
-            previous==256 ==> next==258,
-            forall|c:int| 0<=c<256 ==> #[trigger] dictionary[c]==seq![c as u8],
-            forall|c:int| 258<=c<next ==> 1<=#[trigger] dictionary[c].len()<=c+1
-                && positions@[c] as int+dictionary[c].len()==positions@[c+1] as int+1,
-            previous!=256 && next<4096 ==> positions@[next as int]==previous_start,
-            produced<=needed<=u32::MAX,needed<=output.len(),output.len()==old(output).len(),previous_start<=produced,
-            lzw_valid(s@,0,s.len() as int,needed as int)==lz_valid(s@,bits.pos(),bits.end as int,dictionary,previous as int,(needed-produced) as int,bits.legacy),
-            forall|k:int|0<=k<produced ==> output@[k]==lzw_byte(s@,0,s.len() as int,k),
-            forall|k:int|0<=k<needed-produced ==> lzw_byte(s@,0,s.len() as int,produced as int+k)==lz_byte(s@,bits.pos(),bits.end as int,dictionary,previous as int,k,bits.legacy),
+        invariant bits.valid(s@),bits.end==s.len(),bits.legacy==lz_legacy(s@,0,s.len() as int),
+            state.valid(output@,needed),output.len()==old(output).len(),
+            lzw_valid(s@,0,s.len() as int,needed as int)==lz_valid(s@,bits.pos(),bits.end as int,state.dictionary@,state.previous as int,(needed-state.produced) as int,bits.legacy),
+            forall|k:int|0<=k<state.produced ==> output@[k]==lzw_byte(s@,0,s.len() as int,k),
+            forall|k:int|0<=k<needed-state.produced ==> lzw_byte(s@,0,s.len() as int,state.produced as int+k)==lz_byte(s@,bits.pos(),bits.end as int,state.dictionary@,state.previous as int,k,bits.legacy),
             forall|k:int|needed<=k<output.len() ==> output@[k]==old(output)@[k],
-            forall|c:int|258<=c<next ==> positions@[c] as int+dictionary[c].len()<=produced,
-            forall|c:int,k:int|258<=c<next && 0<=k<dictionary[c].len() ==> #[trigger] output@[positions@[c] as int+k]==dictionary[c][k],
-            previous!=256 ==> previous_start as int+dictionary[previous as int].len()==produced,
-            forall|k:int|previous!=256 && 0<=k<dictionary[previous as int].len() ==> output@[previous_start as int+k]==dictionary[previous as int][k],
         decreases bits.end as int*8-bits.pos(),
     {
         reveal_with_fuel(lz_valid,1);
+        let produced=state.produced;
+        let previous=state.previous;
         if produced==needed && previous!=256 && bits.at_tail(){return Ok(());}
-        let ghost prior_pos=bits.pos();let ghost d=dictionary;let ghost old_next=next;
-        let code=bits.read(s,LzTable::width(next,bits.legacy))?;
-        if code==256{
-            let ghost old_previous=previous;
-            next=258;previous=256;
-            proof {dictionary=lz_initial();}
-            assert forall|k:int|0<=k<needed-produced implies lzw_byte(s@,0,s.len() as int,produced as int+k)==lz_byte(s@,bits.pos(),bits.end as int,dictionary,previous as int,k,bits.legacy) by {
-                assert(lzw_byte(s@,0,s.len() as int,produced as int+k)==lz_byte(s@,prior_pos,bits.end as int,d,old_previous as int,k,bits.legacy));
-                reveal_with_fuel(lz_byte,1);
-            };
-        }else if code==257{
+        let ghost prior_pos=bits.pos();
+        let ghost d=state.dictionary@;
+        let code=bits.read(s,state.width(bits.legacy))?;
+        if code==257 {
             if produced!=needed || !bits.at_tail(){return Err(Error::Invalid);}
             return Ok(());
-        }else{
-            if code > next || (code == next && previous == 256)
-                || (next == 4096 && !bits.legacy && previous != 256) { return Err(Error::Invalid); }
-            assert(lz_data_ok(d,previous as int,code as int,bits.legacy));
-            if previous!=256 { assert(1<=d[previous as int].len()<=previous+1); }
-            let n = if code < 256 { 1 } else if code < next {
-                (positions[code+1] - positions[code]) as usize + 1
-            } else {
-                produced - previous_start + 1
-            };
-            assert(n==lz_phrase(d,previous as int,code as int).len() && n>0);
-            if n>needed-produced{return Err(Error::Invalid);}
-            let ghost before=output@;let ghost old_positions=positions@;
-            if code<256{output[produced]=code as u8;}
-            else if code<next{
-                let src=positions[code] as usize;
-                copy_from_prefix(output,src,produced,n);
-            }else{
-                let old_len=n-1;
-                copy_from_prefix(output,previous_start,produced,old_len);
-                output[produced+old_len]=output[previous_start];
-            }
-            assert forall|k:int|0<=k<n implies output@[produced as int+k]==lz_phrase(d,previous as int,code as int)[k] by {
-                if code>=256 && code<next {assert(before[positions@[code as int] as int+k]==d[code as int][k]);}
-                else if code>=next {
-                    if k<n-1 {assert(before[previous_start as int+k]==d[previous as int][k]);}
-                    else {assert(k==n-1);assert(before[previous_start as int]==d[previous as int][0]);}
-                }
-            };
-            assert forall|k:int|0<=k<produced+n implies output@[k]==lzw_byte(s@,0,s.len() as int,k) by {
-                if k>=produced{
-                    assert(output@[k]==lz_phrase(d,previous as int,code as int)[k-produced]);
-                    assert(lzw_byte(s@,0,s.len() as int,k)==lz_byte(s@,prior_pos,bits.end as int,d,previous as int,k-produced,bits.legacy));
-                    reveal_with_fuel(lz_byte,1);
-                }else{
-                    assert(output@[k]==before[k]);
-                    assert(before[k]==lzw_byte(s@,0,s.len() as int,k));
-                }
-            };
-            proof {dictionary=lz_after(d,previous as int,code as int);}
-            assert forall|k:int|0<=k<needed-produced-n implies lzw_byte(s@,0,s.len() as int,produced as int+n+k)==lz_byte(s@,bits.pos(),bits.end as int,dictionary,code as int,k,bits.legacy) by {
-                assert(lzw_byte(s@,0,s.len() as int,produced as int+n+k)==lz_byte(s@,prior_pos,bits.end as int,d,previous as int,n as int+k,bits.legacy));
-                reveal_with_fuel(lz_byte,1);
-            };
-            if previous == 256 {
-                positions[next]=produced as u32;
-            } else if next < 4096 {
-                positions[next+1]=produced as u32;
-                next+=1;
-            }
-            assert forall|c:int,k:int|258<=c<next && 0<=k<dictionary[c].len() implies #[trigger] output@[positions@[c] as int+k]==dictionary[c][k] by {
-                if c<old_next {assert(positions@[c]==old_positions[c]);assert(before[positions@[c] as int+k]==d[c][k]);}
-                else {
-                    assert(c==old_next);assert(positions@[c]==previous_start);
-                    if k<d[previous as int].len(){assert(before[previous_start as int+k]==d[previous as int][k]);}
-                    else {assert(k==d[previous as int].len());assert(previous_start as int+k==produced);}
-                }
-            };
-            assert forall|c:int| 258<=c<next implies 1<=#[trigger] dictionary[c].len()<=c+1
-                && positions@[c] as int+dictionary[c].len()==positions@[c+1] as int+1 by {
-                if c<old_next {
-                    assert(dictionary[c]==d[c]);
-                } else { assert(c==old_next && previous<c); }
-            }
-            assert(dictionary[code as int] =~= lz_phrase(d,previous as int,code as int));
-            previous=code;
-            previous_start=produced;produced=produced+n;
         }
+        let n=if code==256 {state.clear(output,needed);0} else {state.append(code,bits.legacy,needed,output)?};
+        assert forall|k:int|0<=k<produced+n implies #[trigger] output@[k]==lzw_byte(s@,0,s.len() as int,k) by {
+            if k>=produced {
+                assert(output@[k]==lz_phrase(d,previous as int,code as int)[k-produced]);
+                assert(lzw_byte(s@,0,s.len() as int,k)==lz_byte(s@,prior_pos,bits.end as int,d,previous as int,k-produced,bits.legacy));
+                reveal_with_fuel(lz_byte,1);
+            }
+        };
+        assert forall|k:int|0<=k<needed-produced-n implies lzw_byte(s@,0,s.len() as int,produced as int+n+k)==lz_byte(s@,bits.pos(),bits.end as int,state.dictionary@,state.previous as int,k,bits.legacy) by {
+            assert(lzw_byte(s@,0,s.len() as int,produced as int+n+k)==lz_byte(s@,prior_pos,bits.end as int,d,previous as int,n as int+k,bits.legacy));
+            reveal_with_fuel(lz_byte,1);
+        };
     }
 }
 
@@ -1337,6 +1405,7 @@ spec fn pb_byte(s: Seq<u8>, at: int, end: int, k: int) -> u8
 #[derive(Clone, Copy)]
 struct PbPacket { data: usize, next: usize, len: usize, repeat: bool }
 
+#[inline]
 fn pb_packet(s: &[u8], at: usize, end: usize) -> (r: Result<PbPacket, Error>)
     requires end <= s.len(),
     ensures r.is_ok() == pb_packet_ok(s@, at as int, end as int),
