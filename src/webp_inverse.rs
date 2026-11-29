@@ -138,7 +138,16 @@ pub(super) fn apply(t:Transform,data:&[Pixel],out:&mut[Pixel]) -> (r:Result<(),E
             let (n,m)=crate::webp_spans::select(t,data,k,x,y)?;
             if t.kind==0 {
                 if m[1]%16>13{reveal_with_fuel(finish,1);reveal(value);return Err(Error::Invalid);}
-                crate::webp_spans::predict(t,data,out,k,n,x,y,m);
+                // Select the predictor once for this coefficient span.
+                let mode = (m[1] % 16) as usize;
+                match mode {
+                    0 => crate::webp_spans::predict(t,data,out,k,n,x,y,m,0),
+                    1 => crate::webp_spans::predict(t,data,out,k,n,x,y,m,1),
+                    2 => crate::webp_spans::predict(t,data,out,k,n,x,y,m,2),
+                    11 => crate::webp_spans::predict(t,data,out,k,n,x,y,m,11),
+                    12 => crate::webp_spans::predict(t,data,out,k,n,x,y,m,12),
+                    _ => crate::webp_spans::predict(t,data,out,k,n,x,y,m,mode),
+                }
             }else{crate::webp_spans::colors(t,data,out,k,n,m);}
             if k+n<count {
                 if x+n==t.width {

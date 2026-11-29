@@ -131,11 +131,30 @@ impl Stream{
         Ok(())
     }
 }
+// The cache remains owned by the handle until the C caller commits the result.
+enum NativeRange {
+    Owned(Buf<u8>),
+    Cached(std::ops::Range<usize>),
+}
+
 pub struct Cached{pub k:usize,pub stream:Stream}
 impl Handle{
     /// Optional full LZW/Deflate staging is limited to 1 MiB even with unlimited
     /// deployment limits. Larger/tightly-budgeted requests retain row replay.
-    pub fn rgba_full_segment(&mut self,k:usize,needed:usize)->R<bool>{
+    pub fn rgba_full_segment(&mut self, k:usize, needed:usize, row:usize, rows:usize, budget:&mut Budget)->R<bool>{
+        if self.meta.compression == 1 {
+            // Coalesce only the requested rows, and only for an identity sample transform.
+            if rows <= 1 || rows.checked_mul(row) != Some(needed) || self.meta.predictor != 1
+                || (self.meta.bits > 8 && self.meta.le != cfg!(target_endian="little"))
+                || needed > 256*1024 || needed > self.limits.max_output || needed > self.source.input
+                || !self.source.mem.fits(needed, needed) {
+                return Ok(false);
+            }
+            // prepare_range charges one fixed fee. Keep the original per-row charge.
+            let per_read = native::work_limit(0, 0).map_err(err)?;
+            verified_tiff::spend(budget, product(rows-1, per_read)?).map_err(err)?;
+            return Ok(true);
+        }
         if !matches!(self.meta.compression,5|8|32946)||needed>1048576||needed>self.limits.max_output{return Ok(false);}
         let count=usize::try_from(self.meta.counts.get(&mut self.source,k)?).map_err(|_|(LIMIT,"segment count overflow"))?;
         if needed<=65536&&count<=65536{return Ok(false);}
@@ -184,22 +203,50 @@ impl Handle{
         }else{Err((NOTIMPL,"sample predictor"))}
     }
     pub fn native_range(&mut self,k:usize,start:usize,len:usize,budget:&mut Budget)->R<Buf<u8>>{
+        match self.prepare_range(k, start, len, budget, None)? {
+            NativeRange::Owned(bytes) => Ok(bytes),
+            NativeRange::Cached(range) => {
+                let bytes = &self.cache.as_ref().unwrap().1[range];
+                let mut out = Buf::new(bytes.len(), &self.source.mem)?;
+                out.extend(bytes)?;
+                Ok(out)
+            }
+        }
+    }
+
+    pub fn read_native(&mut self, k:usize, start:usize, len:usize, budget:&mut Budget) -> R<&[u8]> {
+        let previous = self.rendered.take().filter(|b| self.meta.compression == 1 && b.len() == len);
+        match self.prepare_range(k, start, len, budget, previous)? {
+            NativeRange::Owned(bytes) => Ok(self.rendered.insert(bytes)),
+            NativeRange::Cached(range) => Ok(&self.cache.as_ref().unwrap().1[range]),
+        }
+    }
+
+    fn prepare_range(&mut self, k:usize, start:usize, len:usize, budget:&mut Budget,
+                     previous:Option<Buf<u8>>) -> R<NativeRange> {
         let rows=self.meta.segment_rows(k)?;let (row,rows)=self.native_layout(self.meta.bw,rows)?;let needed=product(row,rows)?;
         if start>needed||len>needed-start{return Err((INVALID,"native range outside segment"));}
+        if self.meta.compression != 1 && self.cache.as_ref().is_some_and(|(index, _)| *index == k) {
+            return Ok(NativeRange::Cached(start..start+len));
+        }
         let off=self.meta.offsets.get(&mut self.source,k)?;
         let count=usize::try_from(self.meta.counts.get(&mut self.source,k)?).map_err(|_|(LIMIT,"segment count overflow"))?;
-        if len==0{return Buf::new(0,&self.source.mem);}
+        if len==0{return Buf::new(0,&self.source.mem).map(NativeRange::Owned);}
         if self.meta.compression==1&&self.streaming_codec(){
             if count<needed||off>self.source.len||count as u64>self.source.len-off{return Err((INVALID,"uncompressed segment range"));}
             let (first,last)=checked::row_range(needed,row,start,len).map_err(err)?;let end=start+len;
-            if last-first>self.limits.max_output{return Err((LIMIT,"native range output limit"));}
+            if last-first>self.limits.max_output || last-first>self.source.input {return Err((LIMIT,"native range byte limit"));}
             let cost=native::work_limit(last-first,last-first).map_err(err)?;
             if cost>budget.remaining{return Err((LIMIT,"native range work limit"));}budget.remaining-=cost;
-            let mut raw=self.source.read(checked::source_offset(off,first,last-first,self.source.len).map_err(err)?,last-first)?;
+            let offset = checked::source_offset(off, first, last-first, self.source.len).map_err(err)?;
+            let mut raw = match previous.filter(|b| b.len() == last-first) {
+                Some(mut bytes) => { self.source.read_into(offset, &mut bytes)?; bytes }
+                None => self.source.read(offset, last-first)?,
+            };
             if self.meta.fill==2{ns::reverse_bits(&mut raw);}
             let raw=self.transform_native(raw,row)?;
-            if first==start&&last==end{return Ok(raw);}
-            let mut out=Buf::zeros(len,self.limits.max_output,&self.source.mem)?;out.copy_from_slice(&raw[start-first..end-first]);return Ok(out);
+            if first==start&&last==end{return Ok(NativeRange::Owned(raw));}
+            let mut out=Buf::zeros(len,self.limits.max_output,&self.source.mem)?;out.copy_from_slice(&raw[start-first..end-first]);return Ok(NativeRange::Owned(out));
         }
         let small=needed<=65536&&count<=65536;
         let copies=if self.meta.predictor==1&&self.meta.le==cfg!(target_endian="little"){1}else{3};
@@ -208,24 +255,18 @@ impl Handle{
             let peak=if start==0&&len==needed{decode}else{decode.max(needed.checked_add(len).ok_or((LIMIT,"LZW cache extent"))?)};
             self.source.mem.fits(needed.max(count),peak)
         }else{false};
-        if whole_lzw{
-            let cached=self.cache.as_ref().is_some_and(|(index,_)|*index==k);
-            if !cached{
-                let quota=native::work_limit(count,needed).map_err(err)?;let total=product(quota,2)?;
-                if total>budget.remaining{return Err((LIMIT,"LZW validation/decode budget"));}
-                budget.remaining-=quota;self.stream=None;
-                if start==0&&len==needed{
-                    self.cache=None;let encoded=self.source.read(off,count)?;
-                    return self.decode_segment(k,encoded,budget);
-                }
+        if whole_lzw {
+            let quota=native::work_limit(count,needed).map_err(err)?;let total=product(quota,2)?;
+            if total>budget.remaining{return Err((LIMIT,"LZW validation/decode budget"));}
+            budget.remaining-=quota;self.stream=None;
+            if start==0&&len==needed{
+                self.cache=None;let encoded=self.source.read(off,count)?;
+                return self.decode_segment(k,encoded,budget).map(NativeRange::Owned);
             }
-            self.segment(k,budget)?;
-            let mut out=Buf::zeros(len,self.limits.max_output,&self.source.mem)?;
-            out.copy_from_slice(&self.cache.as_ref().unwrap().1[start..start+len]);return Ok(out);
         }
-        if !self.streaming_codec()||(needed<=65536&&count<=65536){
-            self.segment(k,budget)?;let mut out=Buf::zeros(len,self.limits.max_output,&self.source.mem)?;
-            out.copy_from_slice(&self.cache.as_ref().unwrap().1[start..start+len]);return Ok(out);
+        if whole_lzw || !self.streaming_codec() || small {
+            self.segment(k,budget)?;
+            return Ok(NativeRange::Cached(start..start+len));
         }
         let (first,last)=checked::row_range(needed,row,start,len).map_err(err)?;let end=start+len;
         let mut raw=Buf::zeros(last-first,self.limits.max_output,&self.source.mem)?;
@@ -241,7 +282,7 @@ impl Handle{
             let mut stream=Stream::new(&mut self.source,off,count,self.meta.compression,row,needed,cap,self.meta.fill==2,quota)?;
             stream.range(&mut self.source,0,&mut raw)?;
             stream.finish(&mut self.source)?;
-            return self.transform_native(raw,row);
+            return self.transform_native(raw,row).map(NativeRange::Owned);
         }
         // Keep a single validated, resumable segment for sequential reads.
         // Backward/random access resets its cursor and validates a fresh source.
@@ -261,8 +302,8 @@ impl Handle{
         cached.stream.range(&mut self.source,first,&mut raw)?;
         let native=self.transform_native(raw,row)?;
         self.stream=Some(cached);
-        if first==start&&last==end{return Ok(native);}
+        if first==start&&last==end{return Ok(NativeRange::Owned(native));}
         let mut out=Buf::zeros(len,self.limits.max_output,&self.source.mem)?;out.copy_from_slice(&native[start-first..end-first]);
-        Ok(out)
+        Ok(NativeRange::Owned(out))
     }
 }

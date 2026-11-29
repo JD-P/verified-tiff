@@ -319,8 +319,7 @@ pub unsafe extern "C" fn vt_read(p:*mut c_void,kind:u32,a:u32,b:u32,c:u32,d:u32,
     guard(ptr::null(),||{
         let h=handle(p)?;if len.is_null(){return Err((INVALID,"null length output"));}
         if h.meta.width==0{return Err((INVALID,"no selected image directory"));}
-        h.read(kind,a as usize,b as usize,c as usize,d as usize,usize::MAX)?;
-        let result=h.rendered.as_ref().ok_or((5,"missing output"))?;
+        let result=h.read(kind,a as usize,b as usize,c as usize,d as usize,usize::MAX)?;
         *len=result.len();Ok(result.as_ptr())
     })
 }
@@ -400,8 +399,7 @@ pub unsafe extern "C" fn vt_free_directory(p:*mut c_void)->i32{
 pub unsafe extern "C" fn vt_read_size(p:*mut c_void,kind:u32,a:u32,b:u32,wanted:usize,len:*mut usize)->*const u8{
     guard(ptr::null(),||{let h=handle(p)?;if len.is_null(){return Err((INVALID,"null length"));}
         if h.meta.width==0{return Err((INVALID,"no selected image directory"));}
-        h.read(kind,a as usize,b as usize,0,0,wanted)?;
-        let out=h.rendered.as_ref().ok_or((5,"missing read output"))?;*len=out.len();Ok(out.as_ptr())})
+        let out=h.read(kind,a as usize,b as usize,0,0,wanted)?;*len=out.len();Ok(out.as_ptr())})
 }
 
 #[no_mangle]

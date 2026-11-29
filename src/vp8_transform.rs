@@ -43,6 +43,15 @@ pub(super) open spec fn sample(c:Seq<i32>,k:int,walsh:bool) -> i32 {
     let y=k/4;let v=pass(vertical(c,0,y,walsh),vertical(c,1,y,walsh),vertical(c,2,y,walsh),vertical(c,3,y,walsh),(k%4) as usize,if walsh{3int}else{4int},walsh);
     if walsh{crate::vp8_coeff::wrapped(floor8(v)) as i32}else{floor8(v) as i32}
 }
+proof fn shift_bounds(x:int, limit:int)
+    requires 0<=limit, -limit<=x<=limit,
+    ensures -limit<=x*20091/65536<=limit, -limit<=x*35468/65536<=limit,
+        x*20091/65536==floor16(x*20091), x*35468/65536==floor16(x*35468),
+{}
+proof fn pass_bound(a:int,b:int,c:int,d:int,k:usize,bias:int,walsh:bool,limit:int)
+    requires 0<=limit,0<=bias<=4,k<4,-limit<=a<=limit,-limit<=b<=limit,-limit<=c<=limit,-limit<=d<=limit,
+    ensures -6*limit-8<=pass(a,b,c,d,k,bias,walsh)<=6*limit+8,
+{ shift_bounds(b,limit); shift_bounds(d,limit); }
 // Four independent lanes share each butterfly intermediate. The only assumed
 // operations are the fixed-size integer primitives, not this transform.
 #[verifier::spinoff_prover]
@@ -62,6 +71,11 @@ fn pass4(a:[i32;4],b:[i32;4],c:[i32;4],d:[i32;4],bias:i32,walsh:bool,limit:i32) 
     }else{
         let m1b=mul_shift16(b,20091);let m2b=mul_shift16(b,35468);
         let m1d=mul_shift16(d,20091);let m2d=mul_shift16(d,35468);
+        assert forall|j:int|0<=j<4 implies
+            -limit<=#[trigger] m1b@[j]<=limit && -limit<=m2b@[j]<=limit &&
+            -limit<=m1d@[j]<=limit && -limit<=m2d@[j]<=limit by {
+            shift_bounds(b@[j] as int,limit as int); shift_bounds(d@[j] as int,limit as int);
+        }
         let u=sub(sub(m2b,m1d),d);let v=add(add(m1b,b),m2d);
         let ac=add(add(a,c),z);let amc=add(sub(a,c),z);
         [add(ac,v),add(amc,u),sub(amc,u),sub(ac,v)]
@@ -69,7 +83,10 @@ fn pass4(a:[i32;4],b:[i32;4],c:[i32;4],d:[i32;4],bias:i32,walsh:bool,limit:i32) 
     assert forall|k:int,j:int|0<=k<4 && 0<=j<4 implies
         #[trigger] r@[k]@[j]==pass(a@[j] as int,b@[j] as int,c@[j] as int,d@[j] as int,k as usize,bias as int,walsh)
         && -6*limit-8<=r@[k]@[j]<=6*limit+8 by {
-        assert(a@[j]>=-limit && b@[j]>=-limit && c@[j]>=-limit && d@[j]>=-limit);
+        shift_bounds(b@[j] as int,limit as int); shift_bounds(d@[j] as int,limit as int);
+        pass_bound(a@[j] as int,b@[j] as int,c@[j] as int,d@[j] as int,k as usize,bias as int,walsh,limit as int);
+        if k==0 {} else if k==1 {} else if k==2 {} else {}
+
     }
     r
 }

@@ -99,9 +99,10 @@ pub(super) fn colors(t:Transform,data:&[Pixel],out:&mut[Pixel],start:usize,n:usi
         }
     }
 }
-pub(super) fn predict(t:Transform,data:&[Pixel],out:&mut[Pixel],start:usize,n:usize,x:usize,y:usize,m:Pixel)
+#[inline(always)]
+pub(super) fn predict(t:Transform,data:&[Pixel],out:&mut[Pixel],start:usize,n:usize,x:usize,y:usize,m:Pixel,mode:usize)
     requires t.valid(),t.kind==0,1<=n,0<x<t.width,0<y<t.height,start==y*t.width+x,n<=t.width-x,
-        t.width*t.height<=old(out).len(),m[1]%16<=13,
+        t.width*t.height<=old(out).len(),mode==m[1]%16,mode<=13,
         forall|j:usize|start<=j<start+n ==> #[trigger] inv::coefficient(t,data@,j)==Some(m),
     ensures final(out).len()==old(out).len(),
         inv::finish(t,data@,old(out)@,start,(t.width*t.height-start) as nat)==inv::finish(t,data@,final(out)@,(start+n) as usize,(t.width*t.height-start-n) as nat),
@@ -109,7 +110,7 @@ pub(super) fn predict(t:Transform,data:&[Pixel],out:&mut[Pixel],start:usize,n:us
 {
     assert(start+n<=t.width*t.height) by(nonlinear_arith) requires start==y*t.width+x,y<t.height,n<=t.width-x,t.width>0;
     assert(start>t.width) by(nonlinear_arith) requires start==y*t.width+x,y>0,x>0,t.width>0;
-    let end=start+n;let mut k=start;let mode=(m[1]%16) as usize;
+    let end=start+n;let mut k=start;
     let mut left=out[start-1];let mut tl=out[start-t.width-1];
     let ghost before=out@;let ghost goal=inv::finish(t,data@,out@,start,(t.width*t.height-start) as nat);
     while k<end

@@ -28,7 +28,7 @@ The [run optimizations](run-optimization.md) preserve this profile and its
 acceptance theorem. Recorded-position native LZW, packet batching, entropy
 lookahead, bulk Deflate and strip copies refine the original models. The new
 combined JPEG API is optional; no accepted format or trusted codec is added.
-The [current-source receipt](evidence/run-optimization/summary.json) records
+The [October 2026 ARM receipt](evidence/run-optimization/summary.json) records
 whole-crate verification, all 173 negative checks and exact before/after
 benchmark outputs for these refinements.
 
@@ -136,6 +136,13 @@ reserves this quota before writing compressed output, so insufficient work
 leaves the output unchanged. Padding costs work but never becomes output.
 The core has a fixed-size packet cursor and writes directly into the caller's
 buffer, with no heap allocation or full-segment scratch buffer.
+
+For the separate native strip API, `needed` bytes form complete rows of
+`stride` bytes, with a short initial row when `needed % stride` is nonzero.
+Native PackBits checks each packet against the remaining row and output lengths
+as it expands it. Empty packets after the final row are valid. A packet that
+would emit another byte fails. The native API protects the suffix on failure.
+The C reader stages the whole requested result until validation succeeds.
 
 ## LZW profile
 

@@ -124,3 +124,28 @@ fn resumable_zlib_checksum_and_budget(){
     }
     let mut decoder=Inflater::new(&wire,3).unwrap();assert!(decoder.step(&wire,2,0,wire.len()-4,&mut Budget{remaining:0}).is_err());
 }
+
+#[test]
+fn packbits_short_initial_row_noops_and_packet_boundaries() {
+    // Six requested bytes and a stride of four give a two-byte initial row.
+    let valid = [128, 255, b'A', 0, b'B', 254, b'C', 128, 128];
+    let mut out = [0xa5; 9];
+    let fee = native::work_limit(valid.len(), 6).unwrap();
+    let mut budget = Budget { remaining: fee };
+    native::decode(&valid, 32773, 4, 6, 6, &mut out, &mut budget).unwrap();
+    assert_eq!(&out[..6], b"AABCCC");
+    assert_eq!(&out[6..], &[0xa5; 3]);
+    assert_eq!(budget.remaining, 0);
+
+    for invalid in [
+        vec![254, b'A', 254, b'C'],                 // First packet crosses a row.
+        vec![255, b'A', 254, b'C'],                 // Short expansion.
+        [valid.as_slice(), &[0, b'X']].concat(),    // Extra output after the last row.
+        [valid.as_slice(), &[0]].concat(),          // Incomplete trailing literal.
+    ] {
+        let mut framed = [0xa5; 9];
+        let mut budget = Budget { remaining: native::work_limit(invalid.len(), 6).unwrap() };
+        assert!(native::decode(&invalid, 32773, 4, 6, 6, &mut framed, &mut budget).is_err());
+        assert_eq!(&framed[6..], &[0xa5; 3]);
+    }
+}

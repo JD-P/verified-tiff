@@ -7,11 +7,11 @@ Use at your own risk.**
 This is an attempt at a formally verified replacement library for
 [libtiff](https://en.wikipedia.org/wiki/LibTIFF) written in
 [Rust](https://rust-lang.org/) and [Verus](https://www.cs.cmu.edu/~csd-phd-blog/2023/rust-verification-with-verus/).
-The previous x86-64 benchmark was about 5x slower than C libtiff.
-The independently implemented run optimizations are 1.69× faster than the local
-baseline across 95 main decode workloads on the PinePhone, using the geometric
-mean of measured ratios. The optimized reader takes about 3.05× libtiff's time
-on that population. Results from different CPUs should not be compared as a speedup.
+
+On the November 2026 x86-64 benchmark, the verified reader was 1.18× faster
+than the previous revision across 95 main decode workloads. Its geometric-mean
+decode time was 2.16× that of C libtiff. [Measurements and validation](docs/reader-performance.md)
+
 I have minimal experience with Rust and zero experience with Verus, so I'm left
 in the strange position of having this artifact but not really knowing if it's any
 good or not. I guess I'll find out.
@@ -29,13 +29,10 @@ improvements, hardening, bug fixes and test coverage (especially in the C shim,
 which is currently the weak point of the whole library), and implementing more of
 the libtiff API. My goal is to eventually reach full parity with the C libtiff.
 
-Performance varies considerably by codec and operation. The historical
-benchmark below records the reader before the run optimizations; see
-[the current ARM report](docs/evidence/run-optimization/performance-report.md)
-for all 116 measured workloads and [the optimization notes](docs/run-optimization.md)
-for validation status.
+Performance varies by codec and operation. The October ARM and earlier x86-64
+measurements below used earlier revisions. [November x86-64 workload table](docs/evidence/reader-performance-x86/measurements.md) · [October ARM workload table](docs/evidence/run-optimization/performance-report.md)
 
-## Current ARM benchmark
+## October 2026 ARM benchmark
 
 The 2026-10-22 comparison rebuilt the trusted local baseline and optimized reader
 on the same PinePhone. Seven shuffled serial batches per workload were pinned to

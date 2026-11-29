@@ -264,7 +264,7 @@ impl Lzw {
     #[inline(always)]
     pub fn width(&self)->(r:usize) requires self.valid(),
         ensures r==code_width(self.dict(),self.legacy()),9<=r<=12,
-    {reveal(code_width);self.table.width(self.legacy)}
+    {reveal(code_width);LzTable::width(self.table.next,self.legacy)}
     #[inline(always)]
     pub fn code(&mut self,c:usize,out:&mut[u8;4096])->(r:Result<usize,Error>)
         requires old(self).valid(),

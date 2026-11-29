@@ -114,6 +114,7 @@ pub(super) fn read(s:&[u8],p:usize,end:usize,n:usize) -> (r:Result<u32,Error>)
 pub(super) struct Forward {pub p:usize,pub end:usize}
 impl Forward {
     pub(super) open spec fn valid(self,s:Seq<u8>) -> bool {self.end<=s.len() && self.end<=usize::MAX/8 && self.p<=self.end as int*8}
+    #[inline(always)]
     pub(super) fn read(&mut self,s:&[u8],n:usize) -> (r:Result<u32,Error>)
         requires old(self).valid(s@),n<=32,
         ensures final(self).valid(s@),final(self).end==old(self).end,
@@ -122,7 +123,7 @@ impl Forward {
             r.is_ok() ==> final(self).p==old(self).p+n,
             r.is_err() ==> *final(self)==*old(self),
     {
-        let v=read(s,self.p,self.end,n)?;self.p=self.p+n;Ok(v)
+        let v=crate::lerc_word::read(s,self.p,self.end,n)?;self.p=self.p+n;Ok(v)
     }
 }
 pub(super) open spec fn top(v:u8) -> int {
@@ -145,6 +146,7 @@ impl Reverse {
             else if v>=8{3}else if v>=4{2}else if v>=2{1}else{0};
         Ok(Self {low:start*8,p:(end-1)*8+n,end})
     }
+    #[inline(always)]
     pub(super) fn read(&mut self,s:&[u8],n:usize) -> (r:Result<u32,Error>)
         requires old(self).valid(s@),n<=32,
         ensures final(self).valid(s@),final(self).end==old(self).end,final(self).low==old(self).low,
@@ -154,7 +156,7 @@ impl Reverse {
             r.is_err() ==> *final(self)==*old(self),
     {
         if n>self.p-self.low {return Err(Error::Truncated);}
-        let v=read(s,self.p-n,self.end,n)?;self.p=self.p-n;Ok(v)
+        let v=crate::lerc_word::read(s,self.p-n,self.end,n)?;self.p=self.p-n;Ok(v)
     }
 }
 }

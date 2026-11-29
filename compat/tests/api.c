@@ -32,9 +32,14 @@ struct memory {
   unsigned char *data;
   size_t len, at;
   int closed;
+  size_t fail_at, fail_end;
 };
 static tmsize_t rd(thandle_t c, void *p, tmsize_t n) {
   struct memory *m = c;
+  if (m->at >= m->fail_at && m->at < m->fail_end)
+    return -1;
+  if (m->at < m->fail_at && (size_t)n > m->fail_at - m->at)
+    n = (tmsize_t)(m->fail_at - m->at);
   if (n > 7)
     n = 7;
   if ((size_t)n > m->len - m->at)
@@ -243,7 +248,7 @@ int main(int argc, char **argv) {
   long len = ftell(file);
   assert(len > 0);
   rewind(file);
-  struct memory mem = {malloc((size_t)len), (size_t)len, 0, 0};
+  struct memory mem = {.data = malloc((size_t)len), .len = (size_t)len};
   assert(mem.data);
   assert(fread(mem.data, 1, mem.len, file) == mem.len);
   fclose(file);
@@ -252,6 +257,25 @@ int main(int argc, char **argv) {
   assert(t);
   assert(TIFFClientdata(t) == &mem && TIFFGetReadProc(t) == rd &&
          TIFFGetSeekProc(t) == seek_mem);
+  // Exercise a short callback read after the handle already owns a row buffer.
+  size_t width = (size_t)TIFFScanlineSize(t);
+  size_t first = (size_t)TIFFGetStrileOffset(t, 0);
+  assert(width > 1 && first <= mem.len && width <= mem.len - first);
+  unsigned char *row = malloc(width + 1);
+  assert(row);
+  memset(row, 0xa5, width + 1);
+  assert(TIFFReadScanline(t, row, 0, 0) == 1);
+  assert(!memcmp(row, mem.data + first, width) && row[width] == 0xa5);
+  mem.fail_at = first + 1;
+  mem.fail_end = first + width;
+  memset(row, 0xa5, width + 1);
+  assert(TIFFReadScanline(t, row, 0, 0) == -1);
+  for (size_t i = 0; i <= width; ++i)
+    assert(row[i] == 0xa5);
+  mem.fail_at = mem.fail_end = 0;
+  assert(TIFFReadScanline(t, row, 0, 0) == 1);
+  assert(!memcmp(row, mem.data + first, width) && row[width] == 0xa5);
+  free(row);
   TIFFClose(t);
   assert(mem.closed == 1);
   free(mem.data);

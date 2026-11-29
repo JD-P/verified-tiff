@@ -1,5 +1,21 @@
 # Proof ledger
 
+The November 2026 reader optimizations refine the existing codec models.
+`native::unpack` checks row boundaries while copying PackBits packets.
+`lz_decode_once` tracks dictionary phrases as intervals in the emitted prefix,
+including the special next-code case and the frozen legacy table.
+`zstd_output::append_match` copies disjoint prefixes and proves the period of
+each overlapping match. Deflate and VP8L share a stable counting sort and
+an eight-bit lookup checked against canonical symbol rank and bit position.
+
+The JPEG DC shortcut proves the constant result of both fixed-point transform
+passes. Sixteen-pixel opaque RGBA batches use the same channel, orientation and
+suffix contracts as the scalar row. C I/O, ownership and cache selection remain
+in the adapter. The x86-64 whole-crate proof checked 1,976 obligations with
+zero errors. All 173 negative gates passed at the pinned solver limit. The
+first proof run reached that limit in the VP8 butterfly. The final proof
+includes explicit bounds for the signed shifts. [Initial solver log](evidence/reader-performance-x86/initial-proof.log.gz) · [Reader performance](reader-performance.md)
+
 The [ARM tooling](arm.md) compiles the unchanged core with pinned Rust on
 aarch64 Linux and can build the pinned Verus source natively, including verified
 vstd. Native tool validation and ordinary Cargo/test runs are separate from the
@@ -14,9 +30,9 @@ replace the decoder's historical full-crate and negative-gate receipts.
 The [run optimization pass](run-optimization.md) preserves the existing models
 and introduces explicit refinements for ordered/prefix Huffman lookup, bulk
 Deflate transitions, recorded LZW phrases, JPEG sample capture and crop spans.
-Its current ARM whole-crate run passed 1,969 obligations with zero errors and
+Its October 2026 ARM whole-crate run passed 1,969 obligations with zero errors and
 all 173 negative checks passed without solver-limit substitutes. The
-[current-source evidence](evidence/run-optimization/summary.json) records the
+[ARM evidence](evidence/run-optimization/summary.json) records the
 full proof, explicit checkpoint reuse, 82 Rust tests, 98 core Python methods,
 70 ordinary and 70 sanitized C methods, all 31 original corpus images and
 20,000 deterministic mutations. The complete 116-workload benchmark preserves

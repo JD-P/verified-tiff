@@ -1,0 +1,110 @@
+{
+  "main_decode": {
+    "count": 95,
+    "before_over_c": 2.544569624901039,
+    "after_over_c": 2.1571696903816258,
+    "speedup": 1.1795871396889865,
+    "after_at_or_faster_than_c": 11,
+    "after_within_ten_percent_or_faster": 11
+  },
+  "all_decode": {
+    "count": 106,
+    "before_over_c": 2.601065037891101,
+    "after_over_c": 2.171682029310015,
+    "speedup": 1.1977190964358209,
+    "after_at_or_faster_than_c": 11,
+    "after_within_ten_percent_or_faster": 11
+  },
+  "all_workloads": {
+    "count": 116,
+    "before_over_c": 2.2947490904083057,
+    "after_over_c": 1.930793958301683,
+    "speedup": 1.1885002439238808,
+    "after_at_or_faster_than_c": 17,
+    "after_within_ten_percent_or_faster": 17
+  },
+  "max_c_error": 1,
+  "identical_c": 114,
+  "baseline_output_matches": 116,
+  "benchmark_sha256": "516aa4e1b93c4de64b57d7b343c7755c50095071f5c82b44a0bff65cf0f28703",
+  "full_proof_obligations": 1976,
+  "negative_proof_gates": 173,
+  "runtime": {
+    "upstream": {
+      "log_sha256": "15c2be2672e57284b455e95cec2149aeb74e455b7e26687297dbe1fa38824edf",
+      "upstream_tests_passed": 108
+    },
+    "core": {
+      "log_sha256": "9e9ffa323fa5bfd0408b1d8ac9797a85b645c86c2fc748fcf2c40280cc7f0bef",
+      "python_tests": 98,
+      "workspace_rust_tests": 84,
+      "profile": "CARGO_PROFILE_DEV_OPT_LEVEL=2"
+    },
+    "forced_scalar": {
+      "log_sha256": "b20788f826630f3ec280195cf34f25f1369789c9f5f92b9cc3e8d41728c87622",
+      "rust_tests": 6
+    },
+    "compat": {
+      "log_sha256": "b4cddbf7b7b7c5fa0e763611f8ca34bb6a893649bf478efae0f342351e96ff4d",
+      "python_tests": 71
+    },
+    "sanitizers": {
+      "log_sha256": "f23ca71dfc7a2db2bd27817d65e45552757f0180b5618c18c7ff0d631eb1289e",
+      "python_tests": 71,
+      "compiler": "GCC with ASan and UBSan on the C boundary"
+    },
+    "pillow": {
+      "log_sha256": "85127ff8ff66d7147c7c3884803183a01e6007da6eec5de50bff3b1d44c16a2d",
+      "pillow_version": "13.0.0",
+      "forced_libtiff": true,
+      "loader_binding_confirmed": true,
+      "exact_files": 12
+    },
+    "fuzz": {
+      "log_sha256": "7723dd40cde70af7ecd36c2cce56c38d35563a634be193fbe8aa67067f15eac1",
+      "deterministic_iterations": 20000
+    },
+    "corpus": {
+      "log_sha256": "4bb30fdd8127493fe02f52b2b259f07fe498e0b3e2440bb50b5ca5340a0b59d0",
+      "images_passed": 31
+    },
+    "c_coverage": {
+      "log_sha256": "abf8452f39d0ac7972402f6e55f24cbf1dfbb276e8db90f20e8db7c961d1f66d",
+      "lines": [
+        1351,
+        1351
+      ],
+      "functions": [
+        242,
+        242
+      ],
+      "branches": [
+        1455,
+        1455
+      ]
+    }
+  },
+  "slowdown_repeat": {
+    "case": "webp-lossless-texture",
+    "mode": "crop",
+    "rounds": 15,
+    "milliseconds": 250,
+    "statistics": {
+      "before": {
+        "median_ms": 2.5718572,
+        "q1_ms": 2.5504842450000003,
+        "q3_ms": 2.7376273
+      },
+      "after": {
+        "median_ms": 2.5250934700000003,
+        "q1_ms": 2.4862534050000002,
+        "q3_ms": 2.640275325
+      },
+      "libtiff": {
+        "median_ms": 1.47108579,
+        "q1_ms": 1.4503573250000001,
+        "q3_ms": 1.55131855
+      }
+    }
+  }
+}

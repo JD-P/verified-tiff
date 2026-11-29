@@ -51,6 +51,14 @@ impl<T> Buf<T>{
 impl<T:Clone> Buf<T>{
     pub fn filled(n:usize,value:T,mem:&Mem)->R<Self>{let mut b=Self::new(n,mem)?;b.v.resize(n,value);Ok(b)}
 pub fn extend(&mut self,s:&[T])->R<()>{if s.len()>self.capacity-self.v.len(){return Err((LIMIT,"buffer capacity"));}self.v.extend_from_slice(s);Ok(())}}
+impl Buf<[u8;4]> {
+    /// Transfer the existing Vec and its byte charge to the native read buffer.
+    pub fn into_bytes(mut self) -> Buf<u8> {
+        let bytes = std::mem::take(&mut self.v).into_flattened();
+        let charge = std::mem::take(&mut self.charge);
+        Buf { v: bytes, mem: self.mem.clone(), charge, capacity: charge }
+    }
+}
 impl Buf<u8>{pub fn zeros(n:usize,cap:usize,mem:&Mem)->R<Self>{if n>cap{return Err((LIMIT,"buffer byte limit"));}let mut b=Self::new(n,mem)?;b.v.resize(n,0);Ok(b)}}
 impl<T> Deref for Buf<T>{type Target=[T];fn deref(&self)->&[T]{&self.v}}
 impl<T> DerefMut for Buf<T>{fn deref_mut(&mut self)->&mut[T]{&mut self.v}}

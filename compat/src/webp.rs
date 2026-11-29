@@ -59,8 +59,11 @@ impl Handle {
         }
         let container=native_webp::inspect(encoded,m.bw,rows).map_err(err)?;
         let rgba=if container.lossless{self.webp_lossless(encoded,m.bw,rows,budget)?}else{self.webp_lossy(encoded,m.bw,rows,container,budget)?};
-        let mut out=Buf::zeros(needed,self.limits.max_output,&self.source.mem)?;
         let bytes=product(rgba.len(),m.ch)?;
+        if m.ch==4 && bytes==needed && needed<=self.limits.max_output {
+            return Ok(rgba.into_bytes());
+        }
+        let mut out=Buf::zeros(needed,self.limits.max_output,&self.source.mem)?;
         if bytes>out.len(){return Err((INVALID,"WebP sample size mismatch"));}
         if m.ch==4{out[..bytes].copy_from_slice(rgba.as_flattened());}
         else{for (dst,pixel) in out[..bytes].chunks_exact_mut(3).zip(rgba.iter()){

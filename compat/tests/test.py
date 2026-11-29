@@ -20,6 +20,12 @@ class CApi(unittest.TestCase):
  def test_contracts_from_c(self):
   args=[ROOT/'tests/fixtures'/n for n in ['gray-strip.tif','logluv-pages.tif','rgb-be-tile.tif','alpha-4-1-none.tif']]+[ROOT/'tests/upstream/logluv-3c-16b.tiff']
   p=self.run_app('api-test',*args);self.assertEqual(p.returncode,0,p.stderr);print(p.stdout.decode().strip())
+ def test_frozen_legacy_dictionary_native_and_scanlines(self):
+  fixtures=ROOT/'tests/fixtures'
+  data=(fixtures/'lzw-legacy-full.tif').read_bytes()
+  expected=(fixtures/'lzw-legacy-full.pixels').read_bytes()
+  for mode in ['native','scan']:
+   self.compare(data,mode,expected)
  def test_every_generated_stub(self):
   p=self.run_app('stub-test');self.assertEqual(p.returncode,0,p.stderr)
   api=json.loads((OUT/'api.json').read_text());print('C public API inventory:',len(api['functions']),'symbols;',sum(f['implementation']=='generated_stub' for f in api['functions']),'generated stubs exercised')

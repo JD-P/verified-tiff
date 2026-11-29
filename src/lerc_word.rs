@@ -62,6 +62,7 @@ pub(super) fn read(s:&[u8],p:usize,end:usize,n:usize) -> (r:Result<u32,Error>)
         r.is_ok() ==> r.unwrap()<zb::pow(n as int),
 {
     if n>end*8-p{return Err(Error::Truncated);}
+    if n==0 {proof {reveal_with_fuel(zb::value,1);} return Ok(0);}
     if end<5{return zb::read(s,p,end,n);}
     let at=if end-p/8>=5{p/8}else{end-5};
     let w=s[at] as u64 | (s[at+1] as u64)<<8 | (s[at+2] as u64)<<16 | (s[at+3] as u64)<<24 | (s[at+4] as u64)<<32;

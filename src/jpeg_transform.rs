@@ -70,10 +70,47 @@ proof fn line_col(c:Seq<i64>,t:Seq<i64>,x:int,y:int,n:nat)
         vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse((n as int-1)*8+x,8,n as int-1,x);
     }
 }
+// With only a DC coefficient, both separable passes have a constant basis.
+proof fn dc_row(c:Seq<i64>,v:int,x:int,n:nat)
+    requires c.len()==64,0<=v<8,0<=x<8,1<=n<=8,forall|i:int|1<=i<64 ==> c[i]==0,
+    ensures row(c,v,x,n)==if v==0 {c[0] as int*11585} else {0},
+    decreases n,
+{
+    reveal_with_fuel(row,2);
+    if n>1 {dc_row(c,v,x,(n-1) as nat);}
+    else if v==0 {
+        if x==0 {} else if x==1 {} else if x==2 {} else if x==3 {}
+        else if x==4 {} else if x==5 {} else if x==6 {} else {}
+    }
+}
+proof fn dc_col(c:Seq<i64>,y:int,x:int,n:nat)
+    requires c.len()==64,0<=y<8,0<=x<8,1<=n<=8,forall|i:int|1<=i<64 ==> c[i]==0,
+    ensures col(c,y,x,n)==c[0] as int*11585*11585,
+    decreases n,
+{
+    reveal_with_fuel(col,2);
+    dc_row(c,n as int-1,x,8);
+    if n>1 {dc_col(c,y,x,(n-1) as nat);}
+    else {
+        if y==0 {} else if y==1 {} else if y==2 {} else if y==3 {}
+        else if y==4 {} else if y==5 {} else if y==6 {} else {}
+    }
+}
 pub(super) fn idct(c:[i64;64]) -> (out:[u8;64])
     requires forall|k:int| 0<=k<64 ==> -524288<=#[trigger] c@[k]<=524288,
     ensures forall|k:int| 0<=k<64 ==> out@[k]==sample(c@,k),
 {
+    let mut ac = 1usize;
+    while ac < 64 && c[ac] == 0
+        invariant 1<=ac<=64, forall|j:int|1<=j<ac ==> c@[j]==0,
+        decreases 64-ac,
+    { ac += 1; }
+    if ac == 64 {
+        let shifted = c[0]*11585*11585 + 137975824384;
+        let value = if shifted<=0 {0u8} else if shifted>=273804165120 {255u8} else {(shifted/1073741824) as u8};
+        assert forall|k:int|0<=k<64 implies value==#[trigger] sample(c@,k) by {dc_col(c@,k/8,k%8,8);}
+        return [value;64];
+    }
     let mut t=[0i64;64];let mut v=0usize;
     while v<8
         invariant v<=8,forall|j:int| 0<=j<64 ==> -524288<=#[trigger] c@[j]<=524288,

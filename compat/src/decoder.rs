@@ -43,22 +43,7 @@ impl Handle{
                 verified_tiff::native_zstd::decode(&encoded,needed,cap,&mut raw,&mut scratch,budget).map_err(err)?;
                 raw.truncate(needed);
             }else{native::decode(&encoded,m.compression,row,needed,cap,&mut raw,budget).map_err(err)?;}
-            if m.predictor==3{
-                let mut scratch=Buf::zeros(needed,self.limits.max_output,mem)?;let mut out=Buf::zeros(needed,self.limits.max_output,mem)?;
-                verified_tiff::native_fp::decode(&raw,row,if m.planar==2{1}else{m.ch},m.bits/8,cfg!(target_endian="little"),&mut scratch,&mut out).map_err(err)?;out
-            }else if m.predictor==2{
-                let mut out=Buf::zeros(needed,self.limits.max_output,mem)?;
-                ns::convert(&raw,row,if m.planar==2{1}else{m.ch},m.bits/8,m.le,true,cfg!(target_endian="little"),&mut out).map_err(err)?;out
-            }else{
-                // libtiff transports packed samples without unpacking them.
-                // Its endian postprocessor applies only to these word widths.
-                let bytes=if matches!(m.format,5|6){m.bits/16}else{m.bits/8};
-                if m.le!=cfg!(target_endian="little") && (matches!(m.bits,16|24|32|64|128)) && bytes>1{
-                    let mut out=Buf::zeros(needed,self.limits.max_output,mem)?;
-                    ns::swap_components(&raw,bytes,&mut out).map_err(err)?;out
-                }else{raw}
-            }
-
+            self.transform_native(raw,row)?
         }else if m.compression==50001{self.webp(&encoded,rows,needed,budget)?
         }else if m.compression==34887{self.lerc(&encoded,rows,needed,budget)?
         }else if m.compression==2{
@@ -71,8 +56,8 @@ impl Handle{
         if output.len()!=needed{return Err((NOTIMPL,"special codec native layout mismatch"));}
         Ok(output)
     }
-    pub fn read(&mut self,kind:u32,a:usize,b:usize,c:usize,_d:usize,limit:usize)->R<()>{
-        self.rendered=None;
+    pub fn read(&mut self,kind:u32,a:usize,b:usize,c:usize,_d:usize,limit:usize)->R<&[u8]>{
+        if kind > 2 { self.rendered=None; }
         let mut budget=Budget{remaining:self.work};
         match kind{
             0=>{
@@ -81,13 +66,13 @@ impl Handle{
                 let m=&self.meta;if m.tiled{return Err((NOTIMPL,"scanline reads on tiled images not implemented"));}
                 if a>=m.height || (m.planar==2 && b>=m.ch) || (m.planar==1 && b!=0){return Err((INVALID,"scanline row/sample out of range"));}
                 let row=self.raw_row(m.width)?;let idx=a/m.bh+if m.planar==2{b*m.per_plane()?}else{0};let within=(a%m.bh)*row;
-                let out=self.native_range(idx,within,row,&mut budget)?;self.rendered=Some(out);
+                return self.read_native(idx,within,row,&mut budget);
             }
             1|2=>{
                 self.native_ok()?;if (kind==2)!=self.meta.tiled{return Err((INVALID,"strip/tile API does not match layout"));}
                 let (row,rows)=self.native_layout(self.meta.bw,self.meta.segment_rows(a)?)?;
                 let n=product(row,rows)?.min(limit);
-                self.rendered=Some(self.native_range(a,0,n,&mut budget)?);
+                return self.read_native(a,0,n,&mut budget);
             }
             3=>{
                 let m=&self.meta;if a>=m.offsets.len(){return Err((INVALID,"segment index out of range"));}
@@ -109,7 +94,8 @@ impl Handle{
                 self.rgba(a,b,m.bw,m.bh,4)?;
             }
             _=>return Err((NOTIMPL,"read operation not implemented")),
-        }Ok(())
+        }
+        self.rendered.as_deref().ok_or((5,"missing read output"))
     }
     pub fn rgba_ok(&self)->R<()>{
         let m=&self.meta;
@@ -157,7 +143,7 @@ impl Handle{
             for plane in 0..if planar==2{channels}else{1}{
                 let segment=geometry::segment(across,(height-1)/bh+1,if planar==2{channels}else{1},bx,by,plane).map_err(err)?;let needed=product(row,self.meta.segment_rows(segment)?)?;
                 let complete=left==bx*bw&&rr==width.min((bx+1)*bw)&&top==by*bh&&bb==height.min((by+1)*bh);
-                let full=if complete&&self.rgba_full_segment(segment,needed)?{Some(self.native_range(segment,0,needed,&mut budget)?)}else{None};
+                let full=if complete&&self.rgba_full_segment(segment,needed,row,bb-top,&mut budget)?{Some(self.native_range(segment,0,needed,&mut budget)?)}else{None};
                 let cached=if full.is_none()&&self.rgba_cached_segment(segment,needed)?{self.segment(segment,&mut budget)?;self.cache.take()}else{None};
                 for yy in top..bb{
                     let at=(yy-by*bh)*row;

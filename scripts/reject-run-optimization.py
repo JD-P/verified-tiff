@@ -11,13 +11,13 @@ CHANGES=[
 ('stored-segment-output','deflate.rs','copy_byte_run(s,self.bits.at,out,base,n,false);','copy_byte_run(s,self.bits.at,out,base,n,true);','deflate','Cursor::copy_run'),
 ('stored-byte','deflate.rs','let byte=s[self.bits.at];self.bits.at=self.bits.at+1;self.left=self.left-1;','let byte=s[self.bits.at]^1u8;self.bits.at=self.bits.at+1;self.left=self.left-1;','deflate','Cursor::stored_byte'),
 ('ring-destination','deflate.rs','copy_byte_run(bytes,0,&mut self.ring,dst,n,false);','copy_byte_run(bytes,0,&mut self.ring,0,n,false);','deflate','Cursor::append_block'),
-('adler-fold','deflate.rs','self.a=self.a+byte as usize;self.b=self.b+self.a;self.pending=self.pending+1;','self.a=self.a+byte as usize;self.b=self.b;self.pending=self.pending+1;','deflate','Cursor::append_block','fn append_block('),
+('adler-fold','deflate.rs','b += 4*a + 4*x + 3*y + 2*z + t;','b += 4*a + 4*x + 3*y + z + t;','deflate','checksum_span'),
 ('stored-source','deflate.rs','copy_byte_run(s,self.bits.at,out,base,n,false);','copy_byte_run(s,if self.bits.at>0{self.bits.at-1}else{0},out,base,n,false);','deflate','Cursor::copy_run'),
 ('stored-advance','deflate.rs','if self.mode==1{self.bits.at=self.bits.at+n;}','if self.mode==1{self.bits.at=self.bits.at;}','deflate','Cursor::copy_run'),
 ('fax-inversion','fax_tiff.rs','copy_strip(g,k,pixels,output,f.photo==0);','copy_strip(g,k,pixels,output,f.photo!=0);','fax_tiff','scatter_segment'),
 ('jpeg-strip-inversion','jpeg_tiff.rs','copy_strip(g,k,pixels,output,false);','copy_strip(g,k,pixels,output,true);','jpeg_tiff','scatter_segment'),
 ('fax-bit-order','fax_bits.rs','let n=if b.lsb!=0 {b.pos%8} else {7-b.pos%8};','let n=if b.lsb==0 {b.pos%8} else {7-b.pos%8};','fax_bits','bit'),
-('webp-order','webp_huffman.rs','symbols[base+rank]=i as u16;','symbols[base+rank]=0;','webp_huffman','ordered'),
+('webp-order','huffman_prefix.rs','symbols[slot] = i as u16;','symbols[slot] = 0;','huffman_prefix','order'),
 ('webp-unused-count','webp_huffman.rs','counts[0]=counts[0]+2328-alphabet;','counts[0]=counts[0];','webp_huffman','Huff::build'),
 ('webp-lookahead','webp_huffman.rs','let bit=(look>>(n-1))&1;','let bit=(look>>(n-1))&0;','webp_huffman','Huff::read_window'),
 ('webp-hash-shift','webp.rs','(mixed>>shift) as usize','(mixed>>(shift+1)) as usize','webp','hash'),
@@ -26,18 +26,18 @@ CHANGES=[
 ('rgba-last-byte','native_rgba.rs','dest[d+3]=if le {a} else {r};','dest[d+3]=0;','native_rgba','row'),
 ('rgba-exact-fit','native_rgba.rs','if n>raw.len()/stride||n>out.len()/4','if n>=raw.len()/stride||n>out.len()/4','native_rgba','row'),
 ('span-mirror','adapter_geometry.rs','let p=if fx {n-1-i} else {i};','let p=if fx {i} else {i};','adapter_geometry','span_pixel'),
-('packbits-repeat','lib.rs','fill_byte_run(out,base,n,s[self.data]);','fill_byte_run(out,base,n,0);','','PbCursor::take'),
-('packbits-literal','lib.rs','else {copy_byte_run(s,self.data,out,base,n,false);self.data=self.data+n;}','else {copy_byte_run(s,self.data,out,base,n,true);self.data=self.data+n;}','','PbCursor::take'),
-('packbits-advance','lib.rs','self.data=self.data+n;','self.data=self.data;','','PbCursor::take'),
+('packbits-repeat','native.rs','fill_byte_run(out, written, n, s[packet.data]);','fill_byte_run(out, written, n, 0);','native','unpack'),
+('packbits-literal','native.rs','copy_byte_run(s, packet.data, out, written, n, false);','copy_byte_run(s, packet.data, out, written, n, true);','native','unpack'),
+('packbits-advance','native.rs','written += n;','written += 0;','native','unpack'),
 ('fill-value','lib.rs','out[base+i]=value;i=i+1;','out[base+i]=0;i=i+1;','','fill_byte_run'),
-('lzw-tail-reject','lib.rs','if produced==needed && table.prev!=256 && bits.at_tail(){return Ok(());}','if produced==needed && table.prev!=256 && bits.at_tail(){return Err(Error::Invalid);}','','lz_decode_once'),
-('lzw-tail-premature','lib.rs','if produced==needed && table.prev!=256 && bits.at_tail(){return Ok(());}','if table.prev!=256 && bits.at_tail(){return Ok(());}','','lz_decode_once'),
+('lzw-tail-reject','lib.rs','if produced==needed && previous!=256 && bits.at_tail(){return Ok(());}','if produced==needed && previous!=256 && bits.at_tail(){return Err(Error::Invalid);}','','lz_decode_once'),
+('lzw-tail-premature','lib.rs','if produced==needed && previous!=256 && bits.at_tail(){return Ok(());}','if previous!=256 && bits.at_tail(){return Ok(());}','','lz_decode_once'),
 ('lzw-literal','lib.rs','if code<256{output[produced]=code as u8;}','if code<256{output[produced]=0;}','','lz_decode_once'),
-('lzw-position','lib.rs','positions[next]=previous_start as u32;','positions[next]=produced as u32;','','lz_decode_once'),
+('lzw-position','lib.rs','positions[next+1]=produced as u32;','positions[next+1]=previous_start as u32;','','lz_decode_once'),
 ('lzw-special-tail','lib.rs','output[produced+old_len]=output[previous_start];','output[produced+old_len]=0;','','lz_decode_once'),
-('lzw-copy','lib.rs','dest.copy_from_slice(source);','dest.copy_from_slice(source);if n>0{dest[0]=dest[0]^1u8;}','','lz_copy','fn lz_copy('),
+('lzw-copy','lib.rs','dest.copy_from_slice(source);','dest.copy_from_slice(source);if n>0{dest[0]=dest[0]^1u8;}','','copy_from_prefix','fn copy_from_prefix('),
 ('lzw-skip-length','native_stream.rs','else{self.table.data(c,self.legacy)}','else{let n=self.table.data(c,self.legacy)?;Ok(n-1)}','native_stream','Lzw::skip'),
-('lzw-copy-prefix','lib.rs','dest.copy_from_slice(source);','dest.copy_from_slice(source);if dst>0{prefix[dst-1]=0;}','','lz_copy','fn lz_copy('),
+('lzw-copy-prefix','lib.rs','dest.copy_from_slice(source);','dest.copy_from_slice(source);if dst>0{prefix[dst-1]=0;}','','copy_from_prefix','fn copy_from_prefix('),
 ('lzw-needed-frame','lib.rs','if n>needed-produced{return Err(Error::Invalid);}','if n>needed-produced{if needed<output.len(){output[needed]=0;}return Err(Error::Invalid);}','','lz_decode_once'),
 ('jpeg-prefix-length','jpeg_huffman.rs','let entry=n*256+value;','let entry=(n+1)*256+value;','jpeg_huffman','prefix_entry'),
 ('jpeg-prefix-symbol','jpeg_huffman.rs','let symbol=(entry%256) as u8;','let symbol=((entry%256) as u8)^1u8;','jpeg_huffman','decode_fast'),
@@ -114,6 +114,10 @@ def main():
   shutil.copytree(ROOT/'src',dest,dirs_exist_ok=True);(dest/file).write_text(mutated(c))
   log=ROOT/'target'/('reject-run-'+name+'.log')
   command=[os.environ['VERUS'],'--crate-type','lib','--triggers-mode','silent','--rlimit','100']
+  if name=='lzw-tail-reject':
+   # One failed acceptance postcondition proves the mutation was rejected.
+   # Searching the same loop for a second error can exhaust the solver.
+   command += ['--multiple-errors', '0']
   command+=['--verify-only-module',module] if module else ['--verify-root']
   command+=['--verify-function',function,str(dest/'lib.rs')]
   with log.open('w') as out:
@@ -125,6 +129,8 @@ def main():
   # enclosing postcondition. They are solver-checked semantic obligations.
   if name in ['webp-lookahead','jpeg-equal-buffer']:reasons+=['requires not satisfied']
   if name in ['jpeg-prefix-length','jpeg-equal-buffer']:reasons+=['precondition not satisfied']
+  if name=='lzw-tail-reject':
+   assert 'postcondition not satisfied' in report and 'r.is_ok()==lzw_valid' in report,report
   assert result.returncode!=0 and not re.search(r'resource limit(?:\s+\(rlimit\))?\s+exceeded',report,re.I) and any(reason in report for reason in reasons),(name,report)
   return {'name':name,'exit_code':result.returncode,'log_sha256':hashlib.sha256(log.read_bytes()).hexdigest()}
  done={r['name'] for r in results}

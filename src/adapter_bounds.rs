@@ -77,7 +77,8 @@ pub fn commit(source:&[u8],out:&mut[u8],at:usize)->(r:Result<(),Error>)
 
 /// C output buffers need not be initialized. This loop initializes exactly the
 /// successful output prefix without reading its previous contents.
-#[inline(always)]
+// Keep the disjoint slice arguments visible to LLVM at the FFI call site.
+#[inline(never)]
 pub fn commit_uninit(source:&[u8],out:&mut[MaybeUninit<u8>])->(r:Result<(),Error>)
     ensures r.is_ok()==(source.len()<=old(out).len()),final(out).len()==old(out).len(),
         r.is_err() ==> final(out)@==old(out)@,

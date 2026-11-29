@@ -3,10 +3,10 @@
 import os,pathlib,shutil,subprocess
 root=pathlib.Path(__file__).resolve().parents[1]
 changes={
- 'reverse':('zstd_bits.rs','let v=read(s,self.p-n,self.end,n)?;','let v=read(s,self.low,self.end,n)?;','zstd_bits','Reverse::read','postcondition not satisfied'),
+ 'reverse':('zstd_bits.rs','let v=crate::lerc_word::read(s,self.p-n,self.end,n)?;','let v=crate::lerc_word::read(s,self.low,self.end,n)?;','zstd_bits','Reverse::read','postcondition not satisfied'),
  'spread':('zstd_table.rs','pos=(pos+size/2+size/8+3)%size;ticks=ticks-1;','pos=(pos+size/2+size/8+5)%size;ticks=ticks-1;','zstd_table','spread_symbols','invariant not satisfied'),
  'offset':('zstd_sequence_token.rs','if value>3{return Ok([value-3,previous[0],previous[1]]);}','if value>3{return Ok([value-2,previous[0],previous[1]]);}','zstd_sequence_token','resolve','postcondition not satisfied'),
- 'overlap':('zstd_output.rs','out[at+i]=out[source];i=i+1;','out[at+i]=0;i=i+1;','zstd_output','append_match','invariant not satisfied'),
+ 'overlap':('zstd_output.rs','copy_from_prefix(out, at, at+done, block);','fill_byte_run(out, at+done, block, 0);','zstd_output','append_match','assertion failed'),
  'checksum':('native_zstd.rs','if (sum%4294967296u64) as u32!=wanted{return Err(Error::Invalid);}','if false{return Err(Error::Invalid);}','native_zstd','process','postcondition not satisfied'),
 }
 def reject(name,dest,module,function,reason):

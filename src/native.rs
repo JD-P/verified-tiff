@@ -25,6 +25,69 @@ pub closed spec fn decoded_byte(s:Seq<u8>,codec:u16,cap:usize,k:int) -> u8 {
     else {deflate::result(s,0,s.len() as int,cap as int,(8*s.len()+2*cap+64) as nat).unwrap()[k]}
 }
 
+/// Validate and expand each packet while its header and payload are hot.
+fn unpack(s: &[u8], stride: usize, needed: usize, out: &mut [u8]) -> (r: Result<(), Error>)
+    requires stride > 0, needed <= old(out).len(),
+    ensures r.is_ok() == pb_valid(s@, 0, s.len() as int, stride as int, needed as int),
+        final(out).len() == old(out).len(),
+        r.is_ok() ==> forall|k:int| 0 <= k < needed ==> final(out)@[k] == pb_byte(s@, 0, s.len() as int, k),
+        forall|k:int| needed <= k < old(out).len() ==> final(out)@[k] == old(out)@[k],
+{
+    let mut at = 0usize;
+    let mut written = 0usize;
+    // The native API also permits a short initial row when needed % stride != 0.
+    let rem = needed % stride;
+    let mut row_left = if rem == 0 { stride } else { rem };
+    while at < s.len()
+        invariant at <= s.len(), written <= needed <= out.len(), out.len() == old(out).len(), stride > 0,
+            row_left == (if (needed - written) % (stride as int) == 0 { stride as int } else { (needed - written) % (stride as int) }),
+            pb_valid(s@, 0, s.len() as int, stride as int, needed as int)
+                == pb_valid(s@, at as int, s.len() as int, stride as int, (needed-written) as int),
+            forall|k:int| 0 <= k < written ==> out@[k] == pb_byte(s@, 0, s.len() as int, k),
+            forall|k:int| written <= k < needed ==> pb_byte(s@, 0, s.len() as int, k)
+                == pb_byte(s@, at as int, s.len() as int, k-written),
+            forall|k:int| needed <= k < out.len() ==> out@[k] == old(out)@[k],
+        decreases s.len() - at,
+    {
+        reveal_with_fuel(pb_valid, 1);
+        let packet = pb_packet(s, at, s.len())?;
+        let n = packet.len;
+        if n > needed - written || n > row_left { return Err(Error::Invalid); }
+        if packet.repeat {
+            fill_byte_run(out, written, n, s[packet.data]);
+        } else {
+            copy_byte_run(s, packet.data, out, written, n, false);
+        }
+        assert forall|k:int| written <= k < written + n implies out@[k] == pb_byte(s@, 0, s.len() as int, k) by {
+            reveal_with_fuel(pb_byte, 1);
+            assert(out@[written as int + (k-written)] == s@[packet.data as int + if packet.repeat { 0int } else { k-written }]);
+        }
+        assert forall|k:int| written + n <= k < needed implies pb_byte(s@, 0, s.len() as int, k)
+            == pb_byte(s@, packet.next as int, s.len() as int, k-written-n) by {
+            reveal_with_fuel(pb_byte, 1);
+            assert(pb_byte(s@, 0, s.len() as int, k) == pb_byte(s@, at as int, s.len() as int, k-written));
+        }
+        proof {
+            let width = stride as int;
+            let left = (needed - written) as int;
+            quotient_remainder(left, width);
+            let q = if left % width == 0 { left / width - 1 } else { left / width };
+            if left % width == 0 {
+                assert((left / width - 1) * width + width == left / width * width) by (nonlinear_arith);
+            }
+            assert(left == q * width + row_left);
+            if row_left - n < stride {
+                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(left-n, stride as int, q, (row_left-n) as int);
+            }
+        }
+        row_left = if n == row_left { stride } else { row_left - n };
+        written += n;
+        at = packet.next;
+    }
+    reveal_with_fuel(pb_valid, 1);
+    if written == needed { Ok(()) } else { Err(Error::Truncated) }
+}
+
 /// Writes exactly `needed` native bytes; Deflate may validate bounded final-strip
 /// padding up to `cap`. Failure may change this prefix, never its suffix.
 /// Callers requiring atomic output use a temporary segment buffer.
@@ -50,29 +113,7 @@ pub fn decode(s:&[u8],codec:u16,stride:usize,needed:usize,cap:usize,
             assert(output@[0int+k]==s@[0int+k]);
         }
     } else if codec==32773 {
-        let mut probe=Budget {remaining:s.len()};
-        pb_validate(s,0,s.len(),stride,needed,&mut probe)?;
-        let mut cursor=PbCursor::new(s,0,s.len(),stride,needed);
-        let mut i=0usize;
-        while i<needed
-            invariant i<=needed,needed<=output.len(),output.len()==old(output).len(),
-                cursor.valid(s@),cursor._start==0,cursor.end==s.len(),cursor._stride==stride,
-                cursor._needed==needed,cursor.emitted==i,
-                forall|k:int| 0<=k<i ==> output@[k]==pb_byte(s@,0,s.len() as int,k),
-                forall|k:int| needed<=k<output.len() ==> output@[k]==old(output)@[k],
-            decreases needed-i,
-        {
-            let ghost base=i;let ghost before_output=output@;
-            let n=cursor.take(s,output,i,needed-i);i=i+n;
-            assert forall|k:int|0<=k<i implies output@[k]==pb_byte(s@,0,s.len() as int,k) by{
-                if k<base{
-                    assert(output@[k]==before_output[k]);
-                    assert(before_output[k]==pb_byte(s@,0,s.len() as int,k));
-                }else{
-                    assert(output@[base as int+(k-base)]==pb_byte(s@,0,s.len() as int,base as int+(k-base)));
-                }
-            };
-        }
+        unpack(s, stride, needed, output)?;
         assert forall|k:int| 0<=k<needed implies output@[k]==decoded_byte(s@,codec,cap,k) by {}
     } else if codec==5 && needed<=u32::MAX as usize {
         lz_decode_once(s,needed,output)?;

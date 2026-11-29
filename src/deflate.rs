@@ -33,6 +33,59 @@ pub(super) open spec fn adler1(b:Seq<u8>) -> int decreases b.len() {
 pub(super) open spec fn adler2(b:Seq<u8>) -> int decreases b.len() {
     if b.len()==0 {0} else {(adler2(b.drop_last())+adler1(b))%65521}
 }
+proof fn adler_byte(prefix:Seq<u8>, byte:u8, a:int, b:int)
+    requires a%65521==adler1(prefix), b%65521==adler2(prefix),
+    ensures (a+byte)%65521==adler1(prefix.push(byte)), (b+a+byte)%65521==adler2(prefix.push(byte)),
+{
+    assert(prefix.push(byte).drop_last() =~= prefix);
+    assert((a+byte)%65521==(a%65521+byte as int)%65521);
+    assert((b+a+byte)%65521==(b%65521+(a+byte)%65521)%65521);
+}
+
+/// Four bytes advance B by four times the initial A plus their weighted sum.
+#[inline(always)]
+fn checksum_span(bytes:&[u8], mut a:usize, mut b:usize, pending:usize, Ghost(history):Ghost<Seq<u8>>) -> (r:(usize,usize))
+    requires pending+bytes.len()<=256, a<=65520+pending*255, b<=65520+pending*130800,
+        a%65521==adler1(history), b%65521==adler2(history),
+    ensures r.0<=65520+(pending+bytes.len())*255, r.1<=65520+(pending+bytes.len())*130800,
+        r.0%65521==adler1(history+bytes@), r.1%65521==adler2(history+bytes@),
+{
+    let mut i=0usize;
+    while i<bytes.len()
+        invariant i<=bytes.len(), pending+bytes.len()<=256,
+            a<=65520+(pending+i)*255, b<=65520+(pending+i)*130800,
+            a%65521==adler1(history+bytes@.take(i as int)), b%65521==adler2(history+bytes@.take(i as int)),
+        decreases bytes.len()-i,
+    {
+        let ghost prior=history+bytes@.take(i as int);
+        let x=bytes[i] as usize;
+        proof {adler_byte(prior,bytes@[i as int],a as int,b as int);}
+        if bytes.len()-i>=4 {
+            let y=bytes[i+1] as usize;
+            let z=bytes[i+2] as usize;
+            let t=bytes[i+3] as usize;
+            proof {
+                let p1=prior.push(x as u8);
+                let p2=p1.push(y as u8);
+                let p3=p2.push(z as u8);
+                adler_byte(p1,y as u8,a as int+x,b as int+a+x);
+                adler_byte(p2,z as u8,a as int+x+y,b as int+2*a+2*x+y);
+                adler_byte(p3,t as u8,a as int+x+y+z,b as int+3*a+3*x+2*y+z);
+                assert(p3.push(t as u8) =~= history+bytes@.take(i as int+4));
+            }
+            b += 4*a + 4*x + 3*y + 2*z + t;
+            a += x+y+z+t;
+            i += 4;
+        } else {
+            assert(prior.push(x as u8) =~= history+bytes@.take(i as int+1));
+            a += x;
+            b += a;
+            i += 1;
+        }
+    }
+    assert(bytes@.take(bytes.len() as int) =~= bytes@);
+    (a,b)
+}
 pub(super) struct Model {
     pub pos:int,pub mode:u8,pub left:usize,pub distance:usize,pub last:bool,
     pub lit:HModel,pub dist:HModel,pub bytes:Seq<u8>,pub window:usize,
@@ -258,17 +311,17 @@ impl Cursor {
             decreases n-i,
         {
             if self.pending==256{self.a=self.a%65521;self.b=self.b%65521;self.pending=0;}
-            let byte=bytes[i];let ghost a=self.a;let ghost b=self.b;let ghost prior=self.history@;
-            self.a=self.a+byte as usize;self.b=self.b+self.a;self.pending=self.pending+1;
-            proof{
-                assert(self.a%65521==(a%65521+byte as int)%65521);
-                assert(self.b%65521==(b%65521+self.a%65521)%65521);
-                self.history=Ghost(prior.push(byte));
-                assert(self.history@.drop_last() =~= prior);assert(self.history@.last()==byte);
-                reveal_with_fuel(adler1,2);reveal_with_fuel(adler2,2);
-                assert(self.history@ =~= old(self).history@+bytes@.take(i as int+1));
-            }
-            i=i+1;
+            // Fold a bounded checksum span. The reduction check is outside
+            // the byte loop, including for an input ending exactly at 256.
+            let count = (256-self.pending).min(n-i);
+            let end = i+count;
+            let (_,tail)=bytes.split_at(i);
+            let (span,_)=tail.split_at(count);
+            let (a,b)=checksum_span(span,self.a,self.b,self.pending,Ghost(self.history@));
+            self.a=a; self.b=b; self.pending+=count;
+            assert(self.history@+span@ =~= old(self).history@+bytes@.take(end as int));
+            proof {self.history=Ghost(self.history@+span@);}
+            i=end;
         }
         self.produced=start+n;
         assert(self.history@ =~= old(self).history@+bytes@);
@@ -461,7 +514,7 @@ impl Cursor {
         assert forall|i:int| 0<=i<16 implies counts@[i]==number(lens@,i,288) by {
             zero_number(i,288);
         }
-        let blank=Huff {lens,counts,offsets:[0usize;16],symbols:[0u16;288]};
+        let blank=Huff {lens:Ghost(lens@),counts,offsets:[0usize;16],symbols:[0u16;288],short:[0u16;256]};
         assert(counts@==huff(lens@).counts);
         assert(blank.model()==huff(Seq::new(288,|i:int|0u8)));
         let history=Ghost(Seq::empty());
