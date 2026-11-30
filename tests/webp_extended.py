@@ -49,7 +49,10 @@ class ExtendedWebP(unittest.TestCase):
             tmp=pathlib.Path(tmp)
             for name,transforms,groups in cases:
                 blob=stream(67,19,transforms,groups);expected=oracle(blob,tmp)
-                run=subprocess.run([str(EXE),str(tmp/'segment.webp'),'67','19'],capture_output=True)
+                direct = groups == 1 and (not transforms or (len(transforms) == 1 and
+                    (transforms[0][0] == 3 or (transforms[0][0] == 0 and name != 'predictor11'))))
+                run=subprocess.run([str(EXE),str(tmp/'segment.webp'),'67','19',
+                                    'direct-alpha' if direct else 'full-color'],capture_output=True)
                 self.assertEqual(run.returncode,0,(name,run.stderr));self.assertEqual(run.stdout,expected,name)
         print(f'General VP8L: {len(cases)} independent transform/group bitstreams matched libwebp')
 if __name__=='__main__':unittest.main(verbosity=2)

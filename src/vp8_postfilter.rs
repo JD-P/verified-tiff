@@ -21,6 +21,7 @@ pub(super) fn filter(w:usize,h:usize,filters:&[Filter],yp:&mut[u8],up:&mut[u8],v
     ensures final(yp).len()==old(yp).len(),final(up).len()==old(up).len(),final(vp).len()==old(vp).len(),
         (Model {y:final(yp)@,u:final(up)@,v:final(vp)@})==finish(Model {y:old(yp)@,u:old(up)@,v:old(vp)@},w,filters@,0,filters.len() as nat),
 {
+    let batched=verified_tiff_simd::available();
     let ghost initial=Model {y:yp@,u:up@,v:vp@};let ghost goal=finish(initial,w,filters@,0,filters.len() as nat);let mut i=0usize;
     loop
         invariant i<=filters.len(),16<=w<=16384,16<=h<=16384,w%16==0,h%16==0,filters.len()==(w/16)*(h/16),
@@ -35,9 +36,9 @@ pub(super) fn filter(w:usize,h:usize,filters:&[Filter],yp:&mut[u8],up:&mut[u8],v
         proof{vstd::arithmetic::div_mod::lemma_fundamental_div_mod(i as int,width as int);}
         assert(y<h/16) by(nonlinear_arith) requires i==width*y+x,0<=x<width,i<width*(h/16),width>0;
         let f=filters[i];
-        plane::filter(yp,w,h,x*16,y*16,16,false,f);
-        plane::filter(up,w/2,h/2,x*8,y*8,8,true,f);
-        plane::filter(vp,w/2,h/2,x*8,y*8,8,true,f);i=i+1;
+        plane::filter(yp,w,h,x*16,y*16,16,false,f,batched);
+        plane::filter(up,w/2,h/2,x*8,y*8,8,true,f,batched);
+        plane::filter(vp,w/2,h/2,x*8,y*8,8,true,f,batched);i=i+1;
     }
 }
 }

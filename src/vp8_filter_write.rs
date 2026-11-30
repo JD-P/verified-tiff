@@ -28,6 +28,23 @@ pub(super) open spec fn filtered(p:Seq<u8>,base:usize,step:usize,simple:bool,edg
     let e=samples(p,base,step);
     scatter(p,base,step,Seq::new(8,|k:int|kernel::sample(e,simple,edge,limit,inner,threshold,k as usize)),8)
 }
+// Equal center pairs give a zero adjustment for every VP8 filter mode.
+pub(super) proof fn flat(p:Seq<u8>,base:usize,stride:usize,simple:bool,edge:bool,limit:u8,inner:u8,threshold:u8)
+    requires stride>0,base as int+7*stride<p.len(),
+        p[base+3*stride]==p[base+4*stride],p[base+2*stride]==p[base+5*stride],
+    ensures filtered(p,base,stride,simple,edge,limit,inner,threshold)==p,
+{
+    reveal(scatter);
+    let e=samples(p,base,stride);
+    assert forall|k:int|0<=k<8 implies kernel::sample(e,simple,edge,limit,inner,threshold,k as usize)==e[k] by {}
+    assert forall|j:int|0<=j<p.len() implies #[trigger] filtered(p,base,stride,simple,edge,limit,inner,threshold)[j]==p[j] by {
+        if j>=base && (j-base)%(stride as int)==0 && (j-base)/(stride as int)<8 {
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod(j-base,stride as int);
+        }
+    }
+    assert(filtered(p,base,stride,simple,edge,limit,inner,threshold) =~= p);
+}
+#[inline(always)]
 pub(super) fn filter(p:&mut[u8],base:usize,step:usize,simple:bool,edge:bool,limit:u8,inner:u8,threshold:u8)
     requires 0<step<=16384,base as int+7*step<old(p).len(),old(p).len()<=268435456,
     ensures final(p).len()==old(p).len(),final(p)@==filtered(old(p)@,base,step,simple,edge,limit,inner,threshold),

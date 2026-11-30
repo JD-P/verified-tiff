@@ -1,5 +1,30 @@
 # Proof ledger
 
+## WebP deblocking and transparency
+
+The accelerated VP8 filter proves that a skipped eight-position batch leaves
+the plane unchanged. For an active batch, the proof relates each packed
+16-bit calculation to the scalar VP8 filter, proves its rounding, and shows
+that writing all eight results has exactly the effect of eight scalar updates
+in the original order. The dispatcher uses the original per-position filter
+when SSE2 is unavailable. The full decoder charges the VP8 budget before
+filtering. [Lane arithmetic and frame proof](../src/vp8_filter_lanes.rs)
+
+`LosslessPlan::try_decode_alpha` proves exact acceptance, end position, output
+suffix and equality to the green channel of the full VP8L model on its direct
+path. The plan records eligibility while the preparation fee covers inspecting
+the predictor map. For a general stream the method returns control with the
+destination, entropy tables and work budget intact. The C adapter reuses its
+private RGBA destination for that decode. No trusted arithmetic primitive
+was added. [WebP implementation](webp-native.md)
+
+The whole-crate Verus run verified 2,100 obligations with zero errors. The
+verifier rejected all 187 deliberately broken cases, including the wrong alpha
+channel, palette index, outer filter weight and flat-edge decision.
+[Whole-crate proof and source hashes](evidence/webp-filter-alpha/verification-summary.json) ·
+[Mutation log](evidence/webp-filter-alpha/proof-gate.log.gz) ·
+[Runtime and portability evidence](evidence/webp-filter-alpha/summary.json)
+
 ## Incremental C scanlines
 
 `LzwOutput::append` proves that each accepted data code appends exactly its

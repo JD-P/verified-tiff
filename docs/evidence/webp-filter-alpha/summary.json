@@ -1,0 +1,117 @@
+{
+  "alpha_headers": {
+    "fixture": "webp-lossy",
+    "source": "libwebp 1.6.0 VP8LDecodeAlphaHeader during one native read",
+    "headers": {
+      "fast1 cache0 groups1 t3(bits2)": 7,
+      "fast0 cache0 groups1 t0(bits9) predictor12": 9
+    }
+  },
+  "baseline": "4414f672e1ed4e14e212148f35b82c84fe82188d",
+  "reference": "libtiff 4.7.1 with libwebp 1.6.0",
+  "platform": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "verified": 2100,
+  "verification_errors": 0,
+  "negative_checks": 187,
+  "changed_semantics_gates": [
+    "alpha-literal",
+    "alpha-index",
+    "flat-edge",
+    "wide-edge"
+  ],
+  "runtime": [
+    "python3 scripts/upstream.py (108 pinned upstream tests)",
+    "bash scripts/test.sh",
+    "bash scripts/fuzz-smoke.sh 20000",
+    "bash scripts/test-compat.sh",
+    "ASAN_OPTIONS=detect_leaks=0 VTIFF_SANITIZE=1 bash scripts/test-compat.sh",
+    "bash scripts/test-webp-simd-scalar.sh"
+  ],
+  "scalar_tests": [
+    "native x86-64 forced scalar",
+    "ordinary i586, QEMU Pentium III, Rust YUV/RGBA decoders",
+    "ordinary AArch64, QEMU Cortex-A53, LP64 public C reader"
+  ],
+  "measurements": {
+    "webp-lossy-odd": {
+      "median_ms": {
+        "before": 3.6046194,
+        "filter": 2.46856791,
+        "after": 2.1278426,
+        "reference": 0.688728224
+      },
+      "median_paired_speedup": 1.696445988088914,
+      "median_paired_after_over_c": 3.1757184461388355
+    },
+    "webp-lossy-opaque": {
+      "median_ms": {
+        "before": 31.7545252,
+        "filter": 22.1143772,
+        "after": 20.475588600000002,
+        "reference": 4.7196729500000005
+      },
+      "median_paired_speedup": 1.5137065580921334,
+      "median_paired_after_over_c": 4.443708070058614
+    },
+    "webp-lossy-texture": {
+      "median_ms": {
+        "before": 114.773808,
+        "filter": 104.174393,
+        "after": 101.354697,
+        "reference": 55.096974200000005
+      },
+      "median_paired_speedup": 1.150646880795244,
+      "median_paired_after_over_c": 1.835663335068376
+    },
+    "webp-lossy": {
+      "median_ms": {
+        "before": 40.299038200000005,
+        "filter": 30.2415661,
+        "after": 24.6169247,
+        "reference": 8.34057133
+      },
+      "median_paired_speedup": 1.6381295333674628,
+      "median_paired_after_over_c": 2.964547675420127
+    }
+  },
+  "assembly": {
+    "symbol": "verified_tiff::vp8_postfilter::filter",
+    "symbol_size": 29639,
+    "library_sha256": "8b1bd0de862cc28a17593551fd9881e817d8735e6221ec65acbfafaa0f62780d",
+    "counts": {
+      "paddw": 78,
+      "psubw": 30,
+      "pcmpgtw": 18,
+      "psraw": 66,
+      "pminsw": 42,
+      "pmaxsw": 42,
+      "packuswb": 18,
+      "punpcklbw": 90
+    }
+  },
+  "source_sha256": {
+    "compat/src/webp.rs": "efe66ca6dacef399af1970eefd54959b77dd2dbeff39350888b3b93a57870b56",
+    "src/webp_green.rs": "eb385d1c652d60030e0d8185f4b1fafba39f99c5ac27667be3324ce9359962b2",
+    "src/native_webp.rs": "6a3b0c59b82bc45692bf558105bd3cc87c13ee73113c6611657060decce0b447",
+    "src/vp8_filter_lanes.rs": "b4f1c58c2bf511e8b7f7e58eecf6b98f7674aece69aaec6f41204ff54415173b",
+    "src/vp8_filter_plane.rs": "1bd373db2e7ca347bff6e3edd75411ee86740f301a8f2f9196beb50a5da87948",
+    "src/vp8_filter_write.rs": "821f6924ffecbfcb044d678f757d7f906cf369b969ccc1bb6fd54b18c7e663b8",
+    "src/vp8_postfilter.rs": "5da18e1dfbe44a5b646a6ef513ee075e211334f1f0ade3deabf369b6fe3cd2ec",
+    "src/webp_alpha.rs": "710f3f789a899b4a67b27abb5ad36138892ffaf49274f88bbdfb8103a8c1ac19",
+    "benchmarks/webp-filter-alpha.py": "e6e058100f0dd9be0f16bf180fd66ea4ac5e2892c5ec71ca49241e3828ef4725",
+    "benchmarks/reader.c": "40826303b3eadc6a5bad612a4f6893fef9e875bf026f917cdbdd49629013d652",
+    "tests/webp_extended.py": "8baed2c3bc315106da715246a524a9e1691b131c4dfa33c59cd55c256300440e",
+    "tests/vp8_primitives.rs": "9f7dda1ad8ff2213ee718cd74674bf3a6623c043dd91b9d1841a3a0bb47f8f12",
+    "examples/webp-native.rs": "803cf6974afebfaab2eb8ea38be62808a68972d5050e92f85024d36cb0b481e0"
+  },
+  "evidence_sha256": {
+    "aarch64.json": "f005a5ecfd1b65c14b4c61b4461acdecd88cd88f29a811a7da9621c759ec61e8",
+    "filter-assembly.txt.gz": "64654dd215070d780624fba3d51987e5037dede17d20c1c2547561ed56139182",
+    "pentium3.log": "78ab98ba8ce06af8b1b5ee9ae3b8092dc9a1e5b943eb9d39ab317e56e7b3d024",
+    "profiles.json.gz": "6c254e6bdf57ed4d879ac732789f6ee1494d3f48416dc4d10bfbf0f61faf47e1",
+    "proof-gate.log.gz": "2c421819ef293d9d148feb1e4418531900e4662a65565879453aed00109e167a",
+    "release.json.gz": "9ed1a2b75d253abfc6a149a0e22620d5f1a782519f85662bb2a7993be4bf8289",
+    "runtime.log.gz": "113dd9c0f0622c6251d864c19c49beffd814fd8c9f25910dd51367f36824b9bf",
+    "verification-summary.json": "fa7dc8a0b83b33bf0423af870ba92ef32bf73b389102ea39ce62f6414193794e"
+  }
+}

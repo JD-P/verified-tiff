@@ -1,5 +1,8 @@
 # WebP SSE2 integer kernels
 
+The subsequent WebP deblocking and transparency changes retain this CPU
+dispatch and scalar fallback. [Native WebP](webp-native.md)
+
 The user explicitly authorized a trusted SSE2 interface on 2026-10-15.
 The decoder selects VP8L prediction and color kernels once per row/tile span,
 uses SSE2 predictor 12 and four-pixel cross-color/subtract-green transforms,

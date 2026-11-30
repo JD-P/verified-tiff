@@ -1,5 +1,9 @@
 # Supported TIFF profile
 
+Native lossy WebP can decode transparency into a byte plane and apply VP8
+deblocking across eight edge positions at once. The scalar fallback and the accelerated
+path produce the same stored pixels with the same conservative work charges. [Native WebP](webp-native.md)
+
 A bounded single-strip LZW RGBA read can validate the packed plane before expanding straight to caller storage. The JPEG prefix decoder reuses its validated lookahead cursor. The ordinary VP8 release build specializes its fixed probability-tree calls. [Public API performance and bounds](full-image-reader.md)
 
 The C reader captures fax samples during stream validation. PackBits, LZW and

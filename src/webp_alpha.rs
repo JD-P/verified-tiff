@@ -17,11 +17,11 @@ pub(super) open spec fn predictor(p:Seq<u8>,w:usize,filter:usize,i:usize) -> u8 
     else if filter==1{p[(i as int)-1]}else if filter==2{p[(i as int)-w]}
     else{crate::vp8_predict::clipped(p[(i as int)-1] as int+p[(i as int)-w] as int-p[(i as int)-w-1] as int)}
 }
-fn predict(p:&[u8],w:usize,filter:usize,i:usize) -> (r:u8)
-    requires w>0,filter<4,i<p.len(),
+fn predict(p:&[u8],w:usize,filter:usize,i:usize,x:usize) -> (r:u8)
+    requires w>0,filter<4,i<p.len(),x==i%w,
     ensures r==predictor(p@,w,filter,i),
 {
-    if filter==0 || i==0{0}else if i<w{p[i-1]}else if i%w==0{p[i-w]}
+    if filter==0 || i==0{0}else if i<w{p[i-1]}else if x==0{p[i-w]}
     else if filter==1{p[i-1]}else if filter==2{p[i-w]}
     else{proof{if i==w{vstd::arithmetic::div_mod::lemma_mod_self_0(w as int);}}assert(i>w);crate::vp8_predict::clip(p[i-1] as i32+p[i-w] as i32-p[i-w-1] as i32)}
 }
@@ -30,6 +30,17 @@ pub closed spec fn finish(p:Seq<u8>,w:usize,filter:usize,i:usize,fuel:nat) -> Se
     if fuel==0{p}else{
         let v=((p[i as int] as int+predictor(p,w,filter,i) as int)%256) as u8;
         finish(p.update(i as int,v),w,filter,(i+1) as usize,(fuel-1) as nat)
+    }
+}
+proof fn no_filter(p:Seq<u8>,w:usize,i:usize,n:nat)
+    requires w>0,i as int+n<=p.len()<=usize::MAX,
+    ensures finish(p,w,0,i,n)==p,
+    decreases n,
+{
+    reveal_with_fuel(finish,1);
+    if n>0 {
+        assert(p.update(i as int,p[i as int]) =~= p);
+        no_filter(p,w,(i+1) as usize,(n-1) as nat);
     }
 }
 pub fn unfilter(p:&mut[u8],w:usize,h:usize,filter:usize,budget:&mut Budget) -> (res:Result<(),Error>)
@@ -43,16 +54,31 @@ pub fn unfilter(p:&mut[u8],w:usize,h:usize,filter:usize,budget:&mut Budget) -> (
     let total=w*h;if p.len()<total{return Err(Error::OutputTooSmall);}
     assert(total*10==10*w*h) by(nonlinear_arith) requires total==w*h;
     let fee=mul(total,10)?;spend(budget,fee)?;
-    let ghost goal=finish(p@,w,filter,0,total as nat);let mut i=0usize;
+    if filter==0 {proof{no_filter(p@,w,0,total as nat);}return Ok(());}
+    let ghost goal=finish(p@,w,filter,0,total as nat);let mut i=0usize;let mut x=0usize;
     loop
-        invariant 1<=w<=16384,1<=h<=16384,filter<4,i<=total,total==w*h,p.len()>=total,p.len()==old(p).len(),
+        invariant 1<=w<=16384,1<=h<=16384,filter<4,i<=total,x==i%w,total==w*h,p.len()>=total,p.len()==old(p).len(),
             budget.remaining as int+10*w*h==old(budget).remaining,
             goal==finish(old(p)@,w,filter,0,total as nat),goal==finish(p@,w,filter,i,(total-i) as nat),
             forall|j:int|total<=j<p.len() ==> p@[j]==old(p)@[j],
         decreases total-i,
     {
         reveal_with_fuel(finish,1);if i==total{return Ok(());}
-        let pred=predict(p,w,filter,i);p[i]=((p[i] as u16+pred as u16)%256) as u8;i=i+1;
+        let pred=predict(p,w,filter,i,x);p[i]=((p[i] as u16+pred as u16)%256) as u8;
+        proof{
+            use vstd::arithmetic::div_mod::*;
+            lemma_fundamental_div_mod(i as int,w as int);
+            if x+1==w {
+                assert(i+1==((i as int)/(w as int)+1)*w) by(nonlinear_arith)
+                    requires i==w*((i as int)/(w as int))+x,x+1==w;
+                lemma_fundamental_div_mod_converse(i+1,w as int,(i as int)/(w as int)+1,0);}
+            else {
+                assert(i+1==((i as int)/(w as int))*w+(x+1)) by(nonlinear_arith)
+                    requires i==w*((i as int)/(w as int))+x;
+                lemma_fundamental_div_mod_converse(i+1,w as int,(i as int)/(w as int),x+1);
+            }
+        }
+        x=if x+1==w{0}else{x+1};i+=1;
     }
 }
 }

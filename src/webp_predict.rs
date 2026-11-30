@@ -27,7 +27,7 @@ pub(super) open spec fn component(mode:usize,l:u8,t:u8,tl:u8,tr:u8,choose_left:b
     else{let a=average(l,t) as int;let d=a-tl as int;clamp(a+if d<0{-((-d)/2)}else{d/2})}
 }
 #[inline(always)]
-fn predict_one(mode:usize,l:u8,t:u8,tl:u8,tr:u8,choose_left:bool,alpha:bool) -> (r:u8)
+pub(super) fn predict_one(mode:usize,l:u8,t:u8,tl:u8,tr:u8,choose_left:bool,alpha:bool) -> (r:u8)
     requires mode<=13,ensures r==component(mode,l,t,tl,tr,choose_left,alpha),
 {
     if mode==0{if alpha{255}else{0}}

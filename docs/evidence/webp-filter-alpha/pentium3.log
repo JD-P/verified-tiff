@@ -1,0 +1,22 @@
+CPUID SSE2 = false, decoder SSE2 dispatch = false
+test_matrix (vp8_native.NativeVP8.test_matrix) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 144.013s
+
+OK
+test_explicit_transform_and_group_cases (webp_extended.ExtendedWebP.test_explicit_transform_and_group_cases) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 5.137s
+
+OK
+test_lossless_matrix (webp_native.NativeWebP.test_lossless_matrix) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 20.164s
+
+OK
+Lossy VP8: 140 complete images matched exact libwebp YUV and RGBA
+General VP8L: 50 independent transform/group bitstreams matched libwebp
+General VP8L: 192 encoder/reference cases matched exact RGBA pixels

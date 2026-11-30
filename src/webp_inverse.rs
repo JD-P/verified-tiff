@@ -93,7 +93,7 @@ pub(super) open spec fn finish(t:Transform,data:Seq<Pixel>,out:Seq<Pixel>,k:usiz
         if v.is_none(){None}else{finish(t,data,out.update(p as int,v.unwrap()),(k+1) as usize,(fuel-1) as nat)}
     }
 }
-proof fn next_position(w:int,h:int,k:int,x:int,y:int,reverse:bool)
+pub(super) proof fn next_position(w:int,h:int,k:int,x:int,y:int,reverse:bool)
     requires w>0,h>0,0<=x<w,0<=y<h,0<=k,k+1<w*h,
         (if reverse{w*h-1-k}else{k})==y*w+x,
     ensures reverse && x==0 ==> y>0,

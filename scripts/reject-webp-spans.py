@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Reject incorrect lossless SIMD composition, span selection and framing."""
+"""Reject incorrect WebP filter arithmetic, SIMD composition, projection and span selection."""
 import os,pathlib,shutil,subprocess
 root=pathlib.Path(__file__).resolve().parents[1]
 changes={
+ 'alpha-literal':('webp_green','decode','token.rgba[1]','token.rgba[0]'),
+ 'alpha-index':('webp_green','palette_entry','    entry\n}', '    entry ^ 1\n}'),
+ 'wide-edge':('vp8_filter_lanes','rows','rounded(27 * outer + 63, 7)','rounded(23 * outer + 63, 7)'),
+ 'flat-edge':('vp8_filter_plane','flat_batch','    different==0\n}', '    different!=0\n}'),
  'tile-end':('webp_spans','select','let n=if rem<t.width-x{rem}else{t.width-x};','let n=t.width-x;'),
  'carry':('webp_spans','predict','out[k]=v;left=v;tl=top;k=k+1;','out[k]=v;left=v;k=k+1;'),
  'store':('webp_spans','write4','out[k+j]=v[j];','out[k+j]=v[0];'),

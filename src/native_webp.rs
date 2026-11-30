@@ -5,6 +5,7 @@ use crate::webp_riff as riff;
 use crate::webp_prepare as prep;
 use crate::webp_pixels as pix;
 use crate::webp_inverse as inverse;
+use crate::webp_green as green;
 use crate::webp_container::Config;
 
 use crate::webp as wp;
@@ -66,16 +67,40 @@ pub(super) open spec fn prepared(s:Seq<u8>,w:usize,h:usize) -> Option<prep::Mode
 pub closed spec fn group_requirement(s:Seq<u8>,w:usize,h:usize) -> Option<usize> {
     let p=prepared(s,w,h);if p.is_none(){None}else{Some(p.unwrap().groups)}
 }
+pub(super) open spec fn single_channel(p:prep::Prepared,area:Seq<Pixel>,w:usize) -> bool {
+    let tr=p.transforms;let t=tr.transforms@[0];
+    p.cache==0 && p.groups==1 && p.meta_bits==0 && p.meta_count==0 &&
+    (tr.count==0 || (tr.count==1 && t.width==w &&
+        (t.kind==3 || (t.kind==0 && green::independent(area.take(p.used as int))))))
+}
+
+// Check the predictor map once under the preparation charge. Reusing a plan
+// with an exhausted budget must never trigger another scan of its metadata.
+fn single_channel_plan(p:&prep::Prepared,area:&[Pixel],w:usize) -> (direct:bool)
+    requires p.used<=area.len(),
+    ensures direct==single_channel(*p,area@,w),
+{
+    let tr=&p.transforms;
+    if p.cache!=0 || p.groups!=1 || p.meta_bits!=0 || p.meta_count!=0 {return false;}
+    if tr.count==0 {return true;}
+    let t=tr.transforms[0];
+    if tr.count!=1 || t.width!=w {return false;}
+    if t.kind==3 {return true;}
+    if t.kind!=0 {return false;}
+    let (used,_)=area.split_at(p.used);
+    green::independent_modes(used)
+}
+
 /// Checked transform and entropy-map metadata. Borrowing both the input and
 /// the prepared scratch prevents a caller from changing either between phases.
 pub struct LosslessPlan<'a,'b> {
-    input:&'a[u8],area:&'b[Pixel],width:usize,height:usize,plan:prep::Prepared,
+    input:&'a[u8],area:&'b[Pixel],width:usize,height:usize,plan:prep::Prepared,single_channel:bool,
 }
 impl<'a,'b> LosslessPlan<'a,'b> {
     pub closed spec fn matches(&self,s:Seq<u8>,w:usize,h:usize) -> bool {
         self.input@==s && self.width==w && self.height==h && dimensions(w,h) &&
         self.area.len()==storage(w,h) && self.plan.valid(s,w,h,self.area.len()) &&
-        prepared(s,w,h)==Some(self.plan.model(self.area@))
+        prepared(s,w,h)==Some(self.plan.model(self.area@)) && self.single_channel==single_channel(self.plan,self.area@,w)
     }
     pub closed spec fn valid(&self) -> bool {self.matches(self.input@,self.width,self.height)}
     pub closed spec fn group_count(&self) -> usize {self.plan.groups}
@@ -106,7 +131,8 @@ pub fn prepare_lossless<'a,'b>(s:&'a[u8],w:usize,h:usize,scratch:&'b mut[Pixel],
     let bits=crate::deflate_bits::Bits {at:frame.at,bit:0,end:frame.end};
     let (area,_)=scratch.split_at_mut(cap);
     let plan=prep::prepare(s,bits,w,h,area)?;
-    Ok(LosslessPlan{input:s,area,width:w,height:h,plan})
+    let single_channel=single_channel_plan(&plan,area,w);
+    Ok(LosslessPlan{input:s,area,width:w,height:h,plan,single_channel})
 }
 
 /// Query workspace size without retaining the checked scratch.
@@ -176,6 +202,59 @@ impl<'a,'b> LosslessPlan<'a,'b> {
         if out.len()<w*h {return Err(Error::OutputTooSmall);}
         let fee=prepare_cost(self.input.len(),w,h)?;spend(budget,fee)?;
         self.render(tables,out,budget)
+    }
+
+    pub closed spec fn direct_alpha(&self) -> bool {self.single_channel}
+
+    /// Try the single-channel path before allocating or overwriting RGBA
+    /// storage. Unsupported transform/cache combinations leave every input
+    /// unchanged so the caller can use the general decoder and the same budget.
+    #[verifier::loop_isolation(false)]
+    pub fn try_decode_alpha(&self,tables:&mut[EntropyGroup],out:&mut[u8],budget:&mut Budget) -> (r:Result<bool,Error>)
+        requires self.valid(),
+        ensures final(out).len()==old(out).len(),final(tables).len()==old(tables).len(),
+            final(budget).remaining<=old(budget).remaining,
+            !self.direct_alpha() ==> r==Ok(false) && final(out)@==old(out)@ &&
+                final(tables)@==old(tables)@ && final(budget).remaining==old(budget).remaining,
+            self.direct_alpha() ==> (r.is_ok()==(old(out).len()>=self.pixels() && old(tables).len()>=self.group_count()
+                && self.decoded_pixels().is_some() && self.decode_fee()<=old(budget).remaining)),
+            self.direct_alpha() && r.is_ok() ==> r==Ok(true) &&
+                (forall|i:int|0<=i<self.pixels() ==> #[trigger] final(out)@[i]==self.decoded_pixels().unwrap()[i]@[1]) &&
+                final(budget).remaining as int+self.decode_fee()==old(budget).remaining,
+            forall|i:int|self.pixels()<=i<old(out).len() ==> final(out)@[i]==old(out)@[i],
+    {
+        reveal(decoded);reveal(work);
+        let p=&self.plan;let tr=&p.transforms;let s=self.input;let w=self.width;let h=self.height;
+        if !self.single_channel {return Ok(false);}
+        let (data,_)=self.area.split_at(p.used);
+        let t=tr.transforms[0];
+        let ghost plan=p.model(self.area@);
+        assert(data@ =~= plan.data);
+        assert(w*h<=268435456) by(nonlinear_arith) requires w<=16384,h<=16384;
+        let total=w*h;
+        if out.len()<total {return Err(Error::OutputTooSmall);}
+        let fee=prepare_cost(s.len(),w,h)?;spend(budget,fee)?;
+        if tables.len()<1 {return Err(Error::OutputTooSmall);}
+        let extra=render_cost(w,h,1)?;spend(budget,extra)?;
+        let (groups,_)=tables.split_at_mut(1);
+        let bits=prep::read_groups(s,p.bits,0,1,groups)?;
+        let c=Config{bits,w:tr.width,h,subtract:false,cache:0};
+        assert(c.w*h<=total) by(nonlinear_arith) requires c.w<=w,total==w*h,h>0;
+        let coded=c.w*h;let (output,_)=out.split_at_mut(total);
+        assert(plan.data.subrange(plan.meta_start as int,plan.meta_start as int+plan.meta_count) =~= Seq::<Pixel>::empty());
+        assert(groups@.take(1) =~= groups@);
+        let end=green::decode(s,c,groups,output)?;
+        if end.at!=end.end && (end.bit==0 || end.end-end.at!=1){return Err(Error::Invalid);}
+        let ghost values=pix::finish(s@,c,pix::groups(groups@),Seq::empty(),0,coded as int,wp::initial(bits.pos()),coded as nat).unwrap().pixels;
+        let ghost initial=values+Seq::new((total as int-coded) as nat,|i:int|[0u8,0,0,0]);
+        let mut i=coded;
+        while i<total
+            invariant coded<=i<=total,output.len()==total,green::projects(output@,initial,i as int),
+            decreases total-i,
+        {output[i]=0;i+=1;}
+        reveal_with_fuel(inverse::all,2);
+        if tr.count==1 {green::inverse(t,data,output,Ghost(initial))?;}
+        Ok(true)
     }
 
     fn render(&self,tables:&mut[EntropyGroup],out:&mut[Pixel],budget:&mut Budget) -> (r:Result<(),Error>)

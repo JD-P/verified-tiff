@@ -1,7 +1,24 @@
 # Native static WebP for TIFF
 
-The [SSE2 kernels](webp-simd.md) now accelerate VP8 transforms and batched RGB conversion. Their composition is verified relative to eleven explicitly trusted integer lane operations and CPU dispatch; scalar fallback remains. VP8L uses span-selected prediction and four-pixel color transforms; filtering remains scalar.
+VP8 transforms and color conversion use the existing SSE2 dispatch and eleven
+trusted integer operations. VP8 deblocking checks eight positions along one
+edge together on the accelerated path. It computes the edge geometry and
+threshold once and skips a batch when both center pairs agree at every
+position. For an active edge it loads eight contiguous bytes from each of
+eight rows. It transposes vertical edges so each tap occupies eight lanes,
+then calculates the VP8 masks, adjustments, shifts and clamps across those
+lanes. The x86-64 release emits packed SSE2 instructions for that arithmetic.
+The dispatcher selects the original per-position filter on CPUs without SSE2.
+Both implementations prove the same ordered result, including where horizontal
+and vertical edges intersect. [Batched filter](../src/vp8_filter_lanes.rs) ·
+[SSE2 dispatch](webp-simd.md)
 
+The ordinary i586 release also ran under an emulated Pentium III. CPUID and
+the production dispatcher both reported SSE2 absent. All 140 VP8 images and
+242 VP8L cases matched libwebp. The Linux LP64 public C reader ran on an
+emulated AArch64 Cortex-A53 and matched pinned libtiff on all 24 native,
+RGBA and cropped comparisons. [Pentium III run](evidence/webp-filter-alpha/pentium3.log)
+ · [AArch64 public reads](evidence/webp-filter-alpha/aarch64.json)
 
 Compression 50001 in the C reader supports both lossless VP8L and lossy VP8,
 with opaque or alpha-bearing RGB/RGBA output. This replaces the C reader's
@@ -15,6 +32,50 @@ group-map storage. The C adapter can allocate the exact tables and then call
 `required_groups` followed by standalone `decode`. In VP8 rendering, four
 adjacent luma samples share vertical chroma sums. Each output channel still
 rounds once at its original position. [Reader performance](one-pass-reader.md)
+
+## Deblocking and transparency performance
+
+The 1024 × 1024 RGBA TIFF used in the original profile has 16 lossy strips,
+each 64 rows high. Seven strips encode their transparency with a palette and
+nine with VP8L predictor 12. All 16 use the new one-byte path. The filter change
+alone brought the full native read from 40.30 to 30.24 ms. Adding the alpha
+changes brought it to 24.62 ms. The matched C read took 8.34 ms. The two
+changes removed about half the original time difference on this file.
+
+| Full native read | Previous (ms) | Filter only (ms) | Both changes (ms) | C libtiff (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Lossy with compressed alpha | 40.30 | 30.24 | 24.62 | 8.34 |
+| Opaque | 31.75 | 22.11 | 20.48 | 4.72 |
+| Textured | 114.77 | 104.17 | 101.35 | 55.10 |
+| Odd dimensions | 3.60 | 2.47 | 2.13 | 0.69 |
+
+These are medians of nine interleaved 400 ms batches on a pinned Xeon Platinum
+8370C core. Each operation opened a fresh in-memory TIFF handle and read every
+strip through `TIFFReadEncodedStrip`, or every tile through
+`TIFFReadEncodedTile` for the textured fixture. The baseline was `4414f67`. The filter-only control used the
+same baseline with the new plane, lane, scatter and frame filter sources and
+the lane module declaration. All four builds of the Rust reader, including
+forced scalar, matched every output byte from libtiff 4.7.1 with libwebp 1.6.0 on
+the eight WebP fixtures in native, RGBA and cropped modes. Both post-change
+builds use the same deblocking source on the opaque image. Its 1.6 ms
+difference shows the variation between those builds on this run. [Samples and
+output hashes](evidence/webp-filter-alpha/release.json.gz) ·
+[Benchmark harness](../benchmarks/webp-filter-alpha.py)
+
+To reproduce the fixture set, generate the two standard images with
+`python3 benchmarks/reader-bench.py --generate-only` and place the six opaque,
+textured and odd-sized images from the existing WebP benchmark in the same
+input directory. Pass its location with `--inputs`. [Standard fixture
+generator](../benchmarks/reader-bench.py) · [Additional WebP fixture
+generator](../benchmarks/webp-simd.py)
+
+Separate CPU profiles of the alpha fixture attributed 33.0% of baseline
+samples to the VP8 plane filter and 13.5% of current samples to the batched
+frame filter. Multiplying those shares by the full-read medians estimates
+13.3 ms before and 3.3 ms after. The same calculation gives about 1.0 ms
+across libwebp's horizontal and vertical filters. RGBA rendering and chroma
+conversion now account for more samples than the filter. [Profiles](evidence/webp-filter-alpha/profiles.json.gz) ·
+[Release filter assembly](evidence/webp-filter-alpha/filter-assembly.txt.gz)
 
 ## Supported bitstreams
 
@@ -42,6 +103,16 @@ reserved flags, padding and dimensions are checked. VP8L permits dimensions
 validated rather than recovered from truncation. VP8L consumes its complete
 payload except the final byte's unused bits; VP8 permits unused arithmetic
 coder padding inside its declared partitions.
+
+Compressed transparency uses a one-byte history for single-group,
+cache-free streams with no entropy map and either no transform, a palette,
+or a predictor independent of the other channels. Every literal Huffman
+symbol and copy distance is still checked. Predictor 11 selects its neighbor
+using all four channels. Streams using that predictor, a color cache, or more
+complex transforms use the general decoder in the already allocated RGBA
+destination before color rendering. Raw transparency stays borrowed until the
+VP8 color workspace has been freed. A zero alpha filter takes its usual work
+charge and returns immediately. [Direct alpha and budget contracts](../src/native_webp.rs)
 
 TIFF samples must be contiguous 8-bit RGB or RGBA, Predictor/FillOrder 1.
 Classic/BigTIFF, either byte order, strips and padded tiles are supported.
@@ -93,7 +164,8 @@ The pinned libwebp 1.6.0 encoder/decoders are test-only. The matrices include
 filter and partition configurations. Hand-built streams cover every predictor,
 all 24 transform orders and multiple entropy groups. Primitive comparisons
 include 256,000 arithmetic decisions, 10,000 each IDCT/Walsh transforms,
-10,000 intra predictors and 100,000 filter kernels. Malformed-input/budget
+10,000 intra predictors, 100,000 scalar filter kernels and 8,192 batched
+filter positions in both orientations. Malformed-input/budget
 checks and C mutation tests cover the integration boundary.
 
 New negative gates break group selection, prediction, palette indexing,

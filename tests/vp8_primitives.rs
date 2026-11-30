@@ -9,6 +9,8 @@ fn bit_divisor(n:usize)->u8{1u8<<n}
 #[path="../src/vp8_transform.rs"] mod vp8_transform;
 #[path="../src/vp8_predict.rs"] mod vp8_predict;
 #[path="../src/vp8_filter_kernel.rs"] mod vp8_filter_kernel;
+#[path="../src/vp8_filter_write.rs"] mod vp8_filter_write;
+#[path="../src/vp8_filter_lanes.rs"] mod vp8_filter_lanes;
 #[test]
 fn upstream_arithmetic_and_transforms(){
  let mut state=0x73352ba10623995du64;
@@ -41,6 +43,45 @@ fn upstream_arithmetic_and_transforms(){
  }}}
  for i in 0..1000{for mode in 0..10{let mut e=[0u8;13];for v in &mut e{*v=if i<2{(i*255) as u8}else{next() as u8};}input.push(mode+3);input.extend(e);for k in 0..16{expected.push(vp8_predict::predict4(&e,mode as usize,k));}}}
  for i in 0..100000{let simple=next()%2!=0;let edge=next()%2!=0;let limit=(next()%194) as u8;let inner=(next()%64) as u8;let hev=(next()%3) as u8;let mut e=[0u8;8];let base=(next()%240) as u8;for v in &mut e{*v=if i%2==0{next() as u8}else{base+(next()%16) as u8};}input.extend([13,simple as u8,edge as u8,limit,inner,hev]);input.extend(e);expected.extend(vp8_filter_kernel::filter(&e,simple,edge,limit,inner,hev));}
+ // Check each position in a packed filter against the independent libwebp
+ // kernel, including both orientations, padding and the bytes outside the block.
+ for batch in 0..1024 {
+     let base = 3;
+     let pitch = 13;
+     let vertical = batch % 2 == 0;
+     let (tap_step, lane_step) = if vertical { (1, pitch) } else { (pitch, 1) };
+     let simple = next() % 2 == 0;
+     let edge = next() % 2 == 0;
+     let limit = (next() % 194) as u8;
+     let inner = (next() % 64) as u8;
+     let threshold = (next() % 3) as u8;
+     let mut pixels = [0xa7; 111];
+     for lane in 0..8 {
+         let center = (next() % 240) as u8;
+         for tap in 0..8 {
+             pixels[base + lane * lane_step + tap * tap_step] = match (batch + lane) % 3 {
+                 0 => next() as u8,
+                 1 => center + (next() % 16) as u8,
+                 _ => center,
+             };
+         }
+     }
+     let original = pixels;
+     vp8_filter_lanes::run(&mut pixels, base, tap_step, lane_step, simple, edge, limit, inner, threshold);
+     for lane in 0..8 {
+         input.extend([13, simple as u8, edge as u8, limit, inner, threshold]);
+         for tap in 0..8 {
+             let at = base + lane * lane_step + tap * tap_step;
+             input.push(original[at]);
+             expected.push(pixels[at]);
+         }
+     }
+     for i in 0..pixels.len() {
+         if i < base || (i - base) / pitch >= 8 || (i - base) % pitch >= 8 {
+             assert_eq!(pixels[i], original[i]);
+         }
+     }
+ }
  std::fs::write("target/vp8-primitives.in",input).unwrap();
  let status=std::process::Command::new("target/vp8-primitives-oracle").args(["target/vp8-primitives.in","target/vp8-primitives.out"]).status().unwrap();assert!(status.success());
  let actual=std::fs::read("target/vp8-primitives.out").unwrap();assert_eq!(actual.len(),expected.len());
