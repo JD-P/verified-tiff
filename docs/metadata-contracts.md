@@ -87,6 +87,24 @@ validity, callback behavior or varargs extraction. The integration regressions
 and 100% C execution coverage supplement those local contracts; neither is an
 end-to-end security proof.
 
+## C-FFI security follow-up
+
+Implicit-length and namespace contracts are now enforced at publication time.
+A ColorMap is exposed only when it contains exactly three complete
+`2^BitsPerSample` channels. Image-only internal scalar reads bypass custom
+varargs schemas, and image defaults, codec initialization, RGBA setup and
+special setter conventions cannot reinterpret same-numbered fields in a custom
+directory. Custom getters and setters still honor their declared schema.
+
+`TIFFGetTagListCount` now materializes the current custom-tag sequence once;
+entries are indexed from that bounded list and the list is invalidated after
+metadata, schema or directory changes. The cache is charged to the same
+single/cumulative allocation limits as other per-handle adapter storage.
+Regression tests compare malformed-ColorMap and 2,048-tag behavior with pinned
+libtiff and exercise custom schema collisions under ASan/UBSan. Current coverage
+and sanitizer receipts are in `evidence/c-ffi-security/`; the verified core and
+its proof ledger are unchanged.
+
 To reproduce, bootstrap the pinned dependencies, then run `scripts/test.sh`,
 `scripts/test-compat.sh`, `scripts/verify.sh` (or `verify-parallel.py`), and
 `scripts/fuzz-smoke.sh 20000`. Run the compatibility suite again with

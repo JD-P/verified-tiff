@@ -10,6 +10,13 @@ struct _TIFFField {
 };
 #include "field_schemas.inc"
 struct vt_field_node {struct vt_field_node *next; TIFFField f; unsigned dir; size_t charge; char name[];};
+static void invalidate_tag_list(TIFF *t){
+  if(t->tag_list){
+    vt_mem_release(t->state,t->tag_list_charge);
+    free(t->tag_list);
+  }
+  t->tag_list=NULL;t->tag_count=0;t->tag_list_charge=0;t->tag_list_valid=0;
+}
 static _Atomic(TIFFExtendProc) tag_extender;
 TIFFExtendProc TIFFSetTagExtender(TIFFExtendProc p){return atomic_exchange(&tag_extender,p);}
 static const TIFFField *static_field(TIFF *t,uint32_t tag){
@@ -32,9 +39,10 @@ static int add_field(TIFF *t,TIFFField f){
   struct vt_field_node *p=malloc(charge);
   if(!p){vt_mem_release(t->state,charge);fail(t,ENOMEM,"TIFFMergeFieldInfo","allocation failed");t->field_error=1;return 0;}
   memcpy(p->name,f.name,n+1);p->f=f;p->f.name=p->name;p->dir=t->directory_kind;p->charge=charge;
-  p->next=t->fields;t->fields=p;t->field_count++;return 1;
+  p->next=t->fields;t->fields=p;t->field_count++;invalidate_tag_list(t);return 1;
 }
 static void free_fields(TIFF *t){
+  invalidate_tag_list(t);
   while(t->fields){struct vt_field_node *p=t->fields;t->fields=p->next;vt_mem_release(t->state,p->charge);free(p);}t->field_count=0;
 }
 static TIFFDataType host_type(TIFFDataType type){
@@ -68,7 +76,7 @@ static const TIFFField *resolve_field(TIFF *t,uint32_t tag){
   return &t->fields->f;
 }
 static int initialise_fields(TIFF *t,unsigned kind){
-  t->directory_kind=kind;t->field_error=0;
+  invalidate_tag_list(t);t->directory_kind=kind;t->field_error=0;
   if(kind==0){t->methods.vgetfield=default_getfield;t->methods.vsetfield=default_setfield;t->methods.printdir=NULL;TIFFExtendProc f=atomic_load(&tag_extender);if(f)f(t);}
   return !t->field_error;
 }
@@ -96,19 +104,38 @@ int TIFFFieldWriteCount(const TIFFField *f){return f?f->write_count:0;}
 int TIFFFieldSetGetSize(const TIFFField *f){return f?f->size:0;}
 int TIFFFieldSetGetCountSize(const TIFFField *f){return f?f->count_size:0;}
 int TIFFFieldIsAnonymous(const TIFFField *f){return f?f->anonymous:0;}
+static int build_tag_list(TIFF *t){
+  if(t->tag_list_valid)return 1;
+  uint64_t stored=vt_info(t->state,15);
+  if(stored==UINT64_MAX){bridge_fail(t,"TIFFGetTagList");return 0;}
+  if(stored>4096){fail(t,EFBIG,"TIFFGetTagList","metadata tag limit");return 0;}
+  size_t n=(size_t)stored,bytes=n*sizeof(uint32_t);uint32_t *list=NULL;
+  if(bytes){
+    if(!vt_mem_claim(t->state,bytes)){bridge_fail(t,"TIFFGetTagList");return 0;}
+    list=malloc(bytes);
+    if(!list){vt_mem_release(t->state,bytes);fail(t,ENOMEM,"TIFFGetTagList","allocation failed");return 0;}
+  }
+  size_t count=0;
+  for(size_t i=0;i<n;i++){
+    uint32_t tag=vt_tag(t->state,i);
+    if(tag>UINT16_MAX){free(list);vt_mem_release(t->state,bytes);fail(t,EINVAL,"TIFFGetTagList","invalid metadata tag");return 0;}
+    const TIFFField *f=lookup_field(t,tag);
+    if(!f||f->custom)list[count++]=tag;
+  }
+  t->tag_list=list;t->tag_count=count;t->tag_list_charge=bytes;t->tag_list_valid=1;return 1;
+}
 int TIFFGetTagListCount(TIFF *t){
-  if(!valid(t,__func__))return 0;
-  int count=0;size_t n=info(t,15);
-  for(size_t i=0;i<n;i++){const TIFFField *f=resolve_field(t,vt_tag(t->state,i));if(f&&f->custom)count++;}return count;
+  if(!valid(t,__func__)||!build_tag_list(t))return 0;
+  return (int)t->tag_count;
 }
 uint32_t TIFFGetTagListEntry(TIFF *t,int index){
-  if(!valid(t,__func__)||index<0)return UINT32_MAX;
-  size_t n=info(t,15);
-  for(size_t i=0;i<n;i++){uint32_t tag=vt_tag(t->state,i);const TIFFField *f=resolve_field(t,tag);if(f&&f->custom&&index--==0)return tag;}return UINT32_MAX;
+  if(!valid(t,__func__)||index<0||!build_tag_list(t)||(size_t)index>=t->tag_count)return UINT32_MAX;
+  return t->tag_list[index];
 }
 static int transfer_getfield(TIFF *t,va_list ap,int def){
   uint16_t bits=1,ch=1,extras=0,*extra=NULL;
-  TIFFGetFieldDefaulted(t,TIFFTAG_BITSPERSAMPLE,&bits);TIFFGetFieldDefaulted(t,TIFFTAG_SAMPLESPERPIXEL,&ch);TIFFGetFieldDefaulted(t,TIFFTAG_EXTRASAMPLES,&extras,&extra);
+  if(!image_u16(t,TIFFTAG_BITSPERSAMPLE,&bits,"TIFFGetField")||!image_u16(t,TIFFTAG_SAMPLESPERPIXEL,&ch,"TIFFGetField"))return 0;
+  TIFFGetFieldDefaulted(t,TIFFTAG_EXTRASAMPLES,&extras,&extra);
   if(bits==0||bits>16||extras>ch){fail(t,EINVAL,"TIFFGetField","transfer function geometry");return 0;}
   const uint8_t *data=NULL;size_t n=0,curve=(size_t)1<<bits;int many=ch-extras>1;
   int r=vt_typed(t->state,TIFFTAG_TRANSFERFUNCTION,TIFF_SHORT,&data,&n);
@@ -141,15 +168,15 @@ static int generic_getfield(TIFF *t,uint32_t tag,va_list ap,int def){
   static const double one=1.0;
   static const float white[]={D50_X0/(D50_X0+D50_Y0+D50_Z0),D50_Y0/(D50_X0+D50_Y0+D50_Z0)};
   static const float luma[]={0.299f,0.587f,0.114f};
-  if(!r&&def&&tag==TIFFTAG_WHITEPOINT){data=(const uint8_t*)white;n=2;r=1;}
-  if(!r&&def&&tag==TIFFTAG_YCBCRCOEFFICIENTS){data=(const uint8_t*)luma;n=3;r=1;}
-  if(!r&&def&&tag==TIFFTAG_REFERENCEBLACKWHITE){
-    uint16_t bits=1,photo=1;TIFFGetFieldDefaulted(t,TIFFTAG_BITSPERSAMPLE,&bits);TIFFGetFieldDefaulted(t,TIFFTAG_PHOTOMETRIC,&photo);
+  if(!r&&def&&!t->directory_kind&&tag==TIFFTAG_WHITEPOINT){data=(const uint8_t*)white;n=2;r=1;}
+  if(!r&&def&&!t->directory_kind&&tag==TIFFTAG_YCBCRCOEFFICIENTS){data=(const uint8_t*)luma;n=3;r=1;}
+  if(!r&&def&&!t->directory_kind&&tag==TIFFTAG_REFERENCEBLACKWHITE){
+    uint16_t bits=1,photo=1;if(!image_u16(t,TIFFTAG_BITSPERSAMPLE,&bits,"TIFFGetField")||!image_u16(t,TIFFTAG_PHOTOMETRIC,&photo,"TIFFGetField"))return 0;
     float white=(float)(pow(2.,bits)-1.);for(int i=0;i<6;i++)t->default_reference[i]=(i%2)?white:0.;
     if(photo==PHOTOMETRIC_YCBCR){t->default_reference[1]=t->default_reference[3]=t->default_reference[5]=255.;t->default_reference[2]=t->default_reference[4]=128.;}
     data=(const uint8_t*)t->default_reference;n=6;r=1;
   }
-  if(!r&&def&&tag==TIFFTAG_STONITS){data=(const uint8_t*)&one;n=1;r=1;}
+  if(!r&&def&&!t->directory_kind&&tag==TIFFTAG_STONITS){data=(const uint8_t*)&one;n=1;r=1;}
   if(!r)return 0;
   unsigned plan=vt_field_plan((uint16_t)kind,f->read_count,f->pass_count,(size_t)f->count_size,f->array,(size_t)f->size,n);
   if(!plan){fail(t,EINVAL,"TIFFGetField","field schema/count mismatch");return 0;}
@@ -197,9 +224,9 @@ static int generic_setfield(TIFF *t,uint32_t tag,va_list ap){
   TIFFDataType kind=f->kind;size_t count=1;const void *input=NULL;
   union {uint64_t u;int64_t i;double d;float f;uint32_t u32;int32_t i32;uint16_t u16;int16_t i16;uint8_t u8;int8_t i8;} scalar;
   uint16_t pair[2];
-  if(tag==TIFFTAG_PAGENUMBER||tag==TIFFTAG_YCBCRSUBSAMPLING||tag==TIFFTAG_HALFTONEHINTS||tag==TIFFTAG_DOTRANGE){pair[0]=(uint16_t)va_arg(ap,int);pair[1]=(uint16_t)va_arg(ap,int);count=2;kind=TIFF_SHORT;input=pair;}
-  else if(tag==TIFFTAG_COLORMAP){
-    uint16_t bits=1;TIFFGetFieldDefaulted(t,TIFFTAG_BITSPERSAMPLE,&bits);if(bits>16){fail(t,EINVAL,"TIFFSetField","palette bit depth");return 0;}
+  if(!t->directory_kind&&(tag==TIFFTAG_PAGENUMBER||tag==TIFFTAG_YCBCRSUBSAMPLING||tag==TIFFTAG_HALFTONEHINTS||tag==TIFFTAG_DOTRANGE)){pair[0]=(uint16_t)va_arg(ap,int);pair[1]=(uint16_t)va_arg(ap,int);count=2;kind=TIFF_SHORT;input=pair;}
+  else if(!t->directory_kind&&tag==TIFFTAG_COLORMAP){
+    uint16_t bits=1;if(!image_u16(t,TIFFTAG_BITSPERSAMPLE,&bits,"TIFFSetField"))return 0;if(bits>16){fail(t,EINVAL,"TIFFSetField","palette bit depth");return 0;}
     size_t n=(size_t)1<<bits,bytes=n*6;const uint16_t *a=va_arg(ap,const uint16_t*),*b=va_arg(ap,const uint16_t*),*c=va_arg(ap,const uint16_t*);
     if(!a||!b||!c)return 0;
     if(!vt_mem_claim(t->state,bytes)){bridge_fail(t,"TIFFSetField");return 0;}

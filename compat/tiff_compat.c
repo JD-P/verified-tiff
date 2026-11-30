@@ -35,9 +35,10 @@ struct tiff {
   uint32_t row, strip, tile, flags, directory_kind;
   struct vt_field_node *fields;
   struct vt_client_info *client_info;
+  uint32_t *tag_list;
   TIFFTagMethods methods;
-  size_t field_count;
-  int field_error, directory_written;
+  size_t field_count, tag_count, tag_list_charge;
+  int field_error, directory_written, tag_list_valid;
   uint16_t *default_transfer;size_t transfer_count;float default_reference[6];
 };
 static _Thread_local int last_code;
@@ -268,6 +269,7 @@ static uint32_t modeflags(const char *mode) {
 }
 static void unknown_warnings(TIFF *t);
 static void free_fields(TIFF *t);
+static void invalidate_tag_list(TIFF *t);
 static void free_client_info(TIFF *t);
 static int default_getfield(TIFF *,uint32_t,va_list);
 static int default_setfield(TIFF *,uint32_t,va_list);
@@ -454,6 +456,27 @@ static uint64_t info(TIFF *t, unsigned key) {
   }
   return v;
 }
+/* Internal image operations must not derive fixed C output widths from a
+ * caller-supplied custom-directory schema. */
+static int image_u16(TIFF *t, uint32_t tag, uint16_t *out,
+                     const char *module) {
+  if (t->directory_kind) {
+    fail(t, EINVAL, module, "image metadata requested in a custom directory");
+    return 0;
+  }
+  uint64_t value = 0;
+  int ok = vt_scalar(t->state, tag, 1, &value);
+  if (ok < 0) {
+    bridge_fail(t, module);
+    return 0;
+  }
+  if (!ok || value > UINT16_MAX) {
+    fail(t, EINVAL, module, "missing or oversized image metadata");
+    return 0;
+  }
+  *out = (uint16_t)value;
+  return 1;
+}
 int TIFFIsTiled(TIFF *t) { return (int)info(t, 5); }
 int TIFFIsBigEndian(TIFF *t) { return valid(t, __func__) ? !info(t, 6) : 0; }
 int TIFFIsByteSwapped(TIFF *t) {
@@ -588,6 +611,13 @@ static int getfield(TIFF *t, uint32_t tag, va_list ap, int def) {
     const uint16_t *p = vt_array(t->state, tag, &n);
     if (!p || !n)
       return 0;
+    uint16_t bits = 0;
+    if (!image_u16(t, TIFFTAG_BITSPERSAMPLE, &bits, "TIFFGetField"))
+      return 0;
+    if (bits > 16 || n != 3 * ((size_t)1 << bits)) {
+      fail(t, EINVAL, "TIFFGetField", "invalid ColorMap length");
+      return 0;
+    }
     uint16_t **r = va_arg(ap, uint16_t **), **g = va_arg(ap, uint16_t **),
              **b = va_arg(ap, uint16_t **);
     if (!r || !g || !b)
@@ -714,7 +744,9 @@ static int default_setfield(TIFF *t, uint32_t tag, va_list ap) {
 }
 int TIFFVSetField(TIFF *t,uint32_t tag,va_list ap){
   if(!valid(t,__func__)||!t->methods.vsetfield)return 0;
-  return t->methods.vsetfield(t,tag,ap);
+  int r=t->methods.vsetfield(t,tag,ap);
+  if(r)invalidate_tag_list(t);
+  return r;
 }
 int TIFFSetField(TIFF *t, uint32_t tag, ...) {
   va_list ap;
@@ -956,6 +988,12 @@ int TIFFReadRGBATile(TIFF *t, uint32_t x, uint32_t y, uint32_t *p) {
 int TIFFRGBAImageOK(TIFF *t, char message[1024]) {
   if (!valid(t, __func__))
     return 0;
+  if (t->directory_kind) {
+    fail(t, EINVAL, __func__, "RGBA operations require an image directory");
+    if (message)
+      snprintf(message, 1024, "%s", VTIFFLastError());
+    return 0;
+  }
   if (!vt_rgba_ok(t->state)) {
     bridge_fail(t, __func__);
     if (message)

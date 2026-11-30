@@ -1,0 +1,75 @@
+{
+  "utc": "2026-11-30T20:28:10Z",
+  "base_commit": "5e35f6e3aa41dcd1d53c1b7401695702a5f1afbb",
+  "scope": "Linux LP64 C compatibility shim and public metadata ABI; verified decoder and trusted FP/SIMD boundaries unchanged",
+  "fixes": {
+    "colormap": "Require exactly 3 * 2^BitsPerSample entries before publishing any ColorMap channel pointer",
+    "custom_directories": "Keep fixed-width internal image reads and image-only setter conventions out of caller-defined custom schemas; reject codec/RGBA image operations on non-image directories",
+    "tag_enumeration": "Build one allocation-accounted custom-tag list per directory, use O(1) indexed entries, and invalidate on schema, metadata, or directory changes"
+  },
+  "tag_enumeration": {
+    "fixture_bytes": 24782,
+    "unknown_tags": 2048,
+    "reported_custom_tags": 2049,
+    "before_seconds": 12.246,
+    "after_seconds": [0.006059, 0.003612, 0.003897, 0.003736, 0.006656, 0.003443, 0.003672],
+    "after_median_seconds": 0.003736,
+    "integration_deadline_seconds": 5
+  },
+  "validation": {
+    "optimized_command": "bash scripts/test-compat.sh",
+    "sanitized_command": "VTIFF_COMPAT_OUTPUT=$PWD/target/security-fixes-asan VTIFF_SANITIZE=1 ASAN_OPTIONS=detect_leaks=0:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 bash scripts/test-compat.sh",
+    "coverage_command": "bash scripts/test-c-coverage.sh",
+    "optimized_python_methods": 82,
+    "sanitized_python_methods": 82,
+    "boundary_harness": "passed optimized, sanitized, and coverage builds; C allocation ledger returned to zero",
+    "abi_mutations": [2000, 2000],
+    "broader_native_files": 640,
+    "lerc_layouts": 672,
+    "malformed_lerc_cases": 207,
+    "gcc_analyzer": "zero diagnostics"
+  },
+  "coverage": {
+    "public_api": [198, 198],
+    "functions": [246, 246],
+    "lines": [1415, 1415],
+    "branches": [1521, 1521],
+    "exclusions": []
+  },
+  "sanitizers": {
+    "enabled": ["address", "undefined", "float-cast-overflow"],
+    "scope": "C shim and C consumers; Rust machine code is not instrumented",
+    "leak_sanitizer": false
+  },
+  "formal_verification": {
+    "core_changed": false,
+    "new_trusted_operations": false,
+    "claim": "No new formal proof claim; these are unverified adapter changes covered by ABI tests, sanitizers, analyzer and complete measured C coverage"
+  },
+  "source_sha256": {
+    "compat/tiff_compat.c": "c5768fdf5ae5f743f9750455393dfa00565a8a37a5043bff6679d3ea15f23000",
+    "compat/fields.inc": "091cba0eb87b1db4e31d3a7b18097f08ee2f1915bd2988e11a27a05da67ab4e0",
+    "compat/reader_api.inc": "9543926efd9e3241bdb9a94f1e8c09b3680ebfd0c44c786e9d7d3a5a439b7af3",
+    "compat/tests/metadata_contracts.c": "2603bfc585d8820a690f516a24f1b365092a391cd7854fb2c28817fb26ac23de",
+    "compat/tests/metadata_contracts.py": "cdfe78fd9624843df10ca5de0c026787020bd6f7dc9f77f0599fc170b0f9c88f",
+    "compat/tests/shim_hardening.c": "dc571cd87e6c90ab62f1c12e7a0c91389e0a4814d93416561023332c854fc6c9",
+    "scripts/test-shim-hardening.sh": "3ddd362d1d5ace0f5d5a2d36e35d06c58806bf88a8a03c569efd8cbf3fb87b0f"
+  },
+  "evidence_sha256": {
+    "optimized-suite.log.gz": "01169cc1f4fce5c562017332c969c4b10267f632245364fdbac7a6277beb8a5f",
+    "sanitized-suite.log.gz": "c2243a0cded90d726d296795af0989dbc6285a98cbfcecde80253bdfc2e7ddf1",
+    "coverage-suite.log.gz": "251c9eef052b378fc89f06519c18156dc6ac7cea595ceb7156870289128665f9",
+    "coverage.json.gz": "70fe56b93faaa2ccd73d6d61ea80258d8592bea0a29929c2bd333d08dfeea82e",
+    "coverage-raw.json.gz": "713d1dded125ad051f64e62d2bdf1cb673f7eb49d373a9476487469d65a2ecfe",
+    "tiff_compat.gcov.json.gz": "43e7eb7ca7666acd4cd4bd372dd66971a8370425263618919c0fe43f779c824b",
+    "shim-hardening-shim_hardening.gcov.json.gz": "82d95b53a4f440aab0293bb7fd392c48579da509e4a1ddd2a2b4433f41eaace6",
+    "stubs.gcov.json.gz": "cbe704466500a695858a1bdae2604592ce66a891fea54ea205354738d97712a9",
+    "coverage-gate.log": "74091b286a8d8c6ffd3cf25051e64de8a20ccafd05f7c7adf4d8df326fc99b4e",
+    "tag-enumeration-timing.log": "7226d1ea917310b9f79bc597e694cbc3f15d70d92d22e23650aae6534c112839",
+    "source-audit.log": "be598db3bc9751147dbd4d2dad4db3c9f2267a4c10afdaaac0f49e30c03b3fc7"
+  },
+  "tools": {
+    "cc": "cc (Debian 14.2.0-19) 14.2.0",
+    "gcov": "gcov (Debian 14.2.0-19) 14.2.0"
+  }
+}

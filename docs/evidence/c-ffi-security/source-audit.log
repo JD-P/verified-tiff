@@ -1,0 +1,8 @@
+Command:
+cc -std=c11 -O2 -g -fPIC -Wall -Wextra -Werror -fanalyzer \
+  -Icompat -Icompat/include -c compat/tiff_compat.c \
+  -o target/security-fixes-analyzer.o
+
+Exit status: 0
+Diagnostics: none
+Compiler: cc (Debian 14.2.0-19) 14.2.0

@@ -12,6 +12,12 @@ static toff_t seek_file(thandle_t f,toff_t n,int whence){if(n>INT64_MAX||fseek(f
 static toff_t size_file(thandle_t f){long at=ftell(f);assert(at>=0&&!fseek(f,0,SEEK_END));long end=ftell(f);assert(end>=0&&!fseek(f,at,SEEK_SET));return (toff_t)end;}
 static int close_file(thandle_t f){return fclose(f);}
 
+#ifndef ORACLE
+/* Pinned libtiff 4.7.1's private field-array layout. */
+struct private_field {uint32_t tag;short read_count,write_count;TIFFDataType type;uint32_t anonymous;int get_type;unsigned short bit;unsigned char change,pass;char *name;const TIFFFieldArray *children;};
+struct private_array {int type;uint32_t allocated,count;const struct private_field *fields;};
+#endif
+
 struct codec_field {uint32_t tag;TIFFDataType type;int size,count_size;};
 static const struct codec_field codecs[]={
  {292,TIFF_LONG,4,0},{293,TIFF_LONG,4,0},{326,TIFF_LONG,4,0},
@@ -92,6 +98,32 @@ static void mutate(TIFF *t){
  assert(TIFFSetField(t,TIFFTAG_INKNAMES,(int)sizeof(two),two));ink_check(t,2,two,sizeof(two));
 #endif
 }
+static void palette_guard(TIFF *t){
+ uint16_t *r=(uint16_t*)(uintptr_t)1,*g=(uint16_t*)(uintptr_t)2,*b=(uint16_t*)(uintptr_t)3;
+ assert(!TIFFGetField(t,TIFFTAG_COLORMAP,&r,&g,&b));
+ assert(r==(uint16_t*)(uintptr_t)1&&g==(uint16_t*)(uintptr_t)2&&b==(uint16_t*)(uintptr_t)3);
+}
+static void tag_list(TIFF *t,int expected){
+ int count=TIFFGetTagListCount(t);assert(count==expected);uint64_t sum=0;
+ for(int i=0;i<count;i++){uint32_t tag=TIFFGetTagListEntry(t,i);assert(tag!=UINT32_MAX);sum+=tag;}
+ assert(TIFFGetTagListEntry(t,count)==UINT32_MAX&&TIFFGetTagListCount(t)==count);
+ printf("%d %llu\n",count,(unsigned long long)sum);
+}
+#ifndef ORACLE
+static void custom_guard(TIFF *t){
+ const struct private_field fields[]={
+  {TIFFTAG_COMPRESSION,1,1,TIFF_DOUBLE,0,11,FIELD_CUSTOM,0,0,"CompressionAsDouble",NULL},
+  {TIFFTAG_PAGENUMBER,1,1,TIFF_DOUBLE,0,11,FIELD_CUSTOM,0,0,"PageNumberAsDouble",NULL},
+  {TIFFTAG_COLORMAP,1,1,TIFF_DOUBLE,0,11,FIELD_CUSTOM,0,0,"ColorMapAsDouble",NULL}};
+ const struct private_array array={3,0,3,fields};
+ assert(TIFFReadCustomDirectory(t,TIFFCurrentDirOffset(t),(const TIFFFieldArray*)&array));
+ const TIFFCodec *codec=TIFFFindCODEC(COMPRESSION_NONE);assert(codec&&codec->init&&!codec->init(t,COMPRESSION_NONE));
+ float *reference=(float*)(uintptr_t)1;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_REFERENCEBLACKWHITE,&reference)&&reference==(float*)(uintptr_t)1);
+ char message[1024];assert(!TIFFRGBAImageOK(t,message)&&message[0]);
+ double value=0;assert(TIFFSetField(t,TIFFTAG_PAGENUMBER,7.5)&&TIFFGetField(t,TIFFTAG_PAGENUMBER,&value)&&value==7.5);
+ assert(TIFFSetField(t,TIFFTAG_COLORMAP,9.25)&&TIFFGetField(t,TIFFTAG_COLORMAP,&value)&&value==9.25);
+}
+#endif
 int main(int argc,char **argv){
  assert(argc>=3);TIFFSetErrorHandler(NULL);TIFFSetWarningHandler(NULL);
  const char *mode=argv[1];
@@ -102,6 +134,8 @@ int main(int argc,char **argv){
  }else{t=TIFFOpen(argv[2],"rc");}
  if(!strcmp(mode,"reject")){assert(!t);return 0;}assert(t);
  if(!strcmp(mode,"codec")){assert(argc==5);codec(t,(uint32_t)strtoul(argv[3],NULL,10),atoi(argv[4]));}
+ else if(!strcmp(mode,"palette")){palette_guard(t);}
+ else if(!strcmp(mode,"tags")){assert(argc==4);tag_list(t,atoi(argv[3]));}
  else if(!strcmp(mode,"ink")){
   assert(argc==5);uint16_t n=(uint16_t)strtoul(argv[3],NULL,10);size_t len=strtoul(argv[4],NULL,10);
   ink_check(t,n,NULL,0);char *p=NULL;assert(TIFFGetField(t,TIFFTAG_INKNAMES,&p));printf("%u\n",n);assert(fwrite(p,1,len,stdout)==len);
@@ -128,6 +162,8 @@ int main(int argc,char **argv){
   assert(TIFFMergeFieldInfo(t,fields,2)==0);assert(TIFFSetField(t,333,42u));assert(TIFFSetField(t,334,79u));
   uint32_t a=0,b=0;assert(TIFFGetField(t,333,&a)&&a==42);assert(TIFFGetField(t,334,&b)&&b==79);
   assert(TIFFUnsetField(t,334));
+ }else if(!strcmp(mode,"customguard")){
+  custom_guard(t);
 #endif
  }else{assert(0);}
  TIFFClose(t);return 0;

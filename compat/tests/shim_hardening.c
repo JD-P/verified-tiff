@@ -43,6 +43,7 @@ static int fault_rc;
 static uint64_t fault_value;
 static size_t fault_len;
 static uint16_t fault_kind;
+static size_t tag_calls;
 static union {long double align;uint8_t bytes[262144];} scratch;
 static int injecting(const char *name,uint32_t tag){return fault && !strcmp(fault,name) && (!fault_tag||fault_tag==tag);}
 static void inject(const char *name,int rc){fault=name;fault_tag=0;fault_rc=rc;fault_value=0;fault_len=0;fault_kind=0;}
@@ -57,6 +58,8 @@ WRAP_INT1(vt_next) WRAP_INT1(vt_free_directory) WRAP_INT1(vt_write_check) WRAP_I
 WRAP_INT2(vt_select,uint32_t) WRAP_INT2(vt_set_offset,uint64_t) WRAP_INT2(vt_mem_claim,size_t) WRAP_INT2(vt_unset,uint32_t) WRAP_INT2(vt_clientdata,thandle_t)
 uint64_t __real_vt_info(void*,uint32_t);
 uint64_t __wrap_vt_info(void*p,uint32_t k){return injecting("vt_info",k)?fault_value:__real_vt_info(p,k);}
+uint32_t __real_vt_tag(void*,size_t);
+uint32_t __wrap_vt_tag(void*p,size_t i){tag_calls++;return injecting("vt_tag",0)?(uint32_t)fault_value:__real_vt_tag(p,i);}
 uint32_t __real_vt_count_dirs(void*);
 uint32_t __wrap_vt_count_dirs(void*p){return injecting("vt_count_dirs",0)?(uint32_t)fault_value:__real_vt_count_dirs(p);}
 int64_t __real_vt_size(void*,uint32_t,uint32_t);
@@ -172,6 +175,7 @@ static void metadata_test(void){
  SCALAR(TIFF_BYTE,uint8_t,253,int);SCALAR(TIFF_UNDEFINED,uint8_t,252,int);SCALAR(TIFF_SBYTE,int8_t,-127,int);SCALAR(TIFF_SHORT,uint16_t,65534,int);SCALAR(TIFF_SSHORT,int16_t,-32767,int);SCALAR(TIFF_LONG,uint32_t,UINT32_MAX,uint32_t);SCALAR(TIFF_SLONG,int32_t,INT32_MIN,int32_t);SCALAR(TIFF_LONG8,uint64_t,UINT64_MAX,uint64_t);SCALAR(TIFF_SLONG8,int64_t,INT64_MIN,int64_t);SCALAR(TIFF_IFD8,uint64_t,42,uint64_t);SCALAR(TIFF_IFD,uint64_t,42,uint64_t);SCALAR(TIFF_FLOAT,float,1.25,double);SCALAR(TIFF_DOUBLE,double,-2.5,double);
  assert(!TIFFFieldWithName(t,"not-a-field")&&!TIFFFieldWithName(t,NULL));assert(TIFFFieldWithName(t,"Scalar"));assert(!TIFFFindField(t,64000,TIFF_DOUBLE));
  uint16_t p[256];for(int i=0;i<256;i++)p[i]=(uint16_t)(i*257);assert(TIFFSetField(t,TIFFTAG_COLORMAP,p,p,p));uint16_t*a,*b,*c;assert(TIFFGetField(t,TIFFTAG_COLORMAP,&a,&b,&c)&&a[42]==p[42]&&b[42]==p[42]&&c[42]==p[42]);
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_BITSPERSAMPLE;assert(!TIFFGetField(t,TIFFTAG_COLORMAP,&a,&b,&c));clear_fault();
  assert(!TIFFSetField(t,TIFFTAG_COLORMAP,NULL,p,p));assert(!TIFFSetField(t,TIFFTAG_COLORMAP,p,NULL,p));assert(!TIFFSetField(t,TIFFTAG_COLORMAP,p,p,NULL));
  assert(!TIFFGetField(t,TIFFTAG_COLORMAP,NULL,&b,&c));assert(!TIFFGetField(t,TIFFTAG_COLORMAP,&a,NULL,&c));assert(!TIFFGetField(t,TIFFTAG_COLORMAP,&a,&b,NULL));
  TIFFFieldInfo arr={tag,2,2,TIFF_SHORT,FIELD_CUSTOM,1,0,"Pair"};assert(!TIFFMergeFieldInfo(t,&arr,1));uint16_t pair[]={7,19};assert(TIFFSetField(t,tag,pair));assert(TIFFGetField(t,tag,&a)&&a[0]==7&&a[1]==19);assert(!TIFFSetField(t,tag,NULL));assert(!TIFFGetField(t,tag,NULL));
@@ -275,7 +279,17 @@ static void fields_failures_test(void){
  t->field_count=4096;assert(TIFFMergeFieldInfo(t,&f,1)==-1);t->field_count=0;
  inject("vt_mem_claim",0);assert(TIFFMergeFieldInfo(t,&f,1)==-1);clear_fault();alloc_fail=0;alloc_calls=0;assert(TIFFMergeFieldInfo(t,&f,1)==-1);clear_fault();
  TIFFFieldInfo pair[]={f,f};pair[1].field_tag++;pair[1].field_name=NULL;size_t old=t->field_count;assert(TIFFMergeFieldInfo(t,pair,2)==-1&&t->field_count==old&&!lookup_field(t,64000));
- assert(!TIFFMergeFieldInfo(t,&f,1));assert(TIFFFindField(t,64000,TIFF_SHORT));assert(!TIFFFindField(t,65000,TIFF_SHORT)&&!TIFFFindField(t,65536,TIFF_ANY));assert(!TIFFFieldWithName(t,"missing"));
+ assert(!TIFFMergeFieldInfo(t,&f,1));assert(TIFFSetField(t,64000,17));assert(TIFFFindField(t,64000,TIFF_SHORT));assert(!TIFFFindField(t,65000,TIFF_SHORT)&&!TIFFFindField(t,65536,TIFF_ANY));assert(!TIFFFieldWithName(t,"missing"));
+ inject("vt_info",0);fault_tag=15;fault_value=4097;assert(!TIFFGetTagListCount(t));clear_fault();
+ inject("vt_info",0);fault_tag=15;fault_value=UINT64_MAX;assert(!TIFFGetTagListCount(t));clear_fault();
+ inject("vt_mem_claim",0);assert(!TIFFGetTagListCount(t));clear_fault();
+ alloc_fail=0;alloc_calls=0;assert(!TIFFGetTagListCount(t));clear_fault();
+ inject("vt_tag",0);fault_value=UINT32_MAX;assert(!TIFFGetTagListCount(t));clear_fault();
+ tag_calls=0;int listed=TIFFGetTagListCount(t);assert(listed>=1);size_t scanned=tag_calls;
+ for(int i=0;i<listed;i++)assert(TIFFGetTagListEntry(t,i)!=UINT32_MAX);
+ assert(TIFFGetTagListCount(t)==listed&&TIFFGetTagListEntry(t,listed)==UINT32_MAX&&tag_calls==scanned);
+ assert(TIFFSetField(t,64000,18)&&!t->tag_list_valid);assert(TIFFGetTagListCount(t)==listed&&tag_calls>scanned);
+ assert(TIFFUnsetField(t,64000)&&!t->tag_list_valid);assert(TIFFGetTagListCount(t)==listed-1);assert(TIFFSetField(t,64000,19));
  t->directory_kind=1;assert(TIFFFieldWithName(t,"ExposureTime"));t->directory_kind=2;assert(TIFFFieldWithName(t,"VersionID"));t->directory_kind=0;
  assert(TIFFFieldWithTag(t,TIFFTAG_LERC_PARAMETERS));assert(TIFFGetTagListEntry(t,-1)==UINT32_MAX);assert(!TIFFSetFileName(t,NULL));assert(!call_default_set(NULL,1,0));
  TIFFTagMethods methods=t->methods;t->methods.vgetfield=NULL;assert(!TIFFGetField(t,256,&n32));t->methods.vsetfield=NULL;assert(!TIFFSetField(t,256,(uint32_t)1));t->methods=methods;
@@ -289,13 +303,15 @@ static void fields_failures_test(void){
  /* Corrupted internal definitions must fail without extracting output data. */
  struct vt_field_node*node=t->fields;TIFFField saved=node->f;node->f.kind=TIFF_NOTYPE;assert(!TIFFSetField(t,node->f.tag,0));node->f=saved;node->f.kind=TIFF_ASCII;node->f.array=0;node->f.size=1;
  inject("vt_typed",1);fault_len=1;assert(!TIFFGetField(t,node->f.tag,&a));clear_fault();node->f=saved;node->f.size=0;assert(!TIFFGetField(t,node->f.tag,&a));inject("vt_field",1);fault_len=0;assert(!TIFFGetField(t,node->f.tag,&a));clear_fault();node->f=saved;
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_BITSPERSAMPLE;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));assert(!TIFFSetField(t,TIFFTAG_COLORMAP,a,a,a));clear_fault();
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_SAMPLESPERPIXEL;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();
  for(int bits=0;bits<=17;bits+=17){inject("vt_scalar",1);fault_tag=258;fault_value=(uint64_t)bits;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));if(bits)assert(!TIFFSetField(t,TIFFTAG_COLORMAP,a,a,a));clear_fault();}
  inject("vt_array",1);fault_tag=TIFFTAG_EXTRASAMPLES;fault_len=2;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();
  inject("vt_typed",-1);assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();
  inject("vt_mem_claim",0);assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();alloc_fail=0;alloc_calls=0;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();
  assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,NULL));
  inject("vt_scalar",1);fault_tag=258;fault_value=4;assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();
- inject("vt_typed",1);fault_len=1;assert(!TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();TIFFFreeDirectory(t);assert(!t->default_transfer);TIFFClose(t);
+ inject("vt_typed",1);fault_len=1;assert(!TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();TIFFFreeDirectory(t);assert(!t->default_transfer);assert(!TIFFGetTagListCount(t)&&t->tag_list_valid);TIFFClose(t);
  t=TIFFOpen(tile_path,"rc");assert(t);assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,NULL,&b,&c));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,NULL,&c));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,NULL));inject("vt_typed",1);fault_len=768;assert(TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));clear_fault();TIFFClose(t);
 }
 static void reader_misc_test(void){
@@ -306,8 +322,13 @@ static void reader_misc_test(void){
  alloc_fail=0;alloc_calls=0;TIFFSetClientInfo(t,NULL,"allocation-failure");assert(!TIFFGetClientInfo(t,"allocation-failure"));clear_fault();alloc_fail=0;alloc_calls=0;assert(!TIFFGetConfiguredCODECs());clear_fault();alloc_fail=0;alloc_calls=0;assert(!TIFFSetField(t,TIFFTAG_COLORMAP,palette,palette,palette));clear_fault();
  inject("vt_put",0);assert(!TIFFSetField(t,TIFFTAG_COLORMAP,palette,palette,palette));clear_fault();assert(!TIFFUnsetField(t,65534));TIFFPrintDirectory(t,NULL,0);
  inject("vt_scalar",-1);assert(!TIFFFindCODEC(1)->init(t,1)&&!TIFFIsUpSampled(t));clear_fault();
+ inject("vt_scalar",0);fault_tag=TIFFTAG_COMPRESSION;assert(!TIFFFindCODEC(1)->init(t,1));clear_fault();
+ inject("vt_scalar",1);fault_tag=TIFFTAG_COMPRESSION;fault_value=(uint64_t)UINT16_MAX+1;assert(!TIFFFindCODEC(1)->init(t,1));clear_fault();
  assert(!TIFFGetField(t,TIFFTAG_SUBIFD,&off,&off));inject("vt_real",0);assert(!TIFFGetField(t,TIFFTAG_XRESOLUTION,&off));clear_fault();
  inject("vt_array",0);assert(!TIFFGetField(t,TIFFTAG_COLORMAP,&off,&off,&off));fault_rc=1;fault_len=0;assert(!TIFFGetField(t,TIFFTAG_COLORMAP,&off,&off,&off));clear_fault();
+ uint16_t *red=(uint16_t*)(uintptr_t)1,*green=(uint16_t*)(uintptr_t)2,*blue=(uint16_t*)(uintptr_t)3;
+ inject("vt_array",1);fault_tag=TIFFTAG_COLORMAP;fault_len=1;assert(!TIFFGetField(t,TIFFTAG_COLORMAP,&red,&green,&blue));clear_fault();
+ assert(red==(uint16_t*)(uintptr_t)1&&green==(uint16_t*)(uintptr_t)2&&blue==(uint16_t*)(uintptr_t)3);
  assert(TIFFReadEncodedTile(t,0,bytes,0)==-1);assert(TIFFReadEncodedStrip(t,UINT32_MAX,bytes,0)==-1);inject("vt_read_size",1);fault_len=0;assert(TIFFReadEncodedStrip(t,0,bytes,1)==0);clear_fault();
  inject("vt_read",1);assert(!TIFFReadRGBAImage(t,UINT32_MAX,UINT32_MAX,pixels,0));fault_len=SIZE_MAX;assert(!TIFFReadRGBAImage(t,1,100,pixels,0));clear_fault();
  TIFFRGBAImage img;assert(TIFFRGBAImageOK(t,NULL)&&TIFFRGBAImageBegin(&img,t,0,NULL));TIFF *save=img.tif;img.tif=NULL;assert(!TIFFRGBAImageGet(&img,pixels,1,1));img.tif=save;assert(!TIFFRGBAImageGet(&img,pixels,UINT32_MAX,UINT32_MAX));inject("vt_region",1);fault_len=SIZE_MAX;assert(!TIFFRGBAImageGet(&img,pixels,1,100));clear_fault();
@@ -325,6 +346,16 @@ static void custom_and_print_test(void){
  inject("vt_custom_dir",0);assert(!TIFFReadCustomDirectory(t,8,(const TIFFFieldArray*)&a));clear_fault();assert(t->field_count==count&&t->directory_kind==0);
  TIFFFieldInfo other={62001,1,1,TIFF_SHORT,FIELD_CUSTOM,1,0,"Other"};assert(!TIFFMergeFieldInfo(t,&other,1));
  inject("vt_custom_dir",1);assert(TIFFReadCustomDirectory(t,8,NULL));for(int i=0;i<4;i++){f.get_type=(int[]){4,18,30,42}[i];assert(TIFFReadCustomDirectory(t,8,(const TIFFFieldArray*)&a));assert(lookup_field(t,62000));}clear_fault();t->directory_kind=0;assert(lookup_field(t,62001));TIFFClose(t);
+ t=gray();struct vt_import_field collisions[]={
+  {.tag=TIFFTAG_COMPRESSION,.read_count=1,.write_count=1,.type=TIFF_DOUBLE,.get_type=11,.bit=FIELD_CUSTOM,.name="CompressionAsDouble"},
+  {.tag=TIFFTAG_PAGENUMBER,.read_count=1,.write_count=1,.type=TIFF_DOUBLE,.get_type=11,.bit=FIELD_CUSTOM,.name="PageNumberAsDouble"},
+  {.tag=TIFFTAG_COLORMAP,.read_count=1,.write_count=1,.type=TIFF_DOUBLE,.get_type=11,.bit=FIELD_CUSTOM,.name="ColorMapAsDouble"}};
+ struct vt_import_array collision_array={0,0,3,collisions};toff_t current=TIFFCurrentDirOffset(t);
+ assert(TIFFReadCustomDirectory(t,current,(const TIFFFieldArray*)&collision_array));
+ assert(!TIFFFindCODEC(1)->init(t,1));float *reference=(float*)(uintptr_t)1;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_REFERENCEBLACKWHITE,&reference)&&reference==(float*)(uintptr_t)1);
+ char message[1024];assert(!TIFFRGBAImageOK(t,message)&&message[0]);assert(!TIFFRGBAImageOK(t,NULL));double value=0;
+ assert(TIFFSetField(t,TIFFTAG_PAGENUMBER,7.5)&&TIFFGetField(t,TIFFTAG_PAGENUMBER,&value)&&value==7.5);
+ assert(TIFFSetField(t,TIFFTAG_COLORMAP,9.25)&&TIFFGetField(t,TIFFTAG_COLORMAP,&value)&&value==9.25);TIFFClose(t);
  t=gray();assert(TIFFSetField(t,TIFFTAG_SOFTWARE,"a\1\177z"));FILE*out=tmpfile();assert(out);t->methods.printdir=printer;TIFFPrintDirectory(t,out,0);assert(print_callbacks==1);inject("vt_typed",-1);TIFFPrintDirectory(t,out,0);clear_fault();
  inject("vt_mem_claim",0);/* An unknown tag cannot be registered under the failed claim. */
  TIFFFieldInfo fi={64000,1,1,TIFF_SHORT,FIELD_CUSTOM,1,0,"PrintScalar"};clear_fault();assert(!TIFFMergeFieldInfo(t,&fi,1));assert(TIFFSetField(t,64000,42));
@@ -336,6 +367,8 @@ static void custom_and_print_test(void){
 static void getter_defaults_test(void){
  TIFF*t=gray();float*p=NULL;double d=0;
  assert(TIFFGetFieldDefaulted(t,TIFFTAG_WHITEPOINT,&p));assert(TIFFGetFieldDefaulted(t,TIFFTAG_YCBCRCOEFFICIENTS,&p));assert(TIFFGetFieldDefaulted(t,TIFFTAG_REFERENCEBLACKWHITE,&p));assert(TIFFGetFieldDefaulted(t,TIFFTAG_STONITS,&d)&&d==1.);
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_BITSPERSAMPLE;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_REFERENCEBLACKWHITE,&p));clear_fault();
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_PHOTOMETRIC;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_REFERENCEBLACKWHITE,&p));clear_fault();
  inject("vt_scalar",1);fault_tag=TIFFTAG_PHOTOMETRIC;fault_value=PHOTOMETRIC_YCBCR;assert(TIFFGetFieldDefaulted(t,TIFFTAG_REFERENCEBLACKWHITE,&p)&&p[2]==128.f);clear_fault();
  assert(!TIFFGetField(t,TIFFTAG_TILEOFFSETS,&p));assert(!TIFFGetField(t,TIFFTAG_TILEBYTECOUNTS,&p));
  assert(TIFFReadFromUserBuffer(t,0,NULL,0,NULL,0)==0); /* Zero input is rejected, outputs remain untouched. */

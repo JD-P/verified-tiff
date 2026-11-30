@@ -27,17 +27,18 @@ int TIFFReadBufferSetup(TIFF *t,void *buffer,tmsize_t size){
 }
 int TIFFUnsetField(TIFF *t,uint32_t tag){
   if(!valid(t,__func__)||!TIFFFieldWithTag(t,tag))return 0;
-  if(!vt_unset(t->state,tag)){bridge_fail(t,__func__);return 0;}return 1;
+  if(!vt_unset(t->state,tag)){bridge_fail(t,__func__);return 0;}invalidate_tag_list(t);return 1;
 }
 void TIFFFreeDirectory(TIFF *t){
   if(!valid(t,__func__))return;
   if(!vt_free_directory(t->state)){bridge_fail(t,__func__);return;}
+  invalidate_tag_list(t);
   if(t->default_transfer){vt_mem_release(t->state,t->transfer_count*sizeof(uint16_t));free(t->default_transfer);t->default_transfer=NULL;t->transfer_count=0;}
   t->row=t->strip=t->tile=UINT32_MAX;
 }
 static int reader_codec_init(TIFF *t,int scheme){
   uint16_t current=0;
-  if(!valid(t,"TIFF codec init")||!TIFFGetFieldDefaulted(t,TIFFTAG_COMPRESSION,&current))return 0;
+  if(!valid(t,"TIFF codec init")||!image_u16(t,TIFFTAG_COMPRESSION,&current,"TIFF codec init"))return 0;
   if(current!=(uint16_t)scheme){fail(t,EINVAL,"TIFF codec init","codec does not match selected directory");return 0;}
   return TIFFIsCODECConfigured(current);
 }
@@ -115,6 +116,7 @@ int TIFFReadCustomDirectory(TIFF *t,toff_t off,const TIFFFieldArray *array){
     if(!add_field(t,v))goto fail;
   }
   if(!vt_custom_dir(t->state,off,3)){bridge_fail(t,__func__);goto fail;}
+  invalidate_tag_list(t);
   struct vt_field_node **link=&t->fields;int old=0;
   while(*link){struct vt_field_node *p=*link;if(p==head)old=1;if(old&&p->dir==3){*link=p->next;t->field_count--;vt_mem_release(t->state,p->charge);free(p);}else link=&p->next;}
   t->row=t->strip=t->tile=UINT32_MAX;return 1;

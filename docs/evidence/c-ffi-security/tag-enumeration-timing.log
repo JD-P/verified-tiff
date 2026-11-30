@@ -1,0 +1,5 @@
+command: target/security-audit-tag-enumeration target/security-tags-2048.tif
+output: 2049 114801128
+seconds: 0.006059 0.003612 0.003897 0.003736 0.006656 0.003443 0.003672
+median_seconds: 0.003736
+pre_fix_median_seconds: 12.246

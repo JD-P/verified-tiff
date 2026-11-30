@@ -11,12 +11,24 @@ CODECS=[(292,4,[0],3),(293,4,[0],4),(326,4,[17],3),(327,3,[1],3),
 def base(codec=1):
  return [(256,4,[1]),(257,4,[1]),(258,3,[1 if codec in (3,4) else 8]),
   (259,3,[codec]),(262,3,[1]),(273,4,('SEG',[b'%'])),(277,3,[1]),(278,4,[1]),(279,4,[1])]
-def run(mode,f,*args,oracle=False):
+def run(mode,f,*args,oracle=False,timeout=None):
  cmd=[str(OUT/('metadata-contracts-libtiff' if oracle else 'metadata-contracts')),mode,str(f),*map(str,args)]
- p=subprocess.run(cmd,capture_output=True)
+ p=subprocess.run(cmd,capture_output=True,timeout=timeout)
  assert p.returncode==0,(cmd,p.returncode,p.stdout,p.stderr)
  return p.stdout
 class MetadataContracts(unittest.TestCase):
+ def test_hostile_metadata_guards_and_bounded_tag_enumeration(self):
+  with tempfile.TemporaryDirectory() as d:
+   f=pathlib.Path(d)/'hostile.tif'
+   for bits in (8,17):
+    palette=[tag for tag in base() if tag[0] not in (258,262)]+[(258,3,[bits]),(262,3,[3]),(320,3,[0x1234])]
+    f.write_bytes(assemble([palette])[0]);run('palette',f);run('palette',f,oracle=True)
+   f.write_bytes(assemble([base()])[0]);run('customguard',f)
+   count=2048
+   unknown=[(55000+i,1,b'\x01') for i in range(count)]
+   f.write_bytes(assemble([base()+unknown])[0])
+   got=run('tags',f,count,timeout=5);want=run('tags',f,count,oracle=True,timeout=5)
+   self.assertEqual(got,want)
  def test_codec_inventory_and_typed_getters(self):
   with tempfile.TemporaryDirectory() as d:
    f=pathlib.Path(d)/'codec.tif'

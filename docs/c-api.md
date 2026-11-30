@@ -68,6 +68,10 @@ adapter allocations to 512 MiB, and core work to one billion units per read.
 open; zero is an actual zero limit. Unmodified applications can configure the
 five `VTIFF_MAX_*` environment variables documented in consumer-compatibility.md.
 Metadata retains the 4096-tag, 1024-directory and 1048576-segment limits.
+The custom-tag list is materialized once per directory, charged against the
+handle's allocation limits, and invalidated by directory or metadata changes.
+`TIFFGetTagListEntry` is therefore constant-time after one bounded metadata
+pass rather than repeatedly rescanning every preceding tag.
 
 `TIFFOpenOptionsSetMaxSingleMemAlloc` and `SetMaxCumulatedMemAlloc` constrain
 requested heap capacities for live adapter buffers plus a conservative fixed
@@ -117,6 +121,15 @@ NUL. Absent optional fields return zero without writing outputs or emitting an
 error. Defaulted getters provide standard supported defaults, including color
 coefficients/reference white and transfer tables. ICC bytes are exposed without
 applying a color-management transform.
+
+ColorMap has an implicit libtiff length: each of its three channels contains
+exactly `2^BitsPerSample` entries. The adapter verifies that complete length
+before publishing any channel pointer. A malformed short, long or high-bit-depth
+map fails without modifying caller outputs. Internal image operations read their
+fixed-width scalar metadata directly from the image directory; a custom schema
+cannot redefine those widths. Codec initialization and RGBA setup reject
+EXIF/GPS/custom directories, while ordinary custom-tag getters and setters keep
+using the caller-supplied schema in their own namespace.
 
 Field lookup/introspection covers the generated standard TIFF/EXIF/GPS schemas,
 registered custom definitions and anonymous stored tags. TIFFSetTagExtender and
@@ -228,6 +241,12 @@ mutations, native and RGBA oracle matrices, failure frames, ownership, options,
 metadata, lazy I/O and BigTIFF/SubIFDs. These are not coverage-guided fuzzing.
 The unchanged upstream 108-test suite tests upstream libtiff itself, not this
 adapter. Original core, corpus, Rust/Python and negative-proof gates still run.
+
+The hostile-metadata regression set additionally covers an undersized ColorMap,
+custom-directory collisions with Compression/PageNumber/ColorMap, and 2,048
+unknown tags under a five-second enumeration deadline. Allocation failures,
+cache invalidation and unchanged failure outputs are exercised by the boundary
+harness. See [C shim hardening](c-shim-hardening.md#hostile-metadata-follow-up).
 
 Compression 50000 now uses the verified, dictionary-free Zstandard segment API,
 with Predictors 1/2/3 and bounded final-strip padding. See [zstd.md](zstd.md).

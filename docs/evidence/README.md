@@ -1,5 +1,16 @@
 # Evidence provenance
 
+## C-FFI hostile-metadata hardening
+
+`c-ffi-security/summary.json` binds the ColorMap length check, custom-directory
+namespace isolation and cached tag enumeration to fresh optimized,
+ASan/UBSan/float-cast-overflow and complete C coverage runs. The targeted
+2,048-tag regression has a five-second deadline and the measured review-host
+runtime fell from 12.2 seconds to approximately 4 ms. Production C coverage is
+246/246 functions, 1,415/1,415 lines and 1,521/1,521 branch outcomes. The core
+and trusted-boundary sources are unchanged; C sanitizers still do not instrument
+Rust machine code, and this evidence is not an end-to-end C proof.
+
 ## Current codec and conversion kernel optimization
 
 `kernel-optimization/summary.json` binds the final core/C sources, fresh proof,

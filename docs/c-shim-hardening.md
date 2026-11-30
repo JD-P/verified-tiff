@@ -94,3 +94,33 @@ The Verus core and the FP/SIMD trusted boundaries are unchanged from the recorde
 receipt. This pass adds tests and C hardening; it does not claim new formal
 verification of the C shim, complete path/condition coverage, or absence of all
 bugs. Caller pointer validity and external callback contracts still apply.
+
+## Hostile-metadata follow-up
+
+A later C-FFI security review found and fixed three adapter defects without
+changing the verified decoder or its trusted boundaries:
+
+* `TIFFGetField(TIFFTAG_COLORMAP)` now checks the implicit
+  `3 * (1 << BitsPerSample)` element count before extracting or publishing any
+  caller output. The regression includes the one-entry, 8-bit palette that
+  previously induced an out-of-bounds read in a conforming consumer.
+* Fixed-width internal image metadata no longer travels through a selected
+  custom directory's varargs schema. Codec initialization and RGBA setup reject
+  non-image directories, image defaults use direct typed scalars, and image-only
+  pair/ColorMap setter conventions do not override same-numbered custom tags.
+  The sanitizer regression redefines Compression as `DOUBLE`, plus PageNumber
+  and ColorMap, and confirms both failure isolation and correct custom values.
+* Custom-tag enumeration builds one allocation-accounted list per directory and
+  invalidates it after field, metadata or directory changes. A 25 KiB fixture
+  with 2,048 unknown tags fell from 12.2 seconds to approximately 4 ms on the
+  review host; subsequent entries do no metadata rescans.
+
+The final optimized and C ASan/UBSan/float-cast-overflow compatibility suites
+each pass 82 Python test methods plus the native boundary executables. They
+include the two 2,000-iteration ABI mutation campaigns, 640 broader native
+fixtures, 672 LERC layouts and 207 malformed LERC cases. GCC `-fanalyzer`
+reports no diagnostics. A fresh clean coverage run exercises all 198 public
+symbols and all emitted production C code: **246/246 functions, 1,415/1,415
+lines and 1,521/1,521 branch outcomes**, with no exclusions. Rust machine code
+is still outside these C sanitizer flags; no new formal-proof claim is made.
+The receipts are recorded under `docs/evidence/c-ffi-security/`.
