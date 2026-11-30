@@ -1,0 +1,98 @@
+name: FFI security
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '43 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffi-security-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  boundary-sanitizers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CC: clang
+      CARGO_BUILD_JOBS: '2'
+      VTIFF_COMPAT_OUTPUT: ${{ github.workspace }}/target/ffi-sanitized
+      VTIFF_SANITIZE: '1'
+      ASAN_OPTIONS: detect_leaks=0:abort_on_error=1:strict_string_checks=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install compiler prerequisites
+        run: sudo apt-get update && sudo apt-get install -y build-essential clang libclang-rt-dev pkg-config
+      - uses: actions/cache@v4
+        with:
+          path: .tools
+          key: ffi-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain-lock.json', 'Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Bootstrap pinned Rust
+        run: python3 scripts/bootstrap.py --build-only
+      - name: Build the sanitized ABI
+        run: bash scripts/build-compat.sh
+      - name: Exercise every shim boundary
+        run: bash scripts/test-shim-hardening.sh
+
+  nightly-fuzz:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CC: clang
+      CARGO_BUILD_JOBS: '2'
+      VTIFF_FUZZ_JOBS: '2'
+      ASAN_OPTIONS: detect_leaks=0:abort_on_error=1:strict_string_checks=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install fuzzer prerequisites
+        run: sudo apt-get update && sudo apt-get install -y build-essential clang libclang-rt-dev pkg-config zlib1g-dev
+      - uses: actions/cache@v4
+        with:
+          path: .tools
+          key: ffi-fuzz-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain-lock.json', 'Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Restore evolving fuzz corpora
+        uses: actions/cache@v4
+        with:
+          path: target/c-fuzz/corpus
+          key: ffi-fuzz-corpus-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            ffi-fuzz-corpus-${{ runner.os }}-
+      - name: Bootstrap pinned Rust
+        run: python3 scripts/bootstrap.py --build-only
+      - name: Build sanitized fuzz targets and pinned oracle
+        run: bash scripts/build-c-fuzzers.sh
+      - name: Fuzz the C ABI state machine
+        run: |
+          target/c-fuzz/bin/abi-state \
+            -max_total_time=300 -timeout=15 -rss_limit_mb=3072 \
+            -max_len=1048608 -print_final_stats=1 \
+            -dict=compat/fuzz/tiff.dict \
+            -artifact_prefix=target/c-fuzz/artifacts/abi-state/ \
+            target/c-fuzz/corpus/abi-state 2>&1 | tee target/c-fuzz/abi-state.log
+      - name: Fuzz libtiff conformance
+        run: |
+          target/c-fuzz/bin/conformance \
+            -max_total_time=300 -timeout=15 -rss_limit_mb=3072 \
+            -max_len=1048608 -print_final_stats=1 \
+            -dict=compat/fuzz/tiff.dict \
+            -artifact_prefix=target/c-fuzz/artifacts/conformance/ \
+            target/c-fuzz/corpus/conformance 2>&1 | tee target/c-fuzz/conformance.log
+      - name: Upload fuzz corpora and failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffi-fuzz-${{ github.run_id }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: |
+            target/c-fuzz/*.log
+            target/c-fuzz/artifacts
+            target/c-fuzz/corpus

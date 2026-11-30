@@ -104,6 +104,13 @@ and do not need to finish before pushing a change whose proof and relevant
 runtime tests pass. Run `bash scripts/verify.sh` for the full suite locally
 when working on specifications or rejection checks.
 
+The separate [FFI security workflow](.github/workflows/ffi-security.yml) runs
+the C boundary harness under ASan/UBSan on every change. Nightly it also runs
+coverage-guided libFuzzer campaigns against a type-correct C API state machine
+and a differential pinned-libtiff oracle. Those targets are distinct from the
+deterministic Rust and C mutation smoke tests. See [C FFI fuzzing and metadata
+contracts](docs/c-ffi-fuzzing.md).
+
 An ordinary Cargo build does not run the proofs. Native Verus uses the same
 pinned source, Rust and Z3 versions as the x86-64 verification tooling.
 

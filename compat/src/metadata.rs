@@ -2,6 +2,8 @@
 use super::*;
 use verified_tiff::{native_samples::read_word,adapter_meta as checked};
 pub struct Converted{key:u32,kind:u16,n:usize,data:Buf<u64>}
+#[repr(C)]
+pub struct FieldView{pub data:*const u8,pub count:usize,pub inline_value:u64,pub plan:u8}
 fn signed(v:u64,w:usize)->i64{match w{1=>v as i8 as i64,2=>v as i16 as i64,4=>v as i32 as i64,_=>v as i64}}
 pub fn real(s:&[u8],at:usize,kind:u16,le:bool)->R<f64>{
     let w=container::field_size(kind);let v=read_word(s,at,if kind==5||kind==10{4}else{w},le).map_err(err)?;
@@ -77,6 +79,44 @@ pub unsafe extern "C" fn vt_put(p:*mut c_void,key:u32,kind:u16,count:usize,input
 #[no_mangle]
 pub unsafe extern "C" fn vt_typed(p:*mut c_void,key:u32,kind:u16,out:*mut *const u8,n:*mut usize)->i32{
     guard(-1,||{if out.is_null()||n.is_null(){return Err((INVALID,"null typed output"));}match handle(p)?.typed(key,kind)?{Some((a,b))=>{*out=a;*n=b;Ok(1)},None=>Ok(0)}})
+}
+/// Fetch, convert and validate a complete public getter view before C consumes
+/// any variadic output arguments.  `shape` is generated from the immutable
+/// field contract: 1 scalar, 2 pointer, 3 u16 count+pointer, 4 u32
+/// count+pointer, and 10--12 per-sample scalar aggregates.  File type/count
+/// metadata is data, never an ABI selector.
+#[no_mangle]
+pub unsafe extern "C" fn vt_get_field_view(p:*mut c_void,key:u32,kind:u16,
+    fixed:i32,shape:u8,size:usize,out:*mut FieldView)->i32{
+    guard(-1,||{
+        if out.is_null(){return Err((INVALID,"null field view"));}
+        let h=handle(p)?;let samples=h.meta.ch.max(1);
+        match h.typed(key,kind)?{
+            Some((data,count))=>{
+                if size!=container::field_size(kind){return Err((INVALID,"field contract width"));}
+                if matches!(shape,10|11|12){
+                    if size>8||(shape==10&&count!=1&&count!=samples)||(shape!=10&&count!=samples){return Err((INVALID,"per-sample scalar count"));}
+                    let bytes=std::slice::from_raw_parts(data,product(count,size)?);
+                    let selected=if shape==10{
+                        for value in bytes[size..].chunks_exact(size){if value!=&bytes[..size]{return Err((INVALID,"per-sample scalar mismatch"));}}
+                        &bytes[..size]
+                    }else{
+                        if kind!=12||size!=8{return Err((INVALID,"invalid aggregate scalar type"));}
+                        let mut which=0usize;let mut value=f64::from_ne_bytes(bytes[..8].try_into().unwrap());
+                        for i in 1..count{let next=f64::from_ne_bytes(bytes[i*8..i*8+8].try_into().unwrap());if (shape==11&&next<value)||(shape==12&&next>value){which=i;value=next;}}
+                        &bytes[which*8..which*8+8]
+                    };
+                    let mut inline=[0u8;8];inline[..size].copy_from_slice(selected);
+                    ptr::write(out,FieldView{data:ptr::null(),count:1,inline_value:u64::from_ne_bytes(inline),plan:shape});return Ok(1);
+                }
+                let (pass,count_width,array)=match shape{1=>(false,0,false),2=>(false,0,true),3=>(true,2,true),4=>(true,4,true),_=>return Err((INVALID,"invalid field contract shape"))};
+                let plan=checked::get_plan(kind,fixed,pass,count_width,array,count);
+                if plan!=shape{return Err((INVALID,"field contract/count mismatch"));}
+                ptr::write(out,FieldView{data,count,inline_value:0,plan});Ok(1)
+            },
+            None=>Ok(0),
+        }
+    })
 }
 #[no_mangle]
 pub unsafe extern "C" fn vt_custom_dir(p:*mut c_void,off:u64,kind:u32)->i32{

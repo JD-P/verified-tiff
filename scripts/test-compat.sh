@@ -55,7 +55,7 @@ python3 compat/tests/codec_malformed.py
 "$compiler" -std=c11 -O2 -g -Wall -Wextra -Werror "${extra[@]}" -Icompat/include compat/tests/adapter_proofs.c -L"$output" -Wl,-rpath,"$output" -ltiff -lm -o "$output/adapter-proofs"
 python3 compat/tests/adapter_proofs.py
 
-"$compiler" -std=c11 -O2 -g -Wall -Wextra -Werror "${extra[@]}" -I.tools/tiff-4.7.1/libtiff compat/tests/metadata_contracts.c -L"$output" -Wl,-rpath,"$output" -ltiff -o "$output/metadata-contracts"
+"$compiler" -std=c11 -O2 -g -Wall -Wextra -Werror "${extra[@]}" -I.tools/tiff-4.7.1/libtiff -Icompat/include compat/tests/metadata_contracts.c -L"$output" -Wl,-rpath,"$output" -ltiff -o "$output/metadata-contracts"
 "$lerc_tiff/libtool" --mode=link --tag=CC "$compiler" -std=c11 -O2 -DORACLE -I"$lerc_tiff/libtiff" compat/tests/metadata_contracts.c "$lerc_tiff/libtiff/libtiff.la" -Wl,-rpath,"$TIFF_ROOT/target/zstd-reference/lib" -Wl,-rpath,"$TIFF_ROOT/target/lerc-reference" -o "$output/metadata-contracts-libtiff"
 python3 compat/tests/metadata_contracts.py
 

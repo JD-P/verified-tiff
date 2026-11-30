@@ -72,7 +72,7 @@ for block in re.finditer(r'(LIBTIFF_[\w.]+)\s*\{(.*?)\}\s*(LIBTIFF_[\w.]+)?;',ma
  if version=='LIBTIFF_4.0':
   # Header conversion routines are not present in upstream's version map.
   names+=sorted(allnames-set(re.findall(r'^\s*([A-Za-z_]\w*)\s*;',maptext,re.M)))
-  names+=['VTIFFLastErrorCode','VTIFFLastError','VTIFFClearError','VTIFFOpenOptionsSetLimits']
+  names+=['VTIFFLastErrorCode','VTIFFLastError','VTIFFClearError','VTIFFOpenOptionsSetLimits','VTIFFGetFieldView']
  version_lines.append(version+' {\n'+('  global:\n'+''.join('    '+n+';\n' for n in names) if names else '')+('  local: *;\n' if version=='LIBTIFF_4.0' else '')+'}'+(' '+parent if parent else '')+';\n')
 (out/'exports.map').write_text('\n'.join(version_lines))
 print(f'Public API: {len(prototypes)} symbols; {sum(r["status"]!="not_implemented" for r in manifest)} implemented/restricted, {sum(r["status"]=="not_implemented" for r in manifest)} explicit ENOSYS stubs ({sum(r["implementation"]=="generated_stub" for r in manifest)} generated, {len(manual_stubs)} manual)')

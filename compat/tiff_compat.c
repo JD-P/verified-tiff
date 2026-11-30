@@ -41,6 +41,18 @@ struct tiff {
   int field_error, directory_written, tag_list_valid;
   uint16_t *default_transfer;size_t transfer_count;float default_reference[6];
 };
+union vt_value_storage {
+  uint64_t u64;int64_t i64;double d;float f;uint32_t u32;int32_t i32;
+  uint16_t u16[2];int16_t i16;uint8_t u8;int8_t i8;
+};
+struct vt_public_value {
+  const uint8_t *data;
+  size_t count;
+  unsigned channels;
+  size_t channel_stride;
+  int used_default;
+  union vt_value_storage storage;
+};
 static _Thread_local int last_code;
 static _Thread_local char last_message[512];
 static _Thread_local int reporting;
@@ -276,6 +288,9 @@ static int default_setfield(TIFF *,uint32_t,va_list);
 static int initialise_fields(TIFF *t, unsigned kind);
 static int generic_getfield(TIFF *t, uint32_t tag, va_list ap, int def);
 static int generic_setfield(TIFF *t,uint32_t tag,va_list ap);
+static int image_extras(TIFF *,uint16_t *,uint16_t **,const char *);
+static int image_colormap(TIFF *,uint16_t **,uint16_t **,uint16_t **,
+                          const char *);
 static TIFF *new_handle(const char *name, const char *mode,
                         TIFFOpenOptions *options) {
   if (!readmode(mode) && !writemode(mode)) {
@@ -537,175 +552,8 @@ int TIFFSetSubDirectory(TIFF *t, uint64_t off) {
   return 1;
 }
 static int getfield(TIFF *t, uint32_t tag, va_list ap, int def) {
-  if (!valid(t, "TIFFGetField"))
-    return 0;
-  if (t->directory_kind) return generic_getfield(t,tag,ap,def);
-  uint64_t v = 0;
-  int kind = 0;
-  switch (tag) {
-  case 254:
-  case 256:
-  case 257:
-  case 278:
-  case 322:
-  case 323:
-  case 292:
-  case 293:
-    kind = 32;
-    break;
-  case 263:
-  case 264:
-  case 265:
-  case 280:
-  case 281:
-  case 332:
-  case 334:
-  case 531:
-  case 258:
-  case 259:
-  case 262:
-  case 266:
-  case 274:
-  case 277:
-  case 284:
-  case 296:
-  case 317:
-  case 339:
-    kind = 16;
-    break;
-  case TIFFTAG_JPEGCOLORMODE:
-  case TIFFTAG_SGILOGDATAFMT:
-    kind = -32;
-    break;
-  case TIFFTAG_STRIPOFFSETS:
-  case TIFFTAG_STRIPBYTECOUNTS:
-  case TIFFTAG_TILEOFFSETS:
-  case TIFFTAG_TILEBYTECOUNTS: {
-    if (((tag == 324 || tag == 325) != TIFFIsTiled(t)))
-      return 0;
-    size_t n = 0;
-    const void *p = vt_array(t->state, tag, &n);
-    if (!n)
-      return 0;
-    uint64_t **out = va_arg(ap, uint64_t **);
-    if (!out)
-      goto bad;
-    *out = (uint64_t *)p;
-    return 1;
-  }
-  case TIFFTAG_EXTRASAMPLES: {
-    size_t n = 0;
-    const void *p = vt_array(t->state, tag, &n);
-    if (!n && !def)
-      return 0;
-    uint16_t *count = va_arg(ap, uint16_t *);
-    uint16_t **out = va_arg(ap, uint16_t **);
-    if (!count || !out)
-      goto bad;
-    *count = (uint16_t)n;
-    *out = (uint16_t *)p;
-    return 1;
-  }
-  case TIFFTAG_COLORMAP: {
-    size_t n = 0;
-    const uint16_t *p = vt_array(t->state, tag, &n);
-    if (!p || !n)
-      return 0;
-    uint16_t bits = 0;
-    if (!image_u16(t, TIFFTAG_BITSPERSAMPLE, &bits, "TIFFGetField"))
-      return 0;
-    if (bits > 16 || n != 3 * ((size_t)1 << bits)) {
-      fail(t, EINVAL, "TIFFGetField", "invalid ColorMap length");
-      return 0;
-    }
-    uint16_t **r = va_arg(ap, uint16_t **), **g = va_arg(ap, uint16_t **),
-             **b = va_arg(ap, uint16_t **);
-    if (!r || !g || !b)
-      goto bad;
-    *r = (uint16_t *)p;
-    *g = (uint16_t *)p + n / 3;
-    *b = (uint16_t *)p + 2 * n / 3;
-    return 1;
-  }
-  case TIFFTAG_SUBIFD: {
-    size_t n=0; const void *p=vt_array(t->state,tag,&n);
-    if (!n) return 0;
-    uint16_t *count=va_arg(ap,uint16_t *); uint64_t **out=va_arg(ap,uint64_t **);
-    if (!count || !out || n>UINT16_MAX) goto bad;
-    *count=(uint16_t)n; *out=(uint64_t *)p; return 1;
-  }
-  case TIFFTAG_XRESOLUTION: case TIFFTAG_YRESOLUTION:
-  case TIFFTAG_XPOSITION: case TIFFTAG_YPOSITION: {
-    float value; int ok=vt_real(t->state,tag,&value);
-    if (ok<0) { bridge_fail(t,"TIFFGetField"); return 0; } if (!ok) return 0;
-    float *out=va_arg(ap,float *); if (!out) goto bad;
-    *out=value; return 1;
-  }
-  case TIFFTAG_YCBCRSUBSAMPLING: case TIFFTAG_PAGENUMBER:
-  case TIFFTAG_HALFTONEHINTS: case TIFFTAG_DOTRANGE: {
-    uint16_t values[2]; int ok=vt_pair(t->state,tag,def,values);
-    if (ok<0) { bridge_fail(t,"TIFFGetField"); return 0; } if (!ok) return 0;
-    uint16_t *a=va_arg(ap,uint16_t *), *b=va_arg(ap,uint16_t *);
-    if (!a || !b) goto bad;
-    *a=values[0]; *b=values[1]; return 1;
-  }
-  case TIFFTAG_EXIFIFD: case TIFFTAG_GPSIFD:
-    kind=64; break;
-  /* InkNames has a counted setter, but its getter takes only char **. */
-  case TIFFTAG_INKNAMES: case TIFFTAG_DOCUMENTNAME: case TIFFTAG_IMAGEDESCRIPTION:
-  case TIFFTAG_MAKE: case TIFFTAG_MODEL: case TIFFTAG_PAGENAME:
-  case TIFFTAG_SOFTWARE: case TIFFTAG_DATETIME: case TIFFTAG_ARTIST:
-  case TIFFTAG_HOSTCOMPUTER: case TIFFTAG_COPYRIGHT: case TIFFTAG_TARGETPRINTER: {
-    uint16_t type=0; size_t n=0; const uint8_t *p=vt_field(t->state,tag,&type,&n);
-    if (!p) return 0;
-    if (type!=TIFF_ASCII) goto bad;
-    char **out=va_arg(ap,char **); if (!out) goto bad;
-    *out=(char *)p; return 1;
-  }
-  case TIFFTAG_ICCPROFILE: case TIFFTAG_XMLPACKET: case TIFFTAG_PHOTOSHOP:
-  case TIFFTAG_JPEGTABLES: {
-    uint16_t type=0; size_t n=0; const uint8_t *p=vt_field(t->state,tag,&type,&n);
-    if (!p) return 0;
-    if ((type!=TIFF_BYTE && type!=TIFF_UNDEFINED) || n>UINT32_MAX) goto bad;
-    uint32_t *count=va_arg(ap,uint32_t *); void **out=va_arg(ap,void **);
-    if (!count || !out) goto bad;
-    *count=(uint32_t)n; *out=(void *)p; return 1;
-  }
-  default:
-    return generic_getfield(t,tag,ap,def);
-  }
-  {
-    int ok = vt_scalar(t->state, tag, def, &v);
-    if (ok < 0) {
-      bridge_fail(t, "TIFFGetField");
-      return 0;
-    }
-    if (!ok)
-      return 0;
-  }
-  if (kind == 16) {
-    uint16_t *out = va_arg(ap, uint16_t *);
-    if (!out || v > UINT16_MAX)
-      goto bad;
-    *out = (uint16_t)v;
-  } else if (kind == 64) {
-    uint64_t *out=va_arg(ap,uint64_t *); if (!out) goto bad;
-    *out=v;
-  } else if (kind == -32) {
-    int *out = va_arg(ap, int *);
-    if (!out || v > INT_MAX)
-      goto bad;
-    *out = (int)v;
-  } else {
-    uint32_t *out = va_arg(ap, uint32_t *);
-    if (!out || v > UINT32_MAX)
-      goto bad;
-    *out = (uint32_t)v;
-  }
-  return 1;
-bad:
-  fail(t, EINVAL, "TIFFGetField", "null output or metadata width mismatch");
-  return 0;
+  if (!valid(t, "TIFFGetField")) return 0;
+  return generic_getfield(t,tag,ap,def);
 }
 static int default_getfield(TIFF *t,uint32_t k,va_list ap){return getfield(t,k,ap,0);}
 int TIFFVGetField(TIFF *t, uint32_t k, va_list ap) {
@@ -733,14 +581,7 @@ int TIFFGetFieldDefaulted(TIFF *t, uint32_t k, ...) {
 static int default_setfield(TIFF *t, uint32_t tag, va_list ap) {
   if (!valid(t, __func__))
     return 0;
-  if (tag != TIFFTAG_JPEGCOLORMODE && tag != TIFFTAG_SGILOGDATAFMT) {
-    return generic_setfield(t,tag,ap);
-  }
-  if (!vt_mode(t->state, tag, va_arg(ap, int))) {
-    bridge_fail(t, __func__);
-    return 0;
-  }
-  return 1;
+  return generic_setfield(t,tag,ap);
 }
 int TIFFVSetField(TIFF *t,uint32_t tag,va_list ap){
   if(!valid(t,__func__)||!t->methods.vsetfield)return 0;
@@ -1017,19 +858,27 @@ int TIFFRGBAImageBegin(TIFFRGBAImage *img, TIFF *t, int stop,
   img->width = (uint32_t)info(t, 0);
   img->height = (uint32_t)info(t, 1);
   img->stoponerr = stop;
-  TIFFGetFieldDefaulted(t, TIFFTAG_ORIENTATION, &img->orientation);
+  if(!image_u16(t,TIFFTAG_ORIENTATION,&img->orientation,__func__)||
+     !image_u16(t,TIFFTAG_BITSPERSAMPLE,&img->bitspersample,__func__)||
+     !image_u16(t,TIFFTAG_SAMPLESPERPIXEL,&img->samplesperpixel,__func__)||
+     !image_u16(t,TIFFTAG_PHOTOMETRIC,&img->photometric,__func__)){
+    if(message)snprintf(message,1024,"%s",VTIFFLastError());
+    return 0;
+  }
   img->req_orientation = 4;
   img->isContig = info(t, 11) == 1;
   img->get = TIFFRGBAImageGet;
-  TIFFGetFieldDefaulted(t, 258, &img->bitspersample);
-  TIFFGetFieldDefaulted(t, 277, &img->samplesperpixel);
-  TIFFGetField(t, 262, &img->photometric);
   uint16_t count = 0, *extra = NULL;
-  if (TIFFGetField(t, TIFFTAG_EXTRASAMPLES, &count, &extra) && count)
-    img->alpha = extra[0];
-  if (img->photometric == PHOTOMETRIC_PALETTE)
-    TIFFGetField(t, TIFFTAG_COLORMAP, &img->redcmap, &img->greencmap,
-                 &img->bluecmap);
+  if(!image_extras(t,&count,&extra,__func__)){
+    if(message)snprintf(message,1024,"%s",VTIFFLastError());
+    return 0;
+  }
+  if(count)img->alpha=extra[0];
+  if(img->photometric==PHOTOMETRIC_PALETTE&&
+     !image_colormap(t,&img->redcmap,&img->greencmap,&img->bluecmap,__func__)){
+    if(message)snprintf(message,1024,"%s",VTIFFLastError());
+    return 0;
+  }
   return 1;
 }
 int TIFFRGBAImageGet(TIFFRGBAImage *img, uint32_t *out, uint32_t w,

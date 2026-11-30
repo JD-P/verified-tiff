@@ -135,11 +135,22 @@ Field lookup/introspection covers the generated standard TIFF/EXIF/GPS schemas,
 registered custom definitions and anonymous stored tags. TIFFSetTagExtender and
 TIFFMergeFieldInfo support GeoTIFF-style consumers. Non-image EXIF/GPS directories
 can be selected without image geometry. Typed metadata is endian converted,
-aligned and narrowing checked; field-count/varargs conventions remain C ABI
-requirements. TIFFSetField supports read-side sample interpretation and custom
+aligned and narrowing checked. The complete value is type/count validated before
+the shim consumes any legacy variadic output argument; file-controlled tag type
+or count never selects the calling convention. Field-count/varargs conventions
+remain C ABI requirements. TIFFSetField supports read-side sample interpretation and custom
 metadata, JPEG RGB mode and LogLuv float/native16 modes. It changes handle state,
 not an opened reader's file. Geometry/codec replacement on readers and filename
 mutation remain unsupported.
+
+New code can avoid variadic metadata entirely with
+`VTIFFGetFieldView(tif, tag, defaulted, &view)`. Scalar and small fixed values
+are copied into the returned structure; arrays and strings are read-only views
+borrowed until field mutation, directory change or close. The function reports
+the host type and element count and leaves the whole output structure unchanged
+on failure. Legacy `TIFFGetField` remains ABI-compatible, including the unusual
+libtiff rule that a defaulted single-channel TransferFunction consumes one
+output pointer while the ordinary getter consumes three.
 
 ## Pixel and raw reads
 
@@ -241,6 +252,12 @@ mutations, native and RGBA oracle matrices, failure frames, ownership, options,
 metadata, lazy I/O and BigTIFF/SubIFDs. These are not coverage-guided fuzzing.
 The unchanged upstream 108-test suite tests upstream libtiff itself, not this
 adapter. Original core, corpus, Rust/Python and negative-proof gates still run.
+
+The nightly FFI job additionally builds the Rust static library with AddressSanitizer,
+instruments the C shim for libFuzzer coverage, and runs both the ABI state-machine
+and pinned-libtiff differential targets. Reproduce that build with
+`bash scripts/build-c-fuzzers.sh`; target details and limits are in
+[c-ffi-fuzzing.md](c-ffi-fuzzing.md).
 
 The hostile-metadata regression set additionally covers an undersized ColorMap,
 custom-directory collisions with Compression/PageNumber/ColorMap, and 2,048

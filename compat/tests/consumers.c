@@ -55,6 +55,9 @@ int main(int argc,char **argv){
   assert(TIFFGetField(t,34735,&n,&v)&&n==8&&v[4]==1024);
   assert(TIFFGetField(t,34737,&str)&&!strcmp(str,"WGS 84|"));
   uint32_t n32=0;int32_t *iv=NULL;assert(TIFFGetField(t,65001,&n32,&iv)&&n32==3&&iv[0]==-123&&iv[2]==2147483647);
+  VTIFFFieldView view={0};assert(VTIFFGetFieldView(t,TIFFTAG_IMAGEWIDTH,0,&view));assert(view.tag==TIFFTAG_IMAGEWIDTH&&view.type==TIFF_LONG&&view.count==1&&view.is_inline&&*(const uint32_t*)view.data==7);
+  assert(VTIFFGetFieldView(t,33550,0,&view));assert(view.tag==33550&&view.type==TIFF_DOUBLE&&view.count==3&&!view.is_inline&&((const double*)view.data)[1]==3.5);
+  VTIFFFieldView unchanged=view;assert(!VTIFFGetFieldView(t,65534,0,&view)&&!memcmp(&view,&unchanged,sizeof(view)));
   const TIFFField *f=TIFFFieldWithTag(t,65002);assert(f&&TIFFFieldIsAnonymous(f)&&TIFFFieldPassCount(f)&&TIFFFieldSetGetCountSize(f)==4);
   float *fv=NULL;assert(TIFFGetField(t,65002,&n32,&fv)&&n32==2&&fv[0]==1.25f&&fv[1]==-3.5f);
   for(unsigned i=0;i<8;i++){uint64_t sentinel=123;uint32_t tags[]={33723,34118,37724,32781,33423,36867,318,319};VTIFFClearError();assert(!TIFFGetField(t,tags[i],&sentinel)&&sentinel==123&&VTIFFLastErrorCode()==0);}

@@ -17,6 +17,72 @@ kind = {'UINT8': ('TIFF_BYTE', 1), 'SINT8': ('TIFF_SBYTE', 1),
         'DOUBLE': ('TIFF_DOUBLE', 8), 'ASCII': ('TIFF_ASCII', 1)}
 counts = {'TIFF_VARIABLE': '-1', 'TIFF_VARIABLE2': '-3', 'TIFF_SPP': '-2'}
 
+# The public TIFFGetField/TIFFSetField ABI is variadic.  Keep its calling
+# convention in the generated contract instead of rediscovering it from file
+# metadata or from tag-number switches in C.
+def getter_shape(tag, get, read_count):
+    if tag == 'TIFFTAG_COLORMAP':
+        return 'VT_GET_COLORMAP'
+    if tag == 'TIFFTAG_TRANSFERFUNCTION':
+        return 'VT_GET_TRANSFER'
+    if tag == 'TIFFTAG_SMINSAMPLEVALUE':
+        return 'VT_GET_SCALAR_MIN'
+    if tag == 'TIFFTAG_SMAXSAMPLEVALUE':
+        return 'VT_GET_SCALAR_MAX'
+    if tag in {'TIFFTAG_BITSPERSAMPLE', 'TIFFTAG_MINSAMPLEVALUE',
+               'TIFFTAG_MAXSAMPLEVALUE', 'TIFFTAG_SAMPLEFORMAT',
+               'TIFFTAG_DATATYPE'}:
+        return 'VT_GET_SCALAR_REPEAT'
+    if get == 'UNDEFINED':
+        return 'VT_GET_STRILE'
+    if get == 'UINT16_PAIR':
+        return 'VT_GET_PAIR'
+    # InkNames has a counted setter but, uniquely, a single char ** getter.
+    if tag == 'TIFFTAG_INKNAMES':
+        return 'VT_GET_POINTER'
+    if get.startswith('C32_'):
+        return 'VT_GET_COUNT32'
+    if get.startswith('C16_'):
+        return 'VT_GET_COUNT16'
+    if get.startswith('C0_') or get == 'ASCII':
+        return 'VT_GET_POINTER'
+    return 'VT_GET_SCALAR'
+
+def setter_shape(tag, get):
+    if tag == 'TIFFTAG_COLORMAP':
+        return 'VT_SET_COLORMAP'
+    if tag == 'TIFFTAG_TRANSFERFUNCTION':
+        return 'VT_SET_TRANSFER'
+    if get == 'UNDEFINED':
+        return 'VT_SET_UNSUPPORTED'
+    if get == 'UINT16_PAIR':
+        return 'VT_SET_PAIR'
+    if get.startswith('C32_'):
+        return 'VT_SET_COUNT32'
+    if get.startswith('C16_'):
+        return 'VT_SET_COUNT16'
+    if get.startswith('C0_'):
+        return 'VT_SET_POINTER'
+    if get == 'ASCII':
+        return 'VT_SET_ASCII'
+    return 'VT_SET_SCALAR'
+
+def default_rule(tag):
+    return {
+        'TIFFTAG_EXTRASAMPLES': 'VT_DEFAULT_EMPTY',
+        'TIFFTAG_WHITEPOINT': 'VT_DEFAULT_WHITEPOINT',
+        'TIFFTAG_YCBCRCOEFFICIENTS': 'VT_DEFAULT_LUMA',
+        'TIFFTAG_REFERENCEBLACKWHITE': 'VT_DEFAULT_REFERENCE',
+        'TIFFTAG_STONITS': 'VT_DEFAULT_STONITS',
+    }.get(tag, 'VT_DEFAULT_NONE')
+
+def value_rule(tag):
+    # These values are normalized in the parsed image directory rather than
+    # published verbatim from the IFD (LogLuv output mode and strip chopping).
+    return ('VT_VALUE_NORMALIZED' if tag in {
+        'TIFFTAG_BITSPERSAMPLE', 'TIFFTAG_SAMPLEFORMAT',
+        'TIFFTAG_ROWSPERSTRIP'} else 'VT_VALUE_TYPED')
+
 def tables(path):
     text = re.sub(r'/\*.*?\*/|//[^\n]*', '', path.read_text(), flags=re.S)
     # Retain the standard declarative DNG/EP schemas previously supported here,
@@ -41,7 +107,9 @@ def tables(path):
             fields = [tag, typ, counts.get(rc, rc), counts.get(wc, wc),
                       {'TRUE': '1', 'FALSE': '0'}.get(passc, passc),
                       str(size), str(cs), str(int(bit == 'FIELD_CUSTOM')),
-                      '"' + title + '"', host, str(arr), '0']
+                      '"' + title + '"', host, str(arr), '0',
+                      getter_shape(tag, get, rc), setter_shape(tag, get),
+                      default_rule(tag), value_rule(tag)]
             rows.append((tag, '  {' + ','.join(fields) + '},'))
         assert not re.sub(r'\{[^{}]+\}|[\s,]', '', table[2], flags=re.S), (path, table[1])
         result[table[1]] = rows
@@ -59,6 +127,24 @@ for path in sorted(source.glob('tif_*.c')):
 # Pin the full on-file codec inventory, not just the tags a fixture exercises.
 assert len(codec) == 15, codec.keys()
 assert not set(codec).intersection(tag for tag, _ in standard['tiffFields'])
+special = {tag for tag, row in standard['tiffFields'] if
+           any(shape in row for shape in ('VT_GET_STRILE', 'VT_GET_PAIR',
+                                           'VT_GET_TRANSFER', 'VT_GET_COLORMAP'))}
+assert special == {
+    'TIFFTAG_STRIPOFFSETS', 'TIFFTAG_STRIPBYTECOUNTS',
+    'TIFFTAG_TILEOFFSETS', 'TIFFTAG_TILEBYTECOUNTS',
+    'TIFFTAG_PAGENUMBER', 'TIFFTAG_HALFTONEHINTS', 'TIFFTAG_DOTRANGE',
+    'TIFFTAG_YCBCRSUBSAMPLING', 'TIFFTAG_TRANSFERFUNCTION',
+    'TIFFTAG_COLORMAP'}, special
+aggregate = {tag for tag, row in standard['tiffFields'] if
+             any(shape in row for shape in ('VT_GET_SCALAR_REPEAT',
+                                             'VT_GET_SCALAR_MIN',
+                                             'VT_GET_SCALAR_MAX'))}
+assert aggregate == {
+    'TIFFTAG_BITSPERSAMPLE', 'TIFFTAG_MINSAMPLEVALUE',
+    'TIFFTAG_MAXSAMPLEVALUE', 'TIFFTAG_SAMPLEFORMAT',
+    'TIFFTAG_SMINSAMPLEVALUE', 'TIFFTAG_SMAXSAMPLEVALUE',
+    'TIFFTAG_DATATYPE'}, aggregate
 out = ['/* Declarative standard and codec schemas from libtiff 4.7.1.',
        ' * Copyright (c) 1988-1997 Sam Leffler; (c) 1991-1997 Silicon Graphics.',
        ' * See LICENSE-libtiff.md. Generated by generate_fields.py. */']
@@ -67,6 +153,13 @@ for name in ('tiffFields', 'exifFields', 'gpsFields'):
     out.extend(row for _, row in standard[name])
     if name == 'tiffFields':
         out.extend(codec.values())
+        # Supported pseudo-tags are not stored in an IFD, but still need an
+        # immutable calling contract.  They deliberately accept int, matching
+        # pinned libtiff's codec APIs.
+        out.extend([
+            '  {TIFFTAG_JPEGCOLORMODE,TIFF_ANY,0,0,0,4,0,0,"JPEGColorMode",TIFF_LONG,0,0,VT_GET_INT,VT_SET_MODE,VT_DEFAULT_NONE,VT_VALUE_NORMALIZED},',
+            '  {TIFFTAG_SGILOGDATAFMT,TIFF_ANY,0,0,0,4,0,0,"SGILogDataFmt",TIFF_LONG,0,0,VT_GET_INT,VT_SET_MODE,VT_DEFAULT_NONE,VT_VALUE_NORMALIZED},',
+        ])
     out.append('};')
 result = '\n'.join(out) + '\n'
 p = argparse.ArgumentParser()

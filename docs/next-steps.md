@@ -28,11 +28,13 @@ acceptance proofs. Preserve the missing-EOL and duplicate-endpoint policies in
    selection, SGILog row/plane framing and native LogLuv encoding, float64 bit preservation and per-channel/row/tile prediction resets. The proof checks the model, so specification
    review remains essential. Compare disagreements with libtiff against the
    standard instead of automatically copying libtiff's behavior.
-2. **Improve fuzzing.** The supplied deterministic mutation target is a smoke
-   test, not a coverage-guided campaign. Add an instrumented libFuzzer target
-   for inspection/decode and another for differential decoding within the
-   supported profile. Preserve minimized regressions as fixtures. Assert
-   resource bounds and output framing as well as absence of crashes.
+2. **Sustain the fuzzing campaigns.** The deterministic mutation target remains
+   a smoke test. The C boundary now also has an ASan/UBSan libFuzzer state
+   machine and a differential pinned-libtiff target. Preserve minimized crash
+   and conformance artifacts as fixtures, grow dictionaries/corpora when new
+   tags and APIs land, and periodically run campaigns longer than the nightly
+   five-minute jobs. Add a native Rust coverage-guided decoder target rather
+   than treating C shim coverage as whole-core coverage.
 3. **Continue measured optimization.** See `run-optimization.md` for the latest
    controlled results. Word-based LZW/Deflate reads, exact JPEG transform
    factorization, JPEG row mapping, tile-row copies, shared bilevel span geometry, alpha/native-layout

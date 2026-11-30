@@ -112,7 +112,10 @@ int TIFFReadCustomDirectory(TIFF *t,toff_t off,const TIFFFieldArray *array){
     int base=code>=39?code-38:code>=27?code-26:code>=15?code-14:code;
     static const TIFFDataType types[]={TIFF_NOTYPE,TIFF_ASCII,TIFF_BYTE,TIFF_SBYTE,TIFF_SHORT,TIFF_SSHORT,TIFF_LONG,TIFF_SLONG,TIFF_LONG8,TIFF_SLONG8,TIFF_FLOAT,TIFF_DOUBLE,TIFF_IFD8,TIFF_SLONG};
     TIFFDataType kind=types[base];int size=TIFFDataWidth(kind);
-    TIFFField v={f.tag,f.type,f.read_count,f.write_count,f.pass,size,cs,1,f.name,kind,code>=15||kind==TIFF_ASCII,(int)f.anonymous};
+    int array=code>=15||kind==TIFF_ASCII;
+    uint8_t get_shape=code>=39?VT_GET_COUNT32:code>=27?VT_GET_COUNT16:array?VT_GET_POINTER:VT_GET_SCALAR;
+    uint8_t set_shape=code>=39?VT_SET_COUNT32:code>=27?VT_SET_COUNT16:kind==TIFF_ASCII?VT_SET_ASCII:array?VT_SET_POINTER:VT_SET_SCALAR;
+    TIFFField v={f.tag,f.type,f.read_count,f.write_count,f.pass,size,cs,1,f.name,kind,array,(int)f.anonymous,get_shape,set_shape,VT_DEFAULT_NONE,VT_VALUE_TYPED};
     if(!add_field(t,v))goto fail;
   }
   if(!vt_custom_dir(t->state,off,3)){bridge_fail(t,__func__);goto fail;}

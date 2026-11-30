@@ -48,6 +48,19 @@ class MetadataContracts(unittest.TestCase):
     f.write_bytes(assemble([base()])[0]);run('codec',f,tag,0)
    for tag,kind,values in [(326,16,[1<<32]),(328,16,[1<<32]),(327,4,[65536]),(512,4,[65536]),(515,4,[65536])]:
     f.write_bytes(assemble([base()+[(tag,kind,values)]])[0]);run('codec',f,tag,0)
+ def test_per_sample_scalars_are_validated_then_aggregated(self):
+  with tempfile.TemporaryDirectory() as d:
+   f=pathlib.Path(d)/'aggregate.tif'
+   for le,big in itertools.product([False,True],[False,True]):
+    e='<' if le else '>'
+    tags=[tag for tag in base() if tag[0] not in (258,273,277,279)]
+    tags += [(258,3,[8,8,8]),(273,4,('SEG',[b'%&\x27'])),(277,3,[3]),(279,4,[3]),
+             (280,3,[4,4,4]),(281,3,[251,251,251]),
+             (339,3,[1,1,1]),
+             (340,12,struct.pack(e+'3d',3.0,-2.0,1.0)),
+             (341,12,struct.pack(e+'3d',3.0,-2.0,7.0))]
+    f.write_bytes(assemble([tags],le=le,big=big)[0])
+    self.assertEqual(run('aggregate',f),run('aggregate',f,oracle=True))
  def test_ink_normalization_matches_reference(self):
   with tempfile.TemporaryDirectory() as d:
    f=pathlib.Path(d)/'ink.tif'

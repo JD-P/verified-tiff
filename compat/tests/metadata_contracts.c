@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef ORACLE
+#include <verified_tiff.h>
+#endif
 
 static tmsize_t read_file(thandle_t f,void *p,tmsize_t n){assert(n>=0);return (tmsize_t)fread(p,1,(size_t)n,f);}
 static tmsize_t write_file(thandle_t f,void *p,tmsize_t n){assert(n>=0);return (tmsize_t)fwrite(p,1,(size_t)n,f);}
@@ -134,6 +137,20 @@ int main(int argc,char **argv){
  }else{t=TIFFOpen(argv[2],"rc");}
  if(!strcmp(mode,"reject")){assert(!t);return 0;}assert(t);
  if(!strcmp(mode,"codec")){assert(argc==5);codec(t,(uint32_t)strtoul(argv[3],NULL,10),atoi(argv[4]));}
+ else if(!strcmp(mode,"aggregate")){
+  uint16_t bits=0,minimum=0,maximum=0,format=0;double low=0,high=0;
+  assert(TIFFGetField(t,TIFFTAG_BITSPERSAMPLE,&bits)&&bits==8);
+  assert(TIFFGetField(t,TIFFTAG_MINSAMPLEVALUE,&minimum)&&minimum==4);
+  assert(TIFFGetField(t,TIFFTAG_MAXSAMPLEVALUE,&maximum)&&maximum==251);
+  assert(TIFFGetField(t,TIFFTAG_SAMPLEFORMAT,&format)&&format==SAMPLEFORMAT_UINT);
+  assert(TIFFGetField(t,TIFFTAG_SMINSAMPLEVALUE,&low)&&low== -2.0);
+  assert(TIFFGetField(t,TIFFTAG_SMAXSAMPLEVALUE,&high)&&high==7.0);
+#ifndef ORACLE
+  VTIFFFieldView view={0};assert(VTIFFGetFieldView(t,TIFFTAG_SMINSAMPLEVALUE,0,&view));
+  assert(view.type==TIFF_DOUBLE&&view.count==1&&view.is_inline&&*(const double*)view.data== -2.0);
+#endif
+  printf("%u %u %u %u %.1f %.1f\n",bits,minimum,maximum,format,low,high);
+ }
  else if(!strcmp(mode,"palette")){palette_guard(t);}
  else if(!strcmp(mode,"tags")){assert(argc==4);tag_list(t,atoi(argv[3]));}
  else if(!strcmp(mode,"ink")){

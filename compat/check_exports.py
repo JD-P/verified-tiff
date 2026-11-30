@@ -2,7 +2,7 @@ import json,pathlib,re,subprocess,sys
 p=pathlib.Path(sys.argv[1]);api=json.loads((p/'api.json').read_text())
 nm=subprocess.check_output(['nm','-D','--defined-only',str(p/'libtiff.so.6')],text=True)
 exports={line.split()[-1].split('@')[0] for line in nm.splitlines()}
-expected={f['name'] for f in api['functions']}|{'VTIFFLastErrorCode','VTIFFLastError','VTIFFClearError','VTIFFOpenOptionsSetLimits'}
+expected={f['name'] for f in api['functions']}|{'VTIFFLastErrorCode','VTIFFLastError','VTIFFClearError','VTIFFOpenOptionsSetLimits','VTIFFGetFieldView'}
 missing=expected-exports;assert not missing,sorted(missing)
 assert not any(n.startswith('vt_') for n in exports),'private Rust bridge leaked'
 deps=subprocess.check_output(['readelf','-d',str(p/'libtiff.so.6')],text=True)

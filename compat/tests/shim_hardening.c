@@ -72,6 +72,8 @@ const uint8_t *__real_vt_field(void*,uint32_t,uint16_t*,size_t*);
 const uint8_t *__wrap_vt_field(void*p,uint32_t k,uint16_t*t,size_t*n){if(injecting("vt_field",k)){*n=fault_len;*t=fault_kind;return fault_rc?scratch.bytes:NULL;}return __real_vt_field(p,k,t,n);}
 int __real_vt_typed(void*,uint32_t,uint16_t,const uint8_t**,size_t*);
 int __wrap_vt_typed(void*p,uint32_t k,uint16_t t,const uint8_t**v,size_t*n){if(injecting("vt_typed",k)){*n=fault_len;*v=scratch.bytes;return fault_rc;}return __real_vt_typed(p,k,t,v,n);}
+int __real_vt_get_field_view(void*,uint32_t,uint16_t,int,uint8_t,size_t,vt_field_view*);
+int __wrap_vt_get_field_view(void*p,uint32_t k,uint16_t t,int f,uint8_t s,size_t z,vt_field_view*v){if(injecting("vt_get_field_view",k)){v->data=fault_kind?scratch.bytes:NULL;v->count=fault_len;v->plan=(uint8_t)fault_value;return fault_rc;}return __real_vt_get_field_view(p,k,t,f,s,z,v);}
 int __real_vt_real(void*,uint32_t,float*);
 int __wrap_vt_real(void*p,uint32_t k,float*v){return injecting("vt_real",k)?fault_rc:__real_vt_real(p,k,v);}
 int __real_vt_pair(void*,uint32_t,int,uint16_t*);
@@ -149,8 +151,8 @@ static void null_test(void){
  assert(!TIFFAccessTagMethods(NULL)&&!TIFFGetClientInfo(NULL,"x"));TIFFSetClientInfo(NULL,NULL,"x");assert(!TIFFReadBufferSetup(NULL,b,1)&&!TIFFUnsetField(NULL,256));TIFFFreeDirectory(NULL);TIFFPrintDirectory(NULL,stderr,0);
  assert(!TIFFReadCustomDirectory(NULL,0,NULL)&&TIFFSetFileno(NULL,1)==-1&&TIFFSetMode(NULL,0)==-1&&!TIFFSetClientdata(NULL,NULL));
  assert(!TIFFWriteCheck(NULL,0,NULL)&&!TIFFWriteDirectory(NULL)&&!TIFFFlush(NULL)&&!TIFFFlushData(NULL)&&!TIFFReadFromUserBuffer(NULL,0,b,1,b,1));
- assert(!VTIFFOpenOptionsSetLimits(NULL,0,0,0));TIFFOpenOptionsSetErrorHandlerExtR(NULL,NULL,NULL);TIFFOpenOptionsSetWarningHandlerExtR(NULL,NULL,NULL);TIFFOpenOptionsSetMaxSingleMemAlloc(NULL,0);TIFFOpenOptionsSetMaxCumulatedMemAlloc(NULL,0);TIFFOpenOptionsSetWarnAboutUnknownTags(NULL,1);
- TIFF fake={0};assert(!TIFFGetField(&fake,258,&v));assert(!TIFFReadBufferSetup(&fake,b,1));
+ assert(!VTIFFOpenOptionsSetLimits(NULL,0,0,0));VTIFFFieldView view={0};assert(!VTIFFGetFieldView(NULL,256,0,&view));TIFFOpenOptionsSetErrorHandlerExtR(NULL,NULL,NULL);TIFFOpenOptionsSetWarningHandlerExtR(NULL,NULL,NULL);TIFFOpenOptionsSetMaxSingleMemAlloc(NULL,0);TIFFOpenOptionsSetMaxCumulatedMemAlloc(NULL,0);TIFFOpenOptionsSetWarnAboutUnknownTags(NULL,1);
+ TIFF fake={0};assert(!TIFFGetField(&fake,258,&v));assert(!VTIFFGetFieldView(&fake,258,0,&view));assert(!TIFFReadBufferSetup(&fake,b,1));
 }
 static void modes_test(void){
  assert(!TIFFOpen(NULL,"r"));assert(!TIFFOpen("/nonexistent/verified-tiff","r"));assert(!TIFFOpen(gray_path,NULL));
@@ -194,10 +196,10 @@ static void bridge_failures_test(void){
  inject("vt_info",0);fault_value=UINT64_MAX;assert(!TIFFIsTiled(t));clear_fault();
  inject("vt_count_dirs",0);assert(!TIFFNumberOfDirectories(t));clear_fault();
  inject("vt_size",0);fault_value=UINT64_MAX;assert(!TIFFScanlineSize64(t));clear_fault();
- inject("vt_scalar",-1);assert(!TIFFGetField(t,256,&u)&&u==0xa5a5a5a5);clear_fault();
- inject("vt_scalar",1);fault_value=UINT64_MAX;assert(!TIFFGetField(t,256,&u)&&u==0xa5a5a5a5);assert(!TIFFGetField(t,258,&h)&&h==0xa5a5);int v=71;assert(!TIFFGetField(t,TIFFTAG_JPEGCOLORMODE,&v)&&v==71);clear_fault();
+ inject("vt_get_field_view",-1);fault_tag=TIFFTAG_IMAGEWIDTH;assert(!TIFFGetField(t,256,&u)&&u==0xa5a5a5a5);clear_fault();
+ inject("vt_scalar",1);fault_value=UINT64_MAX;assert(!TIFFGetField(t,258,&h)&&h==0xa5a5);int v=71;assert(!TIFFGetField(t,TIFFTAG_JPEGCOLORMODE,&v)&&v==71);clear_fault();
  assert(!TIFFGetField(t,256,(uint32_t*)NULL));assert(!TIFFGetField(t,258,(uint16_t*)NULL));assert(!TIFFGetField(t,TIFFTAG_JPEGCOLORMODE,(int*)NULL));
- inject("vt_scalar",1);assert(!TIFFGetField(t,TIFFTAG_EXIFIFD,(uint64_t*)NULL));clear_fault();
+ inject("vt_get_field_view",1);fault_tag=TIFFTAG_EXIFIFD;fault_kind=1;fault_len=1;fault_value=VT_GET_SCALAR;assert(!TIFFGetField(t,TIFFTAG_EXIFIFD,(uint64_t*)NULL));clear_fault();
  inject("vt_strile",1);fault_value=UINT64_MAX;assert(TIFFRawStripSize(t,0)==-1);clear_fault();
  inject("vt_select",0);assert(!TIFFSetDirectory(t,0));clear_fault();inject("vt_set_offset",0);assert(!TIFFSetSubDirectory(t,8));clear_fault();
  inject("vt_rgba_ok",0);assert(!TIFFRGBAImageOK(t,msg)&&msg[0]);assert(!TIFFRGBAImageOK(t,NULL));TIFFRGBAImage img;assert(!TIFFRGBAImageBegin(&img,t,0,msg));clear_fault();
@@ -209,11 +211,11 @@ static void bridge_failures_test(void){
  inject("vt_unset",0);assert(!TIFFUnsetField(t,256));clear_fault();inject("vt_free_directory",0);TIFFFreeDirectory(t);clear_fault();
  inject("vt_clientdata",0);assert(!TIFFSetClientdata(t,(void*)1));clear_fault();
  inject("vt_custom_dir",0);assert(!TIFFReadEXIFDirectory(t,8)&&!TIFFReadGPSDirectory(t,8));clear_fault();
- inject("vt_typed",-1);uint16_t*a=NULL;assert(!TIFFGetField(t,TIFFTAG_WHITEPOINT,&a));clear_fault();
- inject("vt_real",-1);float x;assert(!TIFFGetField(t,TIFFTAG_XRESOLUTION,&x));clear_fault();inject("vt_real",1);assert(!TIFFGetField(t,TIFFTAG_XRESOLUTION,(float*)NULL));clear_fault();
+ inject("vt_get_field_view",-1);uint16_t*a=NULL;assert(!TIFFGetField(t,TIFFTAG_WHITEPOINT,&a));clear_fault();
+ inject("vt_get_field_view",-1);fault_tag=TIFFTAG_XRESOLUTION;float x;assert(!TIFFGetField(t,TIFFTAG_XRESOLUTION,&x));clear_fault();inject("vt_get_field_view",1);fault_tag=TIFFTAG_XRESOLUTION;fault_kind=1;fault_len=1;fault_value=VT_GET_SCALAR;assert(!TIFFGetField(t,TIFFTAG_XRESOLUTION,(float*)NULL));clear_fault();
  inject("vt_pair",-1);assert(!TIFFGetField(t,TIFFTAG_PAGENUMBER,&h,&h));clear_fault();inject("vt_pair",1);assert(!TIFFGetField(t,TIFFTAG_PAGENUMBER,NULL,&h)&&!TIFFGetField(t,TIFFTAG_PAGENUMBER,&h,NULL));clear_fault();
- inject("vt_field",1);fault_kind=TIFF_SHORT;fault_len=1;assert(!TIFFGetField(t,TIFFTAG_SOFTWARE,&a));assert(!TIFFGetField(t,TIFFTAG_ICCPROFILE,&u,&a));fault_kind=TIFF_ASCII;assert(!TIFFGetField(t,TIFFTAG_SOFTWARE,NULL));fault_kind=TIFF_BYTE;fault_len=(size_t)UINT32_MAX+1;assert(!TIFFGetField(t,TIFFTAG_ICCPROFILE,&u,&a));fault_len=1;assert(!TIFFGetField(t,TIFFTAG_ICCPROFILE,NULL,&a)&&!TIFFGetField(t,TIFFTAG_ICCPROFILE,&u,NULL));clear_fault();
- inject("vt_array",1);fault_len=1;assert(!TIFFGetField(t,TIFFTAG_STRIPOFFSETS,NULL));assert(!TIFFGetField(t,TIFFTAG_EXTRASAMPLES,NULL,&a));assert(!TIFFGetField(t,TIFFTAG_EXTRASAMPLES,&h,NULL));assert(!TIFFGetField(t,TIFFTAG_SUBIFD,NULL,&a));assert(!TIFFGetField(t,TIFFTAG_SUBIFD,&h,NULL));fault_len=65536;assert(!TIFFGetField(t,TIFFTAG_SUBIFD,&h,&a));clear_fault();
+ inject("vt_get_field_view",1);fault_kind=1;fault_len=1;assert(!TIFFGetField(t,TIFFTAG_SOFTWARE,&a));assert(!TIFFGetField(t,TIFFTAG_ICCPROFILE,&u,&a));fault_value=VT_GET_POINTER;assert(!TIFFGetField(t,TIFFTAG_SOFTWARE,NULL));fault_value=VT_GET_COUNT32;fault_len=(size_t)UINT32_MAX+1;assert(!TIFFGetField(t,TIFFTAG_ICCPROFILE,&u,&a));fault_len=1;assert(!TIFFGetField(t,TIFFTAG_ICCPROFILE,NULL,&a)&&!TIFFGetField(t,TIFFTAG_ICCPROFILE,&u,NULL));clear_fault();
+ inject("vt_array",1);fault_len=1;assert(!TIFFGetField(t,TIFFTAG_STRIPOFFSETS,NULL));clear_fault();inject("vt_get_field_view",1);fault_kind=1;fault_len=1;fault_value=VT_GET_COUNT16;assert(!TIFFGetField(t,TIFFTAG_EXTRASAMPLES,NULL,&a));assert(!TIFFGetField(t,TIFFTAG_EXTRASAMPLES,&h,NULL));assert(!TIFFGetField(t,TIFFTAG_SUBIFD,NULL,&a));assert(!TIFFGetField(t,TIFFTAG_SUBIFD,&h,NULL));fault_len=65536;assert(!TIFFGetField(t,TIFFTAG_SUBIFD,&h,&a));clear_fault();
  TIFFClose(t);
 }
 static TIFFDisplay display_fixture(void){TIFFDisplay d={{{1,0,0},{0,1,0},{0,0,1}},100,200,300,255,255,255,0,0,0,1,1,1};return d;}
@@ -271,6 +273,7 @@ static void callbacks_test(void){
  inject("vt_directory_bytes",1);fault_len=131073;m->chunk=17000;memset(scratch.bytes,17,fault_len);assert(TIFFWriteDirectory(t)&&m->writes>7&&m->len==fault_len&&!memcmp(m->data,scratch.bytes,fault_len));clear_fault();assert(TIFFFlush(t));t->directory_written=0;assert(TIFFFlush(t));t->directory_written=0;TIFFClose(t);assert(m->closed==1);free(m);
 }
 static int call_default_set(TIFF*t,uint32_t tag,...){va_list ap;va_start(ap,tag);int r=default_setfield(t,tag,ap);va_end(ap);return r;}
+static int call_publish(TIFF*t,const TIFFField*f,const struct vt_public_value*v,int def,...){va_list ap;va_start(ap,def);int r=publish_field_value(t,f,v,ap,def,"test publish");va_end(ap);return r;}
 static void fields_failures_test(void){
  TIFF*t=gray();uint16_t*a=NULL,*b=NULL,*c=NULL;uint32_t n32;uint16_t n16;TIFFFieldInfo f={64000,1,1,TIFF_SHORT,FIELD_CUSTOM,1,0,"Test"};
  assert(TIFFMergeFieldInfo(t,NULL,1)==-1&&TIFFMergeFieldInfo(t,&f,4097)==-1&&!TIFFMergeFieldInfo(t,NULL,0));
@@ -302,17 +305,70 @@ static void fields_failures_test(void){
  for(int i=0;i<2;i++){TIFFFieldInfo rational={64015+(uint32_t)i,1,1,i?TIFF_SRATIONAL:TIFF_RATIONAL,FIELD_CUSTOM,1,0,"Rational"};assert(!TIFFMergeFieldInfo(t,&rational,1));assert(TIFFSetField(t,rational.field_tag,1.25));}
  /* Corrupted internal definitions must fail without extracting output data. */
  struct vt_field_node*node=t->fields;TIFFField saved=node->f;node->f.kind=TIFF_NOTYPE;assert(!TIFFSetField(t,node->f.tag,0));node->f=saved;node->f.kind=TIFF_ASCII;node->f.array=0;node->f.size=1;
- inject("vt_typed",1);fault_len=1;assert(!TIFFGetField(t,node->f.tag,&a));clear_fault();node->f=saved;node->f.size=0;assert(!TIFFGetField(t,node->f.tag,&a));inject("vt_field",1);fault_len=0;assert(!TIFFGetField(t,node->f.tag,&a));clear_fault();node->f=saved;
- inject("vt_scalar",-1);fault_tag=TIFFTAG_BITSPERSAMPLE;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));assert(!TIFFSetField(t,TIFFTAG_COLORMAP,a,a,a));clear_fault();
- inject("vt_scalar",-1);fault_tag=TIFFTAG_SAMPLESPERPIXEL;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();
- for(int bits=0;bits<=17;bits+=17){inject("vt_scalar",1);fault_tag=258;fault_value=(uint64_t)bits;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));if(bits)assert(!TIFFSetField(t,TIFFTAG_COLORMAP,a,a,a));clear_fault();}
- inject("vt_array",1);fault_tag=TIFFTAG_EXTRASAMPLES;fault_len=2;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();
- inject("vt_typed",-1);assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();
- inject("vt_mem_claim",0);assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();alloc_fail=0;alloc_calls=0;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();
- assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,NULL));
- inject("vt_scalar",1);fault_tag=258;fault_value=4;assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();
- inject("vt_typed",1);fault_len=1;assert(!TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a));clear_fault();TIFFFreeDirectory(t);assert(!t->default_transfer);assert(!TIFFGetTagListCount(t)&&t->tag_list_valid);TIFFClose(t);
- t=TIFFOpen(tile_path,"rc");assert(t);assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,NULL,&b,&c));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,NULL,&c));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,NULL));inject("vt_typed",1);fault_len=768;assert(TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));clear_fault();TIFFClose(t);
+ inject("vt_get_field_view",1);fault_len=1;assert(!TIFFGetField(t,node->f.tag,&a));clear_fault();node->f=saved;node->f.size=0;assert(!TIFFGetField(t,node->f.tag,&a));inject("vt_field",1);fault_len=0;assert(!TIFFGetField(t,node->f.tag,&a));clear_fault();node->f=saved;
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_BITSPERSAMPLE;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));assert(!TIFFSetField(t,TIFFTAG_COLORMAP,a,a,a));clear_fault();
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_SAMPLESPERPIXEL;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));clear_fault();
+ inject("vt_typed",-1);fault_tag=TIFFTAG_EXTRASAMPLES;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));clear_fault();
+ for(int bits=0;bits<=17;bits+=17){inject("vt_scalar",1);fault_tag=258;fault_value=(uint64_t)bits;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));if(bits)assert(!TIFFSetField(t,TIFFTAG_COLORMAP,a,a,a));clear_fault();}
+ inject("vt_typed",1);fault_tag=TIFFTAG_EXTRASAMPLES;fault_len=2;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));clear_fault();
+ inject("vt_typed",-1);fault_tag=TIFFTAG_TRANSFERFUNCTION;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));clear_fault();
+ inject("vt_mem_claim",0);assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));clear_fault();alloc_fail=0;alloc_calls=0;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));clear_fault();
+ assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c)&&b==NULL&&c==NULL);assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c)&&b==NULL&&c==NULL);assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,NULL,&b,&c));
+ inject("vt_scalar",1);fault_tag=258;fault_value=4;assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c)&&b==NULL&&c==NULL);clear_fault();
+ inject("vt_typed",1);fault_tag=TIFFTAG_TRANSFERFUNCTION;fault_len=1;assert(!TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));clear_fault();TIFFFreeDirectory(t);assert(!t->default_transfer);assert(!TIFFGetTagListCount(t)&&t->tag_list_valid);TIFFClose(t);
+ t=TIFFOpen(tile_path,"rc");assert(t);assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,NULL,&b,&c));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,NULL,&c));assert(!TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,NULL));inject("vt_typed",1);fault_tag=TIFFTAG_TRANSFERFUNCTION;fault_len=768;assert(TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c));clear_fault();TIFFClose(t);
+}
+static void transfer_setter_test(void){
+ uint16_t table[256],other[256],third[256];for(unsigned i=0;i<256;i++){table[i]=(uint16_t)(i*257);other[i]=(uint16_t)(65535-i*257);third[i]=17;}
+ TIFF*t=gray();uint16_t *a=NULL,*b=(uint16_t*)(uintptr_t)1,*c=(uint16_t*)(uintptr_t)1;
+ assert(TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table));assert(TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c)&&a[42]==table[42]&&b==NULL&&c==NULL);
+ b=(uint16_t*)(uintptr_t)1;c=(uint16_t*)(uintptr_t)1;assert(TIFFGetFieldDefaulted(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c)&&b==NULL&&c==NULL);
+ assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,NULL));
+ inject("vt_mem_claim",0);assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table));clear_fault();alloc_fail=0;alloc_calls=0;assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table));clear_fault();
+ inject("vt_put",0);fault_tag=TIFFTAG_TRANSFERFUNCTION;assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table));clear_fault();TIFFClose(t);
+ t=TIFFOpen(tile_path,"rc");assert(t);assert(TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table,other,third));assert(TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a,&b,&c)&&b[42]==other[42]&&c[42]==17);
+ assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,NULL,other,third));assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table,NULL,third));assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table,other,NULL));
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_BITSPERSAMPLE;assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table,other,third));clear_fault();
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_SAMPLESPERPIXEL;assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table,other,third));clear_fault();
+ for(int bits=0;bits<=17;bits+=17){inject("vt_scalar",1);fault_tag=TIFFTAG_BITSPERSAMPLE;fault_value=(uint64_t)bits;assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table,other,third));clear_fault();}
+ inject("vt_typed",1);fault_tag=TIFFTAG_EXTRASAMPLES;fault_len=UINT16_MAX;assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table,other,third));clear_fault();
+ inject("vt_typed",-1);fault_tag=TIFFTAG_EXTRASAMPLES;assert(!TIFFSetField(t,TIFFTAG_TRANSFERFUNCTION,table,other,third));clear_fault();TIFFClose(t);
+}
+static void field_contract_branches_test(void){
+ assert(dynamic_get_shape(TIFF_ASCII,0,0,0)==VT_GET_POINTER);
+ assert(unsigned_kind(TIFF_BYTE)&&unsigned_kind(TIFF_UNDEFINED)&&unsigned_kind(TIFF_SHORT)&&unsigned_kind(TIFF_LONG)&&unsigned_kind(TIFF_IFD)&&unsigned_kind(TIFF_LONG8)&&unsigned_kind(TIFF_IFD8)&&!unsigned_kind(TIFF_FLOAT));
+ TIFF*t=gray();struct vt_public_value value;memset(&value,0,sizeof(value));
+ assert(unsigned_value(t,TIFF_BYTE,255,&value,"test"));assert(unsigned_value(t,TIFF_UNDEFINED,1,&value,"test"));assert(!unsigned_value(t,TIFF_BYTE,256,&value,"test"));
+ assert(unsigned_value(t,TIFF_SHORT,65535,&value,"test"));assert(!unsigned_value(t,TIFF_SHORT,65536,&value,"test"));
+ assert(unsigned_value(t,TIFF_LONG,UINT32_MAX,&value,"test"));assert(unsigned_value(t,TIFF_IFD,1,&value,"test"));assert(!unsigned_value(t,TIFF_LONG,UINT64_MAX,&value,"test"));
+ assert(unsigned_value(t,TIFF_LONG8,UINT64_MAX,&value,"test"));assert(unsigned_value(t,TIFF_IFD8,1,&value,"test"));assert(!unsigned_value(t,TIFF_SBYTE,1,&value,"test"));
+ uint16_t count=0,*extra=NULL;const uint16_t*map=NULL;size_t map_count=0;uint16_t *r=NULL,*g=NULL,*b=NULL;
+ t->directory_kind=1;assert(!image_extras(t,&count,&extra,"test"));assert(!colormap_base(t,&map,&map_count,"test"));assert(!image_colormap(t,&r,&g,&b,"test"));t->directory_kind=0;
+ inject("vt_typed",-1);fault_tag=TIFFTAG_EXTRASAMPLES;assert(!image_extras(t,&count,&extra,"test"));clear_fault();inject("vt_typed",1);fault_tag=TIFFTAG_EXTRASAMPLES;fault_len=(size_t)UINT16_MAX+1;assert(!image_extras(t,&count,&extra,"test"));clear_fault();
+ inject("vt_array",0);fault_tag=TIFFTAG_COLORMAP;assert(!image_colormap(t,&r,&g,&b,"test"));clear_fault();
+ uint64_t *striles=NULL;TIFFField strile=*static_field(t,TIFFTAG_STRIPOFFSETS);t->directory_kind=1;assert(add_field(t,strile));assert(!TIFFGetField(t,TIFFTAG_STRIPOFFSETS,&striles));t->directory_kind=0;
+ inject("vt_array",1);fault_tag=TIFFTAG_STRIPOFFSETS;fault_len=0;assert(!TIFFGetField(t,TIFFTAG_STRIPOFFSETS,&striles));clear_fault();
+ uint32_t u32=0;inject("vt_get_field_view",1);fault_tag=TIFFTAG_IMAGEWIDTH;fault_kind=1;fault_value=VT_GET_SCALAR;fault_len=0;assert(!TIFFGetField(t,TIFFTAG_IMAGEWIDTH,&u32));fault_len=2;assert(!TIFFGetField(t,TIFFTAG_IMAGEWIDTH,&u32));clear_fault();
+ inject("vt_get_field_view",1);fault_tag=TIFFTAG_IMAGEWIDTH;fault_kind=0;fault_value=VT_GET_SCALAR;fault_len=1;assert(!TIFFGetField(t,TIFFTAG_IMAGEWIDTH,&u32));clear_fault();
+ uint16_t u16=0;inject("vt_get_field_view",1);fault_tag=TIFFTAG_BITSPERSAMPLE;fault_value=VT_GET_SCALAR_REPEAT;fault_len=2;assert(!TIFFGetField(t,TIFFTAG_BITSPERSAMPLE,&u16));clear_fault();
+ float *floats=NULL;inject("vt_get_field_view",1);fault_tag=TIFFTAG_WHITEPOINT;fault_kind=1;fault_value=VT_GET_POINTER;fault_len=1;assert(!TIFFGetField(t,TIFFTAG_WHITEPOINT,&floats));clear_fault();
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_BITSPERSAMPLE;assert(!TIFFGetField(t,TIFFTAG_BITSPERSAMPLE,&u16));clear_fault();inject("vt_scalar",0);fault_tag=TIFFTAG_BITSPERSAMPLE;assert(!TIFFGetField(t,TIFFTAG_BITSPERSAMPLE,&u16));clear_fault();
+ inject("vt_scalar",-1);fault_tag=TIFFTAG_SUBFILETYPE;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_SUBFILETYPE,&u32));clear_fault();inject("vt_scalar",0);fault_tag=TIFFTAG_SUBFILETYPE;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_SUBFILETYPE,&u32));clear_fault();
+ int mode=0;inject("vt_scalar",-1);fault_tag=TIFFTAG_JPEGCOLORMODE;assert(!TIFFGetField(t,TIFFTAG_JPEGCOLORMODE,&mode));clear_fault();inject("vt_scalar",0);fault_tag=TIFFTAG_JPEGCOLORMODE;assert(!TIFFGetField(t,TIFFTAG_JPEGCOLORMODE,&mode));clear_fault();
+ TIFFFieldInfo absent={64031,1,1,TIFF_SHORT,FIELD_CUSTOM,1,0,"AbsentDefault"};assert(!TIFFMergeFieldInfo(t,&absent,1));assert(!TIFFGetFieldDefaulted(t,64031,&u16));
+ VTIFFFieldView view={0};assert(!VTIFFGetFieldView(t,TIFFTAG_IMAGEWIDTH,0,NULL));assert(!VTIFFGetFieldView(t,TIFFTAG_IMAGEWIDTH,2,&view));assert(VTIFFGetFieldView(t,TIFFTAG_IMAGEWIDTH,1,&view));
+ assert(VTIFFGetFieldView(t,TIFFTAG_BITSPERSAMPLE,0,&view)&&view.is_inline&&view.count==1);
+ inject("vt_get_field_view",1);fault_kind=1;fault_len=1;fault_tag=TIFFTAG_SMINSAMPLEVALUE;fault_value=VT_GET_SCALAR_MIN;assert(VTIFFGetFieldView(t,TIFFTAG_SMINSAMPLEVALUE,0,&view));fault_tag=TIFFTAG_SMAXSAMPLEVALUE;fault_value=VT_GET_SCALAR_MAX;assert(VTIFFGetFieldView(t,TIFFTAG_SMAXSAMPLEVALUE,0,&view));clear_fault();
+ assert(TIFFSetField(t,TIFFTAG_PAGENUMBER,7,9));assert(VTIFFGetFieldView(t,TIFFTAG_PAGENUMBER,0,&view)&&view.is_inline&&view.count==2);assert(VTIFFGetFieldView(t,TIFFTAG_JPEGCOLORMODE,0,&view)&&view.is_inline);
+ TIFFField fake={0};fake.kind=TIFF_BYTE;fake.get_shape=VT_GET_COUNT16;value.count=(size_t)UINT16_MAX+1;value.data=scratch.bytes;void*p=NULL;assert(!call_publish(t,&fake,&value,0,&count,&p));
+ fake.get_shape=VT_GET_COUNT32;value.count=(size_t)UINT32_MAX+1;uint32_t n32=0;assert(!call_publish(t,&fake,&value,0,&n32,&p));
+ fake.get_shape=0;value.count=1;assert(!call_publish(t,&fake,&value,0,&p));fake.get_shape=VT_GET_SCALAR;fake.kind=TIFF_NOTYPE;assert(!call_publish(t,&fake,&value,0,&u16));
+ uint16_t *ta=NULL,*tb=(uint16_t*)(uintptr_t)1,*tc=(uint16_t*)(uintptr_t)1;fake.get_shape=VT_GET_TRANSFER;value.data=scratch.bytes;value.used_default=0;value.channels=1;assert(call_publish(t,&fake,&value,1,&ta,&tb,&tc)&&ta==(uint16_t*)scratch.bytes&&tb==NULL&&tc==NULL);
+ assert(!TIFFSetField(t,TIFFTAG_STRIPOFFSETS,&p));
+ TIFFFieldInfo schema={64030,1,1,TIFF_SHORT,FIELD_CUSTOM,1,0,"CorruptContract"};assert(!TIFFMergeFieldInfo(t,&schema,1));TIFFField*dynamic=(TIFFField*)TIFFFieldWithTag(t,64030);assert(dynamic);TIFFField saved=*dynamic;
+ dynamic->set_shape=255;assert(!TIFFSetField(t,64030,1));*dynamic=saved;dynamic->get_shape=VT_GET_PAIR;dynamic->kind=TIFF_NOTYPE;inject("vt_pair",1);fault_tag=64030;assert(!VTIFFGetFieldView(t,64030,0,&view));clear_fault();*dynamic=saved;TIFFClose(t);
+ t=gray();TIFFRGBAImage img;char message[1024];uint32_t tags[]={TIFFTAG_ORIENTATION,TIFFTAG_BITSPERSAMPLE,TIFFTAG_SAMPLESPERPIXEL,TIFFTAG_PHOTOMETRIC};for(size_t i=0;i<4;i++){inject("vt_scalar",-1);fault_tag=tags[i];assert(!TIFFRGBAImageBegin(&img,t,0,message)&&message[0]);if(i==0)assert(!TIFFRGBAImageBegin(&img,t,0,NULL));clear_fault();}inject("vt_typed",-1);fault_tag=TIFFTAG_EXTRASAMPLES;assert(!TIFFRGBAImageBegin(&img,t,0,message)&&message[0]);assert(!TIFFRGBAImageBegin(&img,t,0,NULL));clear_fault();TIFFClose(t);
+ t=TIFFOpen("tests/fixtures/acceptance-palette.tif","rc");assert(t);inject("vt_array",0);fault_tag=TIFFTAG_COLORMAP;assert(!TIFFRGBAImageBegin(&img,t,0,message)&&message[0]);assert(!TIFFRGBAImageBegin(&img,t,0,NULL));clear_fault();TIFFClose(t);
 }
 static void reader_misc_test(void){
  TIFF*t=gray();uint16_t palette[256]={0};uint8_t bytes[64];uint32_t pixels[64];uint64_t off=0;char longname[4097];memset(longname,'a',4096);longname[4096]=0;
@@ -390,7 +446,7 @@ static void final_branches_test(const char *planar){
  t=TIFFOpen("tests/fixtures/jpeg-ycbcr.tif","rc");assert(t);assert(TIFFSetField(t,TIFFTAG_JPEGCOLORMODE,0)&&!TIFFIsUpSampled(t));assert(TIFFSetField(t,TIFFTAG_JPEGCOLORMODE,1)&&TIFFIsUpSampled(t));inject("vt_scalar",-1);fault_tag=TIFFTAG_JPEGCOLORMODE;assert(!TIFFIsUpSampled(t));clear_fault();TIFFClose(t);
  t=TIFFOpen("tests/fixtures/logluv-pages.tif","rc");assert(t);TIFFSetTagExtender(broken_extender);assert(!TIFFReadDirectory(t));TIFFSetTagExtender(NULL);TIFFClose(t);
  t=TIFFOpen(planar,"rc");assert(t);assert(TIFFRasterScanlineSize64(t)==17*3*2);assert(TIFFReadEncodedTile(t,0,NULL,0)==0);assert(!TIFFCheckTile(t,0,0,0,3));assert(TIFFCheckTile(t,0,0,0,1));assert(TIFFComputeTile(t,0,0,0,1)==4);assert(TIFFReadTile(t,b,0,0,0,1)==16*16*2);uint64_t*offsets;assert(TIFFGetField(t,TIFFTAG_TILEOFFSETS,&offsets));assert(TIFFGetField(t,TIFFTAG_TILEBYTECOUNTS,&offsets));assert(!TIFFGetField(t,TIFFTAG_STRIPBYTECOUNTS,&offsets));assert(!TIFFGetField(t,TIFFTAG_STRIPOFFSETS,&offsets));
- uint16_t*a,*c,*d;inject("vt_typed",1);fault_len=1;assert(!TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a,&c,&d));clear_fault();TIFFClose(t);
+ uint16_t*a,*c,*d;inject("vt_typed",1);fault_tag=TIFFTAG_TRANSFERFUNCTION;fault_len=1;assert(!TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a,&c,&d));clear_fault();TIFFClose(t);
  t=TIFFOpen("tests/fixtures/acceptance-planar.tif","rc");assert(t);assert(TIFFComputeStrip(t,0,3)==UINT32_MAX);assert(TIFFComputeStrip(t,0,1)!=UINT32_MAX);TIFFClose(t);
 }
-int main(int argc,char**argv){assert(argc==4);gray_path=argv[1];tile_path=argv[2];diagnostics_test();utilities_test();null_test();modes_test();metadata_test();basic_read_test();bridge_failures_test();colors_test();callbacks_test();fields_failures_test();reader_misc_test();custom_and_print_test();getter_defaults_test();final_branches_test(argv[3]);assert(owned_count==0);puts("C shim hardening assertions passed");return 0;}
+int main(int argc,char**argv){assert(argc==4);gray_path=argv[1];tile_path=argv[2];diagnostics_test();utilities_test();null_test();modes_test();metadata_test();basic_read_test();bridge_failures_test();colors_test();callbacks_test();fields_failures_test();transfer_setter_test();field_contract_branches_test();reader_misc_test();custom_and_print_test();getter_defaults_test();final_branches_test(argv[3]);assert(owned_count==0);puts("C shim hardening assertions passed");return 0;}
