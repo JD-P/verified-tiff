@@ -16,7 +16,8 @@ pub(super) open spec fn mode(s:Seq<u8>,b:Bits,code:usize,n:usize,fuel:nat) -> Op
         if k!=127 {Some((k,q))} else {mode(s,q,next,size,(fuel-1) as nat)}
     }}
 }
-fn read_mode(s:&[u8],b:Bits) -> (r:Result<(i8,Bits),Error>)
+#[inline(always)]
+pub(super) fn read_mode(s:&[u8],b:Bits) -> (r:Result<(i8,Bits),Error>)
     requires b.valid(s@),
     ensures r.is_ok()==mode(s@,b,0,0,7).is_some(),r.is_ok() ==> r.unwrap()==mode(s@,b,0,0,7).unwrap(),
         r.is_ok() ==> r.unwrap().1.valid(s@) && r.unwrap().1.end==b.end && r.unwrap().1.lsb==b.lsb && b.pos<r.unwrap().1.pos && -3<=r.unwrap().0<=9,
@@ -51,8 +52,8 @@ fn read_mode(s:&[u8],b:Bits) -> (r:Result<(i8,Bits),Error>)
 pub(super) open spec fn ref_at(reference:Seq<u32>,i:usize,w:usize) -> usize {
     if i==0 {0} else if i<=reference.len() {reference[i as int-1] as usize} else {w}
 }
-fn reference_at(reference:&[u32;65538],len:usize,i:usize,w:usize) -> (r:usize)
-    requires len<=65538,
+pub(super) fn reference_at(reference:&[u32],len:usize,i:usize,w:usize) -> (r:usize)
+    requires len<=reference.len()<=65538,
     ensures r==ref_at(reference@.subrange(0,len as int),i,w),
 {
     if i==0 {0} else if i<=len {reference[i-1] as usize} else {w}
@@ -62,15 +63,16 @@ pub(super) open spec fn seek(reference:Seq<u32>,i:usize,a:usize,w:usize,fuel:nat
     if fuel==0 {None} else if ref_at(reference,i,w)>a || ref_at(reference,i,w)>=w {Some(i)}
     else if i>65538 {None} else {seek(reference,(i+2) as usize,a,w,(fuel-1) as nat)}
 }
-fn find_reference(reference:&[u32;65538],len:usize,start:usize,a:usize,w:usize) -> (r:Result<usize,Error>)
-    requires len<=65538,start<=65540,
+#[inline(always)]
+pub(super) fn find_reference(reference:&[u32],len:usize,start:usize,a:usize,w:usize) -> (r:Result<usize,Error>)
+    requires len<=reference.len()<=65538,start<=65540,
     ensures r.is_ok()==seek(reference@.subrange(0,len as int),start,a,w,65541).is_some(),
         r.is_ok() ==> r.unwrap()==seek(reference@.subrange(0,len as int),start,a,w,65541).unwrap() && r.unwrap()<=65540,
 {
     let ghost refs=reference@.subrange(0,len as int);let ghost result=seek(refs,start,a,w,65541);
     let mut i=start;let mut fuel=65541usize;
     while fuel>0
-        invariant i<=65540,fuel<=65541,len<=65538,refs==reference@.subrange(0,len as int),
+        invariant i<=65540,fuel<=65541,len<=reference.len()<=65538,refs==reference@.subrange(0,len as int),
             result==seek(refs,start,a,w,65541),result==seek(refs,i,a,w,fuel as nat),
         decreases fuel,
     {
@@ -85,8 +87,9 @@ pub(super) struct Model {pub bits:Bits,pub a:usize,pub bi:usize,pub ends:Seq<u32
 pub(super) struct State {pub bits:Bits,pub a:usize,pub bi:usize,pub n:usize}
 impl State {
     pub(super) open spec fn model(self,ends:Seq<u32>) -> Model {Model {bits:self.bits,a:self.a,bi:self.bi,ends:ends.subrange(0,self.n as int)}}
-    pub(super) open spec fn valid(self,s:Seq<u8>,ends:Seq<u32>,w:usize) -> bool {
-        self.bits.valid(s) && self.a<=w<=65536 && self.bi<=65540 && self.n<=65538 && ends.len()==65538 &&
+    pub(super) open spec fn valid(self,s:Seq<u8>,ends:Seq<u32>,w:usize) -> bool {ends.len()==65538 && self.valid_for(s,ends,w)}
+    pub(super) open spec fn valid_for(self,s:Seq<u8>,ends:Seq<u32>,w:usize) -> bool {
+        self.bits.valid(s) && self.a<=w<=65536 && self.bi<=65540 && self.n<=ends.len()<=65538 &&
         (self.n>65536 ==> ends[self.n as int-1]==self.a) &&
         (forall|i:int| 0<=i<self.n ==> #[trigger] ends[i]<=self.a) &&
         (forall|i:int,j:int| 0<=i<=j<self.n ==> #[trigger] ends[i]<=#[trigger] ends[j])

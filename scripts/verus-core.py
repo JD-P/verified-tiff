@@ -2,8 +2,8 @@
 """Import the explicitly trusted FP crate, then verify the decoder normally.
 
 This does not remove/replace any verifier flags. --no-cheating is incompatible
-with these imported assumptions and is not claimed. The dependency's five
-primitive contracts are assumed; its build log is NOT a proof of their bodies.
+with these imported assumptions and is not claimed. The dependency's nine numerical contracts
+and platform capability are trusted; its build log is NOT a proof of their bodies.
 """
 import fcntl,hashlib,json,os,pathlib,platform,subprocess,sys
 from bootstrap import LOCK, host_target
@@ -34,8 +34,8 @@ if not 1<=worker_count<=4:sys.exit('VTIFF_VERUS_THREADS must be between 1 and 4.
 workers=['--num-threads',str(worker_count)] if native and host.startswith('aarch64-') and not any(a=='--num-threads' or a.startswith('--num-threads=') for a in sys.argv) else []
 imports=[]
 for name,modules,trust in [
- ('float',['lib.rs','model.rs'],'Five native primitive contracts are assumed; bodies are not verified.'),
- ('simd',['lib.rs','cpu.rs'],'Twenty-nine fixed-size SIMD integer operation contracts and CPU dispatch are trusted; bodies are not verified.')]:
+ ('float',['lib.rs','model.rs','cpu.rs'],'Nine numerical contracts and a platform capability are trusted; bodies are not verified.'),
+ ('simd',['lib.rs','cpu.rs'],'Thirty fixed-size SIMD integer operation contracts and CPU dispatch are trusted; bodies are not verified.')]:
  folder=root/('target/trusted-'+name);folder.mkdir(parents=True,exist_ok=True)
  sources=[root/('trusted-'+name)/'src'/m for m in modules]
  paths=sources+[root/'toolchain-lock.json',pathlib.Path(__file__),package/'version.json']

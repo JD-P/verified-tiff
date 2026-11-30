@@ -71,6 +71,28 @@ pub(super) closed spec fn decoded(s:Seq<u8>,start:usize) -> Option<(usize,Seq<u3
     }
 }
 pub(super) struct Array {pub at:usize,pub n:usize,pub data:[u32;256]}
+/// Eight fixed offsets let the compiler unpack a complete group without a
+/// variable inner loop. The partial-group decoder below handles every tail.
+#[inline(always)]
+fn nine_group(bytes:&[u8]) -> (r:[u32;8])
+    requires bytes.len()==9,
+    ensures forall|j:int|0<=j<8 ==> #[trigger] r@[j]==(((bytes@[j] as u32)|((bytes@[j+1] as u32)<<8))>>(j as u32))&511,
+{
+    let r=[
+        (((bytes[0] as u32)|((bytes[1] as u32)<<8))>>0u32)&511,
+        (((bytes[1] as u32)|((bytes[2] as u32)<<8))>>1u32)&511,
+        (((bytes[2] as u32)|((bytes[3] as u32)<<8))>>2u32)&511,
+        (((bytes[3] as u32)|((bytes[4] as u32)<<8))>>3u32)&511,
+        (((bytes[4] as u32)|((bytes[5] as u32)<<8))>>4u32)&511,
+        (((bytes[5] as u32)|((bytes[6] as u32)<<8))>>5u32)&511,
+        (((bytes[6] as u32)|((bytes[7] as u32)<<8))>>6u32)&511,
+        (((bytes[7] as u32)|((bytes[8] as u32)<<8))>>7u32)&511,
+    ];
+    assert forall|j:int|0<=j<8 implies r@[j]==(((bytes@[j] as u32)|((bytes@[j+1] as u32)<<8))>>(j as u32))&511 by {
+        if j==0 {} else if j==1 {} else if j==2 {} else if j==3 {} else if j==4 {} else if j==5 {} else if j==6 {} else {assert(j==7);}
+    }
+    r
+}
 /// Dense 8-bit and 9-bit blocks have a byte-aligned group every eight samples.
 fn unpack_bytes(s:&[u8],p:Plan,data:&mut[u32;256])
     requires p.entries==0,p.width==8 || p.width==9,p.n<=256,p.at<=p.next<=s.len(),
@@ -104,6 +126,27 @@ fn unpack_bytes(s:&[u8],p:Plan,data:&mut[u32;256])
         let at=p.at+(k/8)*9;
         assert(at as int+n+1<=p.next);
         let bytes=&s[at..at+n+1];
+        if n==8 {
+            let values=nine_group(bytes);
+            proof {
+                assert forall|j:int|0<=j<8 implies values@[j]==#[trigger] item(s@,p,k as int+j) by {
+                    crate::lerc_word::pair_field(s@,at as int+j,j as u64,9,bytes@[j],bytes@[j+1]);
+                    let value=values@[j];let a=bytes@[j];let b=bytes@[j+1];let shift=j as u64;
+                    assert(value as u64==crate::lerc_word::extract(crate::lerc_word::word(a,b,0,0,0),shift,9))
+                        by(bit_vector) requires shift<8,value==(((a as u32)|((b as u32)<<8))>>(shift as u32))&511;
+                    assert(8*(at as int+j)+j==8*p.at+(k as int+j)*p.width);
+                }
+            }
+            let ghost before=data@;
+            {let dest=&mut data[k..k+8];dest.copy_from_slice(&values);assert(dest@==values@);}
+            assert(data@.subrange(k as int,k as int+8)==values@);
+            assert forall|j:int|0<=j<k+8 implies data@[j]==#[trigger] item(s@,p,j) by {
+                if j>=k {assert(data@[j]==values@[j-k]);assert(values@[j-k]==item(s@,p,k as int+(j-k)));}
+                else {assert(data@[j]==before[j]);assert(before[j]==item(s@,p,j));}
+            }
+            k+=8;
+            continue;
+        }
         let mut j=0usize;
         while j<n
             invariant j<=n<=8,k%8==0,k+n<=p.n<=256,p.width==9,p.entries==0,at as int==p.at as int+9*(k/8),

@@ -14,15 +14,27 @@ impl Handle{
     }
     pub fn segment(&mut self,k:usize,budget:&mut Budget)->R<()>{
         if self.cache.as_ref().is_some_and(|(i,_)|*i==k){return Ok(());}
-        self.cache=None;
-        self.meta.segment_rows(k)?;
+        let rows=self.meta.segment_rows(k)?;
+        let recycled=if matches!(self.meta.compression,2|3|4|34887) {
+            if self.meta.compression!=34887 || self.lerc_workspace.as_ref().is_some_and(|w|w.rows!=rows) {self.lerc_workspace=None;self.lerc_buffers=None;}
+            let (row,_)=self.native_layout(self.meta.bw,rows)?;
+            let needed=product(row,rows)?;
+            // Drop an incompatible extent before reading the next payload,
+            // so optional reuse cannot raise the required allocation peak.
+            self.cache.take().map(|(_,bytes)|bytes).filter(|bytes|bytes.len()==needed)
+        }else{self.lerc_workspace=None;self.lerc_buffers=None;self.cache=None;None};
         let off=self.meta.offsets.get(&mut self.source,k)?;
         let n=usize::try_from(self.meta.counts.get(&mut self.source,k)?).map_err(|_|(LIMIT,"encoded segment size overflow"))?;
+        if self.lerc_buffers.is_some() && !self.source.mem.fits(n,n) {self.lerc_buffers=None;}
         let encoded=self.source.read(off,n)?;
-        let output=self.decode_segment(k,encoded,budget)?;
+        let output=self.decode_segment_into(k,encoded,budget,recycled)?;
         self.cache=Some((k,output));Ok(())
     }
-    pub fn decode_segment(&mut self,k:usize,mut encoded:Buf<u8>,budget:&mut Budget)->R<Buf<u8>>{
+    pub fn decode_segment(&mut self,k:usize,encoded:Buf<u8>,budget:&mut Budget)->R<Buf<u8>>{
+        self.decode_segment_into(k,encoded,budget,None)
+    }
+    fn decode_segment_into(&mut self,k:usize,mut encoded:Buf<u8>,budget:&mut Budget,recycled:Option<Buf<u8>>)->R<Buf<u8>>{
+        if self.meta.compression!=34887 {self.lerc_workspace=None;self.lerc_buffers=None;}
         let m=&self.meta;let (row,rows)=self.native_layout(m.bw,m.segment_rows(k)?)?;
         let needed=product(row,rows)?;
         if needed>self.limits.max_output{return Err((LIMIT,"native segment output limit"));}
@@ -45,16 +57,28 @@ impl Handle{
             }else{native::decode(&encoded,m.compression,row,needed,cap,&mut raw,budget).map_err(err)?;}
             self.transform_native(raw,row)?
         }else if m.compression==50001{self.webp(&encoded,rows,needed,budget)?
-        }else if m.compression==34887{self.lerc(&encoded,rows,needed,budget)?
-        }else if m.compression==2{
-            if m.bits!=1||m.ch!=1||m.predictor!=1{return Err((NOTIMPL,"CCITT RLE requires one bilevel component"));}
-            let count=product(m.bw,rows)?;let mut pixels=Buf::zeros(count,self.limits.max_output,mem)?;
-            verified_tiff::native_rle::decode(&encoded,m.bw,rows,m.fill==2,&mut pixels,budget).map_err(err)?;
-            let mut out=Buf::zeros(needed,self.limits.max_output,mem)?;
-            pack_bilevel(&pixels,m.bw,rows,false,&mut out)?;out
+        }else if m.compression==34887{self.lerc(&encoded,rows,needed,budget,recycled)?
+        }else if matches!(m.compression,2|3|4){
+            let mut out=match recycled.filter(|bytes|bytes.len()==needed) {Some(bytes)=>bytes,None=>Buf::zeros(needed,self.limits.max_output,mem)?};
+            self.fax_into(&encoded,rows,&mut out,budget)?;out
         }else{self.special(k,&encoded,budget)?};
         if output.len()!=needed{return Err((NOTIMPL,"special codec native layout mismatch"));}
         Ok(output)
+    }
+    pub fn fax_into(&self,encoded:&[u8],rows:usize,out:&mut[u8],budget:&mut Budget)->R<()>{
+        let m=&self.meta;
+        if m.bits!=1 || m.ch!=1 || m.predictor!=1 || !matches!(m.compression,2|3|4) || !matches!(m.fill,1|2){
+            return Err((NOTIMPL,"CCITT requires one bilevel component"));
+        }
+        if product(m.bw,rows)?>self.limits.max_output{return Err((LIMIT,"CCITT expanded output limit"));}
+        let options=if m.compression==2{0}else{
+            if m.planar!=1 || m.format!=1 || m.photo>1 || !m.extra.is_empty(){return Err((NOTIMPL,"CCITT sample layout"));}
+            let t4=scalar(&self.data,&m.tags,292,0,m.le)?;
+            let t6=scalar(&self.data,&m.tags,293,0,m.le)?;
+            if t6!=0 || !matches!(t4,0|1|4|5) || (m.compression==4 && t4!=0){return Err((NOTIMPL,"CCITT options"));}
+            t4 as usize
+        };
+        verified_tiff::native_fax::decode_packed(encoded,m.bw,rows,m.compression as usize,options,m.fill==2,out,budget).map_err(err)
     }
     pub fn read(&mut self,kind:u32,a:usize,b:usize,c:usize,_d:usize,limit:usize)->R<&[u8]>{
         if kind > 2 { self.rendered=None; }

@@ -99,10 +99,107 @@ pub closed spec fn decoded(s:Seq<u8>,previous_mask:Seq<u8>,reuse:bool) -> Option
         }
     }
 }
+pub closed spec fn packed_result(s:Seq<u8>,out:Seq<u8>,le:bool) -> bool {
+    let m=metadata(s);let d=decoded(s,Seq::empty(),false);
+    m.is_some() && d.is_some() && {
+        let n=crate::lerc_numeric::type_size(m.unwrap().datatype);
+        forall|i:int|0<=i<m.unwrap().samples as int*n ==> out[i]==crate::lerc_packed::byte(d.unwrap().1[i/(n as int)],n,le,i%(n as int))
+    }
+}
+/// Try dense single-depth typed output before allocating a full word raster.
+/// None leaves the budget intact; the private destination prefix may change.
+pub fn try_decode_packed(s:&[u8],out:&mut[u8],le:bool,budget:&mut Budget) -> (r:Option<Info>)
+    ensures final(out).len()==old(out).len(),final(budget).remaining<=old(budget).remaining,
+        r.is_none() ==> final(budget).remaining==old(budget).remaining,
+        r.is_some() ==> metadata(s@)==Some(r.unwrap()) && packed_result(s@,final(out)@,le),
+        r.is_some() ==> final(budget).remaining as int+work(s@)==old(budget).remaining,
+        forall|i:int|0<=i<old(out).len() && (metadata(s@).is_none() ||
+            metadata(s@).unwrap().samples as int*crate::lerc_numeric::type_size(metadata(s@).unwrap().datatype)<=i) ==> final(out)@[i]==old(out)@[i],
+{
+    reveal(metadata);reveal(work);reveal(packed_result);reveal(decoded);reveal(pixels);reveal(header::inspected);reveal(planes::validity);reveal(crate::lerc_packed::model);
+    let h=match header::read_record(s){Ok(h)=>h,Err(_)=>return None};
+    let desc=description(h);
+    if h.depth!=1 || h.kind<2 || h.valid!=h.width*h.height{return None;}
+    let n=crate::lerc_numeric::size(h.kind);
+    let needed=match mul(desc.samples,n){Ok(n)=>n,Err(_)=>return None};
+    if needed>out.len(){return None;}
+    assert(needed==h.width as int*h.height*n) by(nonlinear_arith) requires needed==desc.samples as int*n,desc.samples==h.width as int*h.height*h.depth,h.depth==1;
+    let fee=match cost(h){Ok(fee)=>fee,Err(_)=>return None};
+    if fee>budget.remaining{return None;}
+    if header::inspect(s,h).is_err(){return None;}
+    let (blob,_)=s.split_at(h.length);
+    let ranges=match planes::read_ranges(blob,h){Ok(r)=>r,Err(_)=>return None};
+    if ranges.constant || ranges.at==blob.len() || blob[ranges.at]!=0{return None;}
+    let ghost valid=Seq::new(desc.mask_len as nat,|i:int|255u8);
+    assert forall|p:int|0<=p<h.width as int*h.height implies crate::lerc_mask::valid(valid,p) by {assert(valid[p/8]==255);}
+    proof {planes::count_uniform(valid,(h.width as int*h.height) as nat,true);}
+    let start=ranges.at+1;
+    let at=if le {match h.kind {
+        2=>crate::lerc_packed::decode::<2,2,true>(blob,h,&ranges.max,start,out),
+        3=>crate::lerc_packed::decode::<2,3,true>(blob,h,&ranges.max,start,out),
+        4=>crate::lerc_packed::decode::<4,4,true>(blob,h,&ranges.max,start,out),
+        5=>crate::lerc_packed::decode::<4,5,true>(blob,h,&ranges.max,start,out),
+        6=>crate::lerc_packed::decode::<4,6,true>(blob,h,&ranges.max,start,out),
+        _=>crate::lerc_packed::decode::<8,7,true>(blob,h,&ranges.max,start,out),
+    }}else{match h.kind {
+        2=>crate::lerc_packed::decode::<2,2,false>(blob,h,&ranges.max,start,out),
+        3=>crate::lerc_packed::decode::<2,3,false>(blob,h,&ranges.max,start,out),
+        4=>crate::lerc_packed::decode::<4,4,false>(blob,h,&ranges.max,start,out),
+        5=>crate::lerc_packed::decode::<4,5,false>(blob,h,&ranges.max,start,out),
+        6=>crate::lerc_packed::decode::<4,6,false>(blob,h,&ranges.max,start,out),
+        _=>crate::lerc_packed::decode::<8,7,false>(blob,h,&ranges.max,start,out),
+    }};
+    let at=match at {Some(at)=>at,None=>return None};
+    if at!=h.length{return None;}
+    proof {
+        assert(h.valid==h.width as int*h.height && h.valid>0) by(nonlinear_arith) requires h.valid==h.width as int*h.height,h.width>0,h.height>0;
+        assert(valid =~= Seq::new(planes::mask_size(h) as nat,|i:int|255u8));
+        assert(planes::count(valid,(h.width as int*h.height) as nat)==h.valid);
+        assert(planes::validity(blob@,h,Seq::empty(),false)==Some(valid));
+        let zeros=Seq::new(desc.samples as nat,|i:int|0u64);
+        assert(zeros =~= Seq::new((h.width as int*h.height) as nat,|i:int|0u64));
+        assert(pixels(blob@,h,valid,zeros)==crate::lerc_packed::model(blob@,h,ranges.max@,start));
+        assert(decoded(s@,Seq::empty(),false).is_some());
+        let data=decoded(s@,Seq::empty(),false).unwrap().1;
+        assert forall|i:int|0<=i<desc.samples as int*n implies out@[i]==crate::lerc_packed::byte(data[i/(n as int)],n,le,i%(n as int)) by {
+            vstd::arithmetic::div_mod::lemma_fundamental_div_mod(i,n as int);
+            assert(0<=i/(n as int)<desc.samples) by(nonlinear_arith) requires i==i/(n as int)*n+i%(n as int),0<=i%(n as int)<n,0<=i<desc.samples as int*n,n>0;
+        }
+    }
+    if spend(budget,fee).is_err(){return None;}
+    Some(desc)
+}
 /// Consumes one complete Lerc2 blob. A subsequent blob can reuse this mask
 /// only when the caller explicitly selects reuse and dimensions agree.
 /// Output and mask prefixes may change on failure; suffixes never change.
 pub fn decode(s:&[u8],out:&mut[u64],mask:&mut[u8],reuse:bool,budget:&mut Budget) -> (r:Result<Info,Error>)
+    ensures final(out).len()==old(out).len(),final(mask).len()==old(mask).len(),final(budget).remaining<=old(budget).remaining,
+        r.is_ok()==(metadata(s@).is_some() && old(out).len()>=metadata(s@).unwrap().samples && old(mask).len()>=metadata(s@).unwrap().mask_len
+            && decoded(s@,old(mask)@,reuse).is_some() && 0<=work(s@)<=old(budget).remaining),
+        r.is_ok() ==> r.unwrap()==decoded(s@,old(mask)@,reuse).unwrap().0,
+        r.is_ok() ==> final(out)@.take(r.unwrap().samples as int)==decoded(s@,old(mask)@,reuse).unwrap().1,
+        r.is_ok() ==> final(mask)@.take(r.unwrap().mask_len as int)==decoded(s@,old(mask)@,reuse).unwrap().2,
+        r.is_ok() ==> final(budget).remaining as int+work(s@)==old(budget).remaining,
+        metadata(s@).is_some() ==> forall|j:int|metadata(s@).unwrap().samples<=j<old(out).len() ==> final(out)@[j]==old(out)@[j],
+        metadata(s@).is_some() ==> forall|j:int|metadata(s@).unwrap().mask_len<=j<old(mask).len() ==> final(mask)@[j]==old(mask)@[j],
+{decode_with_initialization(s,out,mask,reuse,budget,false)}
+
+/// The adapter may supply already zeroed private word storage.
+pub fn decode_zeroed(s:&[u8],out:&mut[u64],mask:&mut[u8],reuse:bool,budget:&mut Budget) -> (r:Result<Info,Error>)
+    requires forall|j:int|0<=j<old(out).len() ==> old(out)@[j]==0,
+    ensures final(out).len()==old(out).len(),final(mask).len()==old(mask).len(),final(budget).remaining<=old(budget).remaining,
+        r.is_ok()==(metadata(s@).is_some() && old(out).len()>=metadata(s@).unwrap().samples && old(mask).len()>=metadata(s@).unwrap().mask_len
+            && decoded(s@,old(mask)@,reuse).is_some() && 0<=work(s@)<=old(budget).remaining),
+        r.is_ok() ==> r.unwrap()==decoded(s@,old(mask)@,reuse).unwrap().0,
+        r.is_ok() ==> final(out)@.take(r.unwrap().samples as int)==decoded(s@,old(mask)@,reuse).unwrap().1,
+        r.is_ok() ==> final(mask)@.take(r.unwrap().mask_len as int)==decoded(s@,old(mask)@,reuse).unwrap().2,
+        r.is_ok() ==> final(budget).remaining as int+work(s@)==old(budget).remaining,
+        metadata(s@).is_some() ==> forall|j:int|metadata(s@).unwrap().samples<=j<old(out).len() ==> final(out)@[j]==old(out)@[j],
+        metadata(s@).is_some() ==> forall|j:int|metadata(s@).unwrap().mask_len<=j<old(mask).len() ==> final(mask)@[j]==old(mask)@[j],
+{decode_with_initialization(s,out,mask,reuse,budget,true)}
+
+fn decode_with_initialization(s:&[u8],out:&mut[u64],mask:&mut[u8],reuse:bool,budget:&mut Budget,zeroed:bool) -> (r:Result<Info,Error>)
+    requires zeroed ==> forall|j:int|0<=j<old(out).len() ==> old(out)@[j]==0,
     ensures final(out).len()==old(out).len(),final(mask).len()==old(mask).len(),final(budget).remaining<=old(budget).remaining,
         r.is_ok()==(metadata(s@).is_some() && old(out).len()>=metadata(s@).unwrap().samples && old(mask).len()>=metadata(s@).unwrap().mask_len
             && decoded(s@,old(mask)@,reuse).is_some() && 0<=work(s@)<=old(budget).remaining),
@@ -128,12 +225,14 @@ pub fn decode(s:&[u8],out:&mut[u64],mask:&mut[u8],reuse:bool,budget:&mut Budget)
     assert(valid@ =~= valid@.take(desc.mask_len as int));
     assert(wanted==Some(valid@));
     let (words,_)=out.split_at_mut(desc.samples);
+    if !zeroed {
     let mut i=0usize;
     while i<words.len()
         invariant i<=words.len(),words.len()==desc.samples,
             forall|j:int|0<=j<i ==> words@[j]==0,
         decreases words.len()-i,
     {words[i]=0;i=i+1;}
+    }
     assert(words@ =~= Seq::new(desc.samples as nat,|i:int|0u64));
     let at=process(blob,h,valid,words)?;
     if at!=h.length{return Err(Error::Invalid);}

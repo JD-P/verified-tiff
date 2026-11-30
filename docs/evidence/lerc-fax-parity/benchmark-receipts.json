@@ -1,0 +1,98 @@
+{
+  "libraries_sha256": {
+    "before": "45c32543bb2fb1938067d45f9e791f393bcc1a150042f08ff166f969e3ec3e1b",
+    "after": "c1ae8e65424e338fbbb03ed6493bcea3856bfa161feff8db40234201213ed5bc"
+  },
+  "method": "Serial batches on CPU 2, with build/proof groups suspended.",
+  "records": [
+    {
+      "name": "release",
+      "command": [
+        "python3",
+        "benchmarks/full-image-gap.py",
+        "--all",
+        "--before",
+        "/workspace/verified-tiff/target/lerc-fax-parity/before",
+        "--after",
+        "/workspace/verified-tiff/target/lerc-fax-parity/after",
+        "--reference",
+        "target/reader-benchmark/reference",
+        "--before-defaults",
+        "/workspace/verified-tiff/target/lerc-fax-parity/before-defaults",
+        "--after-defaults",
+        "/workspace/verified-tiff/target/lerc-fax-parity/after-defaults",
+        "--reference-defaults",
+        "target/run-optimization/libtiff-defaults",
+        "--output",
+        "/workspace/verified-tiff/target/lerc-fax-parity/release.json.gz",
+        "--cpu",
+        "2",
+        "--rounds",
+        "7",
+        "--ms",
+        "100"
+      ],
+      "exit_code": 0,
+      "seconds": 383.45488610900065,
+      "log": "target/lerc-fax-parity/benchmark-release.log"
+    },
+    {
+      "name": "targeted",
+      "command": [
+        "python3",
+        "benchmarks/lerc-fax-parity.py",
+        "--reader",
+        "target/webp-entropy/reader-after",
+        "--reference",
+        "target/reader-benchmark/reference",
+        "--before-lib",
+        "/workspace/verified-tiff/target/lerc-fax-parity/before-lib",
+        "--after-lib",
+        "/workspace/verified-tiff/target/lerc-fax-parity/lib",
+        "--output",
+        "/workspace/verified-tiff/target/lerc-fax-parity/targeted-15.json",
+        "--rounds",
+        "9",
+        "--ms",
+        "200"
+      ],
+      "exit_code": 0,
+      "seconds": 125.08398713699717,
+      "log": "target/lerc-fax-parity/benchmark-targeted.log"
+    },
+    {
+      "name": "adjacent",
+      "command": [
+        "python3",
+        "benchmarks/lerc-fax-pairs.py",
+        "--results",
+        "/workspace/verified-tiff/target/lerc-fax-parity/release.json.gz",
+        "--reader",
+        "target/webp-entropy/reader-after",
+        "--reference",
+        "target/reader-benchmark/reference",
+        "--lib",
+        "/workspace/verified-tiff/target/lerc-fax-parity/lib",
+        "--output",
+        "/workspace/verified-tiff/target/lerc-fax-parity/adjacent-15.json"
+      ],
+      "exit_code": 0,
+      "seconds": 164.33402104499692,
+      "log": "target/lerc-fax-parity/benchmark-adjacent.log"
+    },
+    {
+      "name": "report",
+      "command": [
+        "python3",
+        "benchmarks/lerc-fax-report.py",
+        "--results",
+        "/workspace/verified-tiff/target/lerc-fax-parity/release.json.gz",
+        "--output",
+        "/workspace/verified-tiff/target/lerc-fax-parity"
+      ],
+      "exit_code": 0,
+      "seconds": 0.08341222901071887,
+      "log": "target/lerc-fax-parity/benchmark-report.log"
+    }
+  ]
+}

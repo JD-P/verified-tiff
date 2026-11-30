@@ -9,10 +9,10 @@ not ordinary IEEE arithmetic. No native codec library is linked.
 
 ## Exact trusted boundary
 
-`trusted-float/src/lib.rs` contains five small scalar primitives. Their bodies
+`trusted-float/src/lib.rs` contains nine small numerical primitives and a platform
+capability detector. Their bodies
 are **trusted, not proved by Verus**. They accept integer bit patterns or a
-32-bit integer magnitude, have no buffers, allocation, file access, or unsafe
-Rust, and return integer bit patterns. Their contracts refer to the existing
+32-bit integer magnitude, have no buffers, allocation, or file access, and return integer bit patterns. Their contracts refer to the existing
 pure bit specifications, moved without semantic changes to
 `trusted-float/src/model.rs`:
 
@@ -23,14 +23,35 @@ pure bit specifications, moved without semantic changes to
 | `narrow` | Finite binary64 operand; native conversion to binary32 equals `narrowed`. |
 | `widen` | Finite binary32 operand; native conversion to binary64 equals `value(_,6)`. |
 | `from_magnitude` | Exact uint32-to-binary64 conversion plus optional sign equals `packed`. |
+| `truncate_magnitude` | Binary64 bit interval `[1, 2^31)`; signed hardware truncation equals the original mantissa shift. |
+| `reconstruct4` | Four independent finite multiply/add/minimum calculations, with separately rounded products and sums; returns no result on non-finite intermediates. |
+| `integers16` | Optional four-lane signed/unsigned 16-bit truncation, guarded by executable finite range comparisons and equal to the original integer bit model on success. |
+| `reconstruct4_f32` | The same separately rounded four-lane arithmetic, clamped and narrowed to binary32; SSE2 on supported x86 targets, portable hardware arithmetic otherwise. |
+| `detect` | Constructs an opaque `Hardware` token only on targets whose generated arithmetic supports the required binary64 rounding. All nine numerical operations require this token. |
+
+The four additional primitives accompany the November 30 LERC/fax refactor.
+`truncate_magnitude` contains an unchecked numerical conversion, guarded by
+the exact bit interval in executable code as well as its caller contract.
+The conversions cannot access memory. The 16-bit batch also checks each floating
+range before its four casts; NaNs and infinities fail that check. The scalar entry point
+retains a defined saturating fallback outside that interval. All decoder code
+remains safe and verified relative to these nine contracts.
+
+The capability is available on x86-64 and AArch64. On 32-bit x86 it requires both
+a build targeting SSE2 and runtime SSE2 support. Generic i586 builds use the
+verified integer implementation, including on an SSE2-capable CPU: x87 can keep
+excess precision and double round. Other architectures use that software path.
+The explicit SSE2 float32 batch has a portable fallback, and `force-scalar`
+disables that batch. The capability, target selection and intrinsic bodies are
+trusted along with the nine numerical contracts; their local callers are proved.
 
 The correspondence between those hardware operations and the bit specifications
 is assumed explicitly. Differential tests are evidence for that correspondence,
 not a proof of it. This is not a claim that the bit specifications themselves
 have a separately proved real-number IEEE-754 semantics.
 
-`mul_twice_u32` forms `2*q` in uint64 (at most 33 significant bits, hence exactly
-representable in binary64), then performs one rounded multiply. For admitted
+`mul_twice_u32` converts `q` exactly to binary64 and doubles it exactly (at
+most 33 significant bits), then performs one rounded multiply. For admitted
 LERC error headers, this is identical to `q * (2 * max_error)`: doubling the
 error is exact and finite. It also preserves the old helper's result for finite
 arguments outside that header restriction. Multiplication and subsequent
@@ -61,23 +82,26 @@ same assurance. Parsing and integer-only codecs do not use this new boundary.
 
 The [PinePhone execution receipt](arm.md#pinephone-execution-evidence) adds
 aarch64/musl software-reference differential tests under the default floating
-environment and pinned Rust 1.98.1. The five primitive bodies remain trusted;
-this execution evidence adds no proof of those bodies or changed assumption.
+environment and pinned Rust 1.98.1. That historical receipt covers the original
+five primitives, not the four later additions. Execution evidence adds no proof
+of the trusted bodies.
 
 ## Verification and audit
 
 The user authorized this trust-boundary change on 2026-10-15. The former blanket
-ban on new trusted primitives is narrowed to permit these five operations.
+ban on new trusted primitives was narrowed to permit the original five operations;
+the November 30 performance instruction permits the four numerical additions
+listed above. This is an explicit expansion of the numerical trust boundary.
 `--no-cheating` also rejects assumptions in imported crates, so the current
 full-crate run **does not use that flag**. No bypass flag is silently stripped
 by the launcher. The source audit rejects proof escapes in decoder sources and
-pins the two boundary source files and five function names in
+pins the three boundary source files and ten function names in
 `trusted-float/audit.json`. Changes to that ledger require reviewing the actual
 contracts and bodies. This audit is a supplementary source guard, not a proof.
 
 `scripts/verus-core.py` builds/imports the boundary and runs the pinned verifier
 with the caller's flags intact. The exact same native bodies are compiled by
-Cargo for release execution. Boundary build receipts explicitly label the five
+Cargo for release execution. Boundary build receipts explicitly label the nine
 assumed contracts. The full decoder proof checks all executable core functions
 against those imported contracts. A proof of the trusted bodies is not claimed.
 The pure model's termination obligation is checked when exporting the boundary.
@@ -105,9 +129,10 @@ On the tested target its five entry points contain `addsd`, `mulsd`,
 `cvtsd2ss`, `cvtss2sd`, and `cvtsi2sd`, respectively, with no helper calls.
 The recorded assembly is `docs/evidence/native-float/instructions.txt`.
 
-See `docs/evidence/native-float/` for current proof, test and timing evidence.
+See `docs/evidence/native-float/` for the original five-primitive pass.
+Current proof, execution and timing evidence is linked from [LERC/fax parity](lerc-fax-parity.md).
 
-## Measured results
+## Historical five-primitive measurements
 
 Nine randomized serial batches per engine and workload, each at least 200 ms,
 on the recorded x86-64 host and pinned CPU. The unchanged C consumer opens a
@@ -131,7 +156,7 @@ emulation was only part of the total cost; substantial decoding overhead remains
 
 All 96 before/after workload outputs agree byte-for-byte. Ninety-four also
 match libtiff exactly; the two existing JPEG color differences remain unchanged.
-The current decoder proof checks 1,707 obligations relative to the five trusted
+That decoder proof checked 1,707 obligations relative to the five trusted
 FP contracts. All 95 negative semantic/precondition gates, 59 Rust tests,
 97 core Python test methods, 63 normal and 63 sanitized C methods, 31 adopted
 corpus images and 20,000 core mutation cases passed. The pinned upstream

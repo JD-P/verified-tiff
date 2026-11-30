@@ -1,8 +1,57 @@
 # Proof ledger
 
-## Eighteen-path WebP parity
+## LERC and fax parity
 
-The current whole-crate run verifies 2,394 obligations with zero errors at
+The current whole-crate run verifies **2,598 obligations with zero errors at
+resource limit 100**. The nightly mutation suite covers **278 deliberately broken cases**,
+including 146 run-optimization mutations. Nine correct bodies also run under
+the same control conditions; the four existing concrete WebP controls retain
+their assertions, while the new Deflate controls use the production contracts.
+Semantic premise failures are distinguished from compiler or solver-limit errors.
+
+The packed LERC path refines the original word raster, sample reconstruction,
+byte order, checksum, work and suffix models. Optional attempts preserve the
+budget on fallback; successful calls charge the original conservative fee.
+The zeroed word entry point states its initialization precondition explicitly,
+and ordinary calls retain unconditional initialization and acceptance.
+
+Fax prefix/tail caches, bounded windows, two/four-run batches and eight
+vertical-zero modes refine the original individual run steps and fuel charges.
+Packed rows prove exact pixels, zero padding and output suffixes. The small
+endpoint representation retries the original full representation once.
+Adler and Fletcher batches prove the original checksum recurrences.
+
+Deflate's compact offsets and canonical intervals preserve ranked symbols and
+bit positions. Its four-bit header cache refines the existing short-code model.
+Smaller alphabet scans require a proved zero tail and reconstruct the complete
+288-entry counts. The original bitwise reader remains at physical tails.
+Stream acceptance, endings, checksums and work contracts are unchanged.
+
+The FP boundary has nine numerical contracts and a platform capability; the
+SIMD boundary has thirty fixed-value integer operations and feature dispatch.
+**Their bodies are trusted, not verified.** Decoder parsing, dispatch conditions,
+buffer frames and resource contracts compose these explicit numerical contracts.
+Generic x87 uses verified integer arithmetic. Forced-scalar execution and actual
+QEMU Pentium III, Core 2 without AVX2, and Cortex-A53 runs are recorded separately.
+The C adapter's foreign pointers, I/O continuity and allocation-event completeness
+remain outside the whole-core theorem.
+
+[Mechanisms and trust boundary](lerc-fax-parity.md) ·
+[Whole-crate proof and hashes](evidence/lerc-fax-parity/verification-summary.json) ·
+[Negative gates](evidence/lerc-fax-parity/run-optimization-gates.json) ·
+[Runtime and validation](evidence/lerc-fax-parity/validation.json)
+
+The local mutation run was stopped at the user's request after the production
+proof and runtime checks passed. It recorded 142 successful run mutations;
+four checks need diagnostic or solver follow-up. These are not counted as
+successful rejections. Full mutation runs now belong to nightly CI and manual
+dispatch. The original diagnostic settings were restored for those runs.
+[Recorded partial status](evidence/lerc-fax-parity/mutation-status.json) ·
+[Nightly workflow](../.github/workflows/verification.yml)
+
+## Previous eighteen-path WebP parity
+
+That release's whole-crate run verified 2,394 obligations with zero errors at
 resource limit 100. All 217 deliberately broken cases are rejected, including
 85 run-optimization checks and 26 new mutations. Four correct implementations
 also pass with the same concrete test assertions used to expose their broken

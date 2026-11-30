@@ -61,22 +61,27 @@ caller buffer is modified. Undersized buffers or insufficient decode work
 leave both buffers unchanged. Suffixes beyond the reported lengths are
 preserved. Padding counts toward the cap and work reservation even if unused.
 The quota is a conservative, constant-factor cost model, not an instruction
-count. Huffman tables now carry a fixed 288-entry `u16` symbol-order cache and
-16 `usize` bucket offsets. Stable counting order is built with 16 passes over
-288 lengths, once per table; symbols then use an indexed lookup after at most
-15 code bits. Dynamic headers still contain at most 320 code lengths. These
-are fixed helper bounds, not new input-dependent allocations. The cache adds
-704 bytes of declared fields per table on a 64-bit target (two persistent
-tables per cursor); compiler temporaries and exact stack usage are not proved.
+count. Huffman state contains a fixed 288-entry `u16` symbol-order table,
+256 short-prefix entries, and sixteen compact offsets and canonical interval
+endpoints. Counting and stable ordering each scan only the active alphabet;
+callers prove that omitted entries are zero. The code-length alphabet has at
+most 19 entries, and the distance alphabet at most 32. A four-bit header cache
+and ordinary eight-bit prefix cache refine the same bitwise symbol model.
+Long codes select their canonical interval with four comparisons; physical
+tails retain the scalar reader. Dynamic headers still contain at most 320
+lengths. These are fixed helper bounds, not input-dependent allocations;
+compiler temporaries and exact stack usage are not proved. See
+[LERC/fax performance work](lerc-fax-parity.md#deflate-headers-and-long-huffman-codes).
 
 ## Checked proof scope
 
-All four new core modules are included in the full-crate Verus gate:
+The Deflate implementation and shared helpers are included in the full-crate Verus gate:
 
 - `deflate_bits.rs`: LSB-first integer fields, MSB-first canonical Huffman
   decoding, code counts, tree validity, and exact successful parse results.
   The cache is proved equal to the original pure `ranked` search, including
-  empty/single-symbol alphabets and missing ranks. Aligned byte reads are proved
+  empty/single-symbol alphabets and missing ranks. Shared prefix/range helpers
+  prove short-cache and canonical-interval equivalence. Aligned byte reads are proved
   equal to eight modeled bit reads. Neither shortcut changes stream acceptance.
 - `deflate_header.rs`: dynamic code-length order and repeat expansion,
   fixed/dynamic tables, and parsing success equivalence to the pure model.
@@ -173,8 +178,10 @@ The adapter supplies consecutive 64 KiB windows and keeps 1024 bytes of lookahea
 before starting a transition in a nonfinal window. Input continuity remains a
 tested adapter responsibility. Full native segment requests stage all requested
 bytes, check the checksum, exact ending and permitted short-final-strip padding,
-and only then return. Partial requests still validate the complete segment and
-replay into bounded row buffers. Work-limit reservations are unchanged. Independent
+and only then return. Partial requests stop after the requested output, retain
+the bounded decoder and running checksum, and validate the ending on completion.
+They do not certify an unread strip suffix. Work-limit reservations are unchanged.
+See [reader contracts](reader-features.md). Independent
 stored/fixed/dynamic zlib fixtures test window/output boundaries, strict endings,
 work exhaustion, output caps and unchanged suffixes; C tests check unchanged
 caller storage after failed partial and complete reads.

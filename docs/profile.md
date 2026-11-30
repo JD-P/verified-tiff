@@ -376,8 +376,10 @@ fallback are proved equivalent to the previous sample calculation; no fused
 multiply-add or host floating-point conversion is introduced into the core.
 
 The current [hardware FP pass](native-float.md) keeps those numerical models
-and uses five explicitly trusted scalar primitives for finite LERC arithmetic.
-WebP also uses the 29 trusted integer lane operations and CPU dispatch in
+and uses nine explicitly trusted numerical primitives and a platform capability
+for finite LERC arithmetic. Unsupported arithmetic targets retain the verified
+software implementation; the explicit SSE2 float32 batch has a portable fallback.
+The codecs also use 30 trusted integer lane operations and CPU dispatch in
 [the SSE2 boundary](webp-simd.md), with the original scalar fallback.
 Decoder acceptance, sample contracts and resource limits remain unchanged.
 

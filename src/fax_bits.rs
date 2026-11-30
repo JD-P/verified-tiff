@@ -43,6 +43,7 @@ pub(super) fn code(s:&[u8],b:Bits,black:bool) -> (r:Result<(usize,Bits),Error>)
         r.is_ok() ==> r.unwrap()==symbol(s@,b,if black {crate::fax_tables::black()} else {crate::fax_tables::white()},0,13).unwrap(),
         r.is_ok() ==> r.unwrap().1.valid(s@) && r.unwrap().1.end==b.end && r.unwrap().1.lsb==b.lsb && b.pos<r.unwrap().1.pos<=b.pos+13 && r.unwrap().0<=65023,
 {
+    if b.lsb==0 && b.end/8-b.pos/8>=3 {return code_window(s,b,black);}
     let t=crate::fax_tables::table(black);let mut q=b;let mut node=0usize;let mut left=13usize;
     let ghost result=symbol(s@,b,t@,0,13);
     while left>0
@@ -57,6 +58,89 @@ pub(super) fn code(s:&[u8],b:Bits,black:bool) -> (r:Result<(usize,Bits),Error>)
         if next>=512 {return Ok((next-512,p));}
         if next==0 {return Err(Error::Invalid);}
         q=p;node=next;left=left-1;
+    }
+    reveal_with_fuel(symbol,1);Err(Error::Invalid)
+}
+pub(super) proof fn window_digit(s:Seq<u8>,at:usize,skip:usize,k:usize,look:u32,b:Bits)
+    requires at as int+3<=s.len(),skip<8,k<13,b.valid(s),b.pos as int==8*at+skip+k,b.pos<b.end,b.lsb==0,
+        look==crate::bit_window::extract(crate::bit_window::word(s[at as int],s[at as int+1],s[at as int+2],true),skip as u32,13,true),
+    ensures one(s,b)==Some(((((look>>((12-k) as u32))&1u32) as usize),Bits{pos:(b.pos+1) as usize,..b})),
+{
+    let j=(skip+k) as u32;
+    let w=crate::bit_window::word(s[at as int],s[at as int+1],s[at as int+2],true);
+    crate::bit_window::byte_bit(s[at as int],s[at as int+1],s[at as int+2],j,true);
+    assert(((look>>((12-k) as u32))&1u32)==((w>>((23-j) as u32))&1u32)) by(bit_vector)
+        requires skip<8,k<13,j==(skip+k) as u32,look==crate::bit_window::extract(w,skip as u32,13,true);
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(b.pos as int,8,at as int+j/8,(j%8) as int);
+    reveal(one);
+    assert(s[b.pos as int/8]==if j<8{s[at as int]}else if j<16{s[at as int+1]}else{s[at as int+2]});
+    assert(db::pow(7-b.pos as int%8)==power2(7-b.pos as int%8));
+}
+
+#[inline(always)]
+fn code_window(s:&[u8],b:Bits,black:bool) -> (r:Result<(usize,Bits),Error>)
+    requires b.valid(s@),b.lsb==0,b.end/8-b.pos/8>=3,
+    ensures r.is_ok()==symbol(s@,b,if black {crate::fax_tables::black()} else {crate::fax_tables::white()},0,13).is_some(),
+        r.is_ok() ==> r.unwrap()==symbol(s@,b,if black {crate::fax_tables::black()} else {crate::fax_tables::white()},0,13).unwrap(),
+        r.is_ok() ==> r.unwrap().1.valid(s@) && r.unwrap().1.end==b.end && r.unwrap().1.lsb==b.lsb && b.pos<r.unwrap().1.pos<=b.pos+13 && r.unwrap().0<=65023,
+{
+    let at=b.pos/8;let skip=b.pos%8;
+    assert(at as int+3<=s.len());
+    assert(b.pos as int+13<=b.end);
+    let a=s[at];let bb=s[at+1];let c=s[at+2];
+    let w=((a as u32)<<16)|((bb as u32)<<8)|c as u32;
+    let look=(w>>((11-skip) as u32))&8191;
+    assert(look==crate::bit_window::extract(crate::bit_window::word(a,bb,c,true),skip as u32,13,true)) by(bit_vector)
+        requires skip<8,w==crate::bit_window::word(a,bb,c,true),look==(w>>((11-skip) as u32))&8191;
+    lookup_buffered(s,b,black,look)
+}
+#[inline(always)]
+pub(super) fn lookup_buffered(s:&[u8],b:Bits,black:bool,look:u32) -> (r:Result<(usize,Bits),Error>)
+    requires b.valid(s@),b.lsb==0,b.pos as int+13<=b.end,b.pos as int/8+3<=s.len(),
+        look==crate::bit_window::extract(crate::bit_window::word(s@[b.pos as int/8],s@[b.pos as int/8+1],s@[b.pos as int/8+2],true),(b.pos%8) as u32,13,true),
+    ensures r.is_ok()==symbol(s@,b,if black {crate::fax_tables::black()} else {crate::fax_tables::white()},0,13).is_some(),
+        r.is_ok() ==> r.unwrap()==symbol(s@,b,if black {crate::fax_tables::black()} else {crate::fax_tables::white()},0,13).unwrap(),
+        r.is_ok() ==> r.unwrap().1.valid(s@) && r.unwrap().1.end==b.end && r.unwrap().1.lsb==b.lsb && b.pos<r.unwrap().1.pos<=b.pos+13 && r.unwrap().0<=65023,
+{
+    let at=b.pos/8;let skip=b.pos%8;
+    let t=crate::fax_tables::table(black);
+    let prefix=(look>>5u32) as u8;
+    let entry=crate::fax_short::lookup(black,prefix);
+    if entry>=4096 {
+        let n=(entry/4096) as usize;let value=(entry%4096) as usize;
+        proof {crate::fax_short::matches(s@,b,b,t@,at,skip,look,prefix,0,0);}
+        return Ok((value,Bits{pos:b.pos+n,..b}));
+    }
+    let mut q=b;let mut node=0usize;let mut left=13usize;
+    let ghost result=symbol(s@,b,t@,0,13);
+    if entry>0 {
+        proof {crate::fax_short::resumed(s@,b,b,t@,at,skip,look,prefix,0,0);}
+        q=Bits{pos:b.pos+8,..b};node=(entry-1) as usize;left=5;
+        let suffix=(look&31u32) as u8;
+        assert(suffix<32) by(bit_vector) requires suffix==(look&31u32) as u8;
+        let extra=crate::fax_tail::lookup(black,node,suffix);
+        if extra!=0 {
+            proof {crate::fax_tail::matches(s@,b,q,t@,at,skip,look,suffix,0,node);}
+            return Ok(((extra%4096) as usize,Bits{pos:b.pos+8+(extra/4096) as usize,..b}));
+        }
+    }
+    while left>0
+        invariant q.valid(s@),q.end==b.end,q.lsb==0,b.lsb==0,b.pos<=q.pos<=b.pos+13-left,left<=13,node<=511,
+            q.pos as int==b.pos as int+13-left,b.pos as int==8*at+skip,b.pos as int+13<=b.end,at as int+3<=s.len(),skip<8,
+            look==crate::bit_window::extract(crate::bit_window::word(s@[at as int],s@[at as int+1],s@[at as int+2],true),skip as u32,13,true),
+            result==symbol(s@,q,t@,node,left as nat),result==symbol(s@,b,t@,0,13),
+            t@==if black {crate::fax_tables::black()} else {crate::fax_tables::white()},
+        decreases left,
+    {
+        reveal_with_fuel(symbol,1);
+        if 2*node+1>=t.len(){return Err(Error::Invalid);}
+        let k=13-left;let v=((look>>((12-k) as u32))&1u32) as usize;
+        assert(v<=1) by(bit_vector) requires v==((look>>((12-k) as u32))&1u32) as usize,k<13;
+        proof {window_digit(s@,at,skip,k,look,q);}
+        let p=Bits{pos:q.pos+1,..q};let next=t[2*node+v] as usize;
+        if next>=512{return Ok((next-512,p));}
+        if next==0{return Err(Error::Invalid);}
+        q=p;node=next;left-=1;
     }
     reveal_with_fuel(symbol,1);Err(Error::Invalid)
 }

@@ -83,7 +83,11 @@ def main():
         if records[0]['exit_code']:raise SystemExit('Whole-crate proof/false-contract chunk failed; mutations were not started.')
         print('Whole-crate proof and false-contract check passed; starting negative chunks.',flush=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=a.jobs) as pool:
-        pending=[pool.submit(run,(i,body)) for i,body in enumerate(chunks) if i not in records]
+        work=[(i,body) for i,body in enumerate(chunks) if i not in records]
+        # Start the largest mutation family early to avoid a long idle tail.
+        # Commands, solver limits and receipt validation are unchanged.
+        work.sort(key=lambda item:0 if 'scripts/reject-run-optimization.py' in item[1] else 1)
+        pending=[pool.submit(run,item) for item in work]
         for future in concurrent.futures.as_completed(pending):
             record=future.result();records[record['chunk']]=record;save()
             print('Verification chunk',record['chunk'],'exit',record['exit_code'],flush=True)

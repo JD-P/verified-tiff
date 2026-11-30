@@ -38,6 +38,7 @@ fn read_code_lengths(s:&[u8],bits:&mut Bits,n:usize) -> (r:Result<Huff,Error>)
         invariant bits.valid(s@),bits.end==old(bits).end,bits.pos()>=old(bits).pos(),4<=n<=19,i<=n,
             model==code_lengths(s@,old(bits).pos(),old(bits).end as int,n as nat,0,Seq::new(288,|i:int|0u8)),
             model==code_lengths(s@,bits.pos(),bits.end as int,n as nat,i as nat,lens@),
+            forall|k:int|19<=k<288 ==> lens@[k]==0,
         decreases n-i,
     {
         reveal_with_fuel(code_lengths,1);
@@ -45,7 +46,7 @@ fn read_code_lengths(s:&[u8],bits:&mut Bits,n:usize) -> (r:Result<Huff,Error>)
         lens[code_order(i)]=v as u8;i=i+1;
     }
     reveal_with_fuel(code_lengths,1);
-    Huff::build(lens,true)
+    Huff::build(lens,true,19)
 }
 
 #[verifier::opaque]
@@ -134,7 +135,7 @@ pub(super) fn fixed(distance:bool) -> (r:Result<Huff,Error>)
         decreases 288-i,
     {lens[i]=if distance {if i<32 {5} else {0}} else if i<144 {8} else if i<256 {9} else if i<280 {7} else {8};i=i+1;}
     assert(lens@==fixed_lens(distance));
-    Huff::build(lens,false)
+    Huff::build(lens,false,if distance{32}else{288})
 }
 
 pub(super) open spec fn padded(l:Seq<u8>,start:int,n:int) -> Seq<u8> {
@@ -169,19 +170,18 @@ pub(super) fn dynamic(s:&[u8],bits:&mut Bits) -> (r:Result<(Huff,Huff),Error>)
     let codes=read_code_lengths(s,bits,nc)?;
     let all=read_lengths(s,bits,codes,nl+nd)?;
     if all[256]==0 {return Err(Error::Invalid);}
-    let mut lit=[0u8;288];let mut dist=[0u8;288];let mut i=0usize;
-    while i<288
-        invariant i<=288,257<=nl<=286,1<=nd<=32,nl+nd<=320,
-            forall|k:int| 0<=k<i ==> lit@[k]==padded(all@.subrange(0,(nl+nd) as int),0,nl as int)[k],
-            forall|k:int| 0<=k<i ==> dist@[k]==padded(all@.subrange(0,(nl+nd) as int),nl as int,nd as int)[k],
-        decreases 288-i,
-    {
-        lit[i]=if i<nl {all[i]} else {0};
-        dist[i]=if i<nd {all[nl+i]} else {0};
-        i=i+1;
-    }
+    let mut lit=[0u8;288];let mut dist=[0u8;288];
+    let (first,tail)=all.split_at(nl);
+    let (second,_)=tail.split_at(nd);
+    let (lit_out,_)=lit.split_at_mut(nl);lit_out.copy_from_slice(first);
+    let (dist_out,_)=dist.split_at_mut(nd);dist_out.copy_from_slice(second);
     assert(lit@==padded(all@.subrange(0,(nl+nd) as int),0,nl as int));
+    assert forall|k:int|0<=k<288 implies dist@[k]==padded(all@.subrange(0,(nl+nd) as int),nl as int,nd as int)[k] by {
+        if k<nd {assert(dist@[k]==all@[nl as int+k]);}
+        else {assert(dist@[k]==0);}
+    }
+    assert(dist@ =~= padded(all@.subrange(0,(nl+nd) as int),nl as int,nd as int));
     assert(dist@==padded(all@.subrange(0,(nl+nd) as int),nl as int,nd as int));
-    Ok((Huff::build(lit,false)?,Huff::build(dist,false)?))
+    Ok((Huff::build(lit,false,nl)?,Huff::build(dist,false,nd)?))
 }
 }

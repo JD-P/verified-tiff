@@ -19,7 +19,7 @@ CHANGES=[
 ('fax-capture-pixels','fax_segment.rs','let capture=p.pixels<=pixels.len();','let capture=false;','fax_segment','validate'),
 ('fax-vertical-mode','fax_row.rs','if v==1 {return Ok((0,p));}','if v==1 {return Ok((1,p));}','fax_row','read_mode'),
 ('lerc-packed-nine','lerc_bits.rs','data[k+j]=value;','data[k+j]=value^1u32;','lerc_bits','unpack_bytes'),
-('lerc-fletcher-weight','lerc_checksum.rs','b=reduce(b+4*a+4*x+3*y+2*z+t);','b=reduce(b+4*a+4*x+3*y+z+t);','lerc_checksum','compute'),
+('lerc-fletcher-weight','lerc_checksum.rs','b=b+4*a+4*x+3*y+2*z+t;','b=b+4*a+4*x+3*y+z+t;','lerc_checksum','burst'),
 ('jpeg-strip-inversion','jpeg_tiff.rs','copy_strip(g,k,pixels,output,false);','copy_strip(g,k,pixels,output,true);','jpeg_tiff','scatter_segment'),
 ('fax-bit-order','fax_bits.rs','let n=if b.lsb!=0 {b.pos%8} else {7-b.pos%8};','let n=if b.lsb==0 {b.pos%8} else {7-b.pos%8};','fax_bits','bit'),
 ('webp-plan-budget','native_webp.rs','let fee=prepare_cost(self.input.len(),w,h)?;spend(budget,fee)?;','let fee=prepare_cost(self.input.len(),w,h)?;spend(budget,0)?;','native_webp','LosslessPlan::decode'),
@@ -90,6 +90,67 @@ CHANGES=[
 ('gray-alpha','gray_rows.rs','MaybeUninit::new(0xff000000u32 | (v * 65793))','MaybeUninit::new(v * 65793)','gray_rows','gray8'),
 ('jpeg-prefix-cursor','jpeg_bits.rs','Bits { left: 8 - (n - b.left), ..lookahead }','lookahead','jpeg_bits','prefix_cursor'),
 ('word-byte-store','native_samples.rs','if bytes==1 {out[at]=(v%256) as u8;return;}','if bytes==1 {out[at]=0;return;}','native_samples','store'),
+('lerc-cached-row', 'lerc_block.rs', 'target.copy_from_slice(source);', 'target.copy_from_slice(source);target[0]=target[0]^1;', 'lerc_block', 'reconstruct_cached'),
+('lerc-batch-minimum', 'lerc_block.rs', 'verified_tiff_float::reconstruct4(hardware,error,offset,maximum,q)', 'verified_tiff_float::reconstruct4(hardware,error,offset,offset,q)', 'lerc_block', 'four_fast'),
+('lerc-batch-finite', 'lerc_block.rs', ' || (maximum/0x10000000000000u64)%2048==2047{return None;}', ' {return None;}', 'lerc_block', 'four_fast'),
+('lerc-truncate-result', 'lerc_numeric.rs', 'let value=hw::truncate_magnitude(hardware,magnitude);', 'let value=hw::truncate_magnitude(hardware,magnitude)^1u32;', 'lerc_numeric', 'to_integer'),
+('lerc-truncate-bound', 'lerc_numeric.rs', 'let q=if 0x3ff0000000000000u64<=magnitude && magnitude<0x41e0000000000000u64 {', 'let q=if true {', 'lerc_numeric', 'to_integer'),
+('lerc-initialize', 'native_lerc.rs', 'if !zeroed {', 'if false {', 'native_lerc', 'decode_with_initialization'),
+('lerc-zeroed-entry', 'native_lerc.rs', '    requires forall|j:int|0<=j<old(out).len() ==> old(out)@[j]==0,\n', '', 'native_lerc', 'decode_zeroed'),
+('fax-window-byte', 'fax_bits.rs', 'let look=(w>>((11-skip) as u32))&8191;', 'let look=((w>>((11-skip) as u32))&8191)^1;', 'fax_bits', 'code_window'),
+('fax-small-endpoint', 'fax_small_row.rs', 'return Ok(Some(State {bits:q,a,bi:st.bi,n:count}));', 'return Ok(Some(State {bits:q,a,bi:st.bi,n:count^1}));', 'fax_small_row', 'advance'),
+('fax-packed-black', 'fax_packed.rs', 'out[i]=255;', 'out[i]=254;', 'fax_packed', 'paint'),
+('fax-packed-mask', 'fax_packed.rs', 'out[index]=old_byte|((255u8>>l)&((255u16<<((8-r) as u8)) as u8));', 'out[index]=(old_byte|((255u8>>l)&((255u16<<((8-r) as u8)) as u8)))^1;', 'fax_packed', 'paint_byte'),
+('fax-packed-fallback', 'fax_packed.rs', 'Some(())=>Ok(()),None=>process_full(s,c,w,h,b,output)', 'Some(())=>Ok(()),None=>Err(Error::Invalid)', 'fax_packed', 'process'),
+('fax-packed-charge', 'native_fax.rs', 'let both=mul(quota,if codec==2{1}else{2})?;', 'let both=mul(quota,1)?;', 'native_fax', 'decode_packed'),
+('fax-packed-fillorder', 'native_fax.rs', 'let b=Bits{pos:0,end,lsb:if lsb{1usize}else{0usize}};', 'let b=Bits{pos:0,end,lsb:if lsb{0usize}else{1usize}};', 'native_fax', 'decode_packed'),
+('fax-packed-ending', 'fax_packed.rs', 'if ff::end(s,bits,c) {Ok(())} else {Err(Error::Invalid)}', 'if true {Ok(())} else {Err(Error::Invalid)}', 'fax_packed', 'process_full'),
+('lerc-packed-store', 'lerc_packed.rs', 'ns::store(out,i*N,N,le,bits);', 'ns::store(out,i*N,N,le,bits^1);', 'lerc_packed', 'store_line'),
+('lerc-packed-ending', 'native_lerc.rs', 'if at!=h.length{return None;}', 'if false{return None;}', 'native_lerc', 'try_decode_packed'),
+('lerc-packed-fee', 'native_lerc.rs', 'if spend(budget,fee).is_err(){return None;}', 'if spend(budget,0).is_err(){return None;}', 'native_lerc', 'try_decode_packed'),
+('fax-short-value', 'fax_short.rs', 'table(black)[w as usize]', 'table(black)[w as usize]^1', 'fax_short', 'lookup'),
+('fax-short-cursor', 'fax_bits.rs', 'return Ok((value,Bits{pos:b.pos+n,..b}));', 'return Ok((value,Bits{pos:b.pos+n+1,..b}));', 'fax_bits', 'lookup_buffered'),
+('lerc-fast-lane', 'lerc_block.rs', 'let v=match verified_tiff_float::reconstruct4(hardware,error,offset,maximum,q){Some(v)=>v,None=>return None};', 'let v=match verified_tiff_float::reconstruct4(hardware,error,offset,maximum,q){Some(v)=>[v[1],v[1],v[2],v[3]],None=>return None};', 'lerc_block', 'four_fast'),
+('lerc-fast-finite', 'lerc_block.rs', 'if (error/0x10000000000000u64)%2048==2047 || (offset/0x10000000000000u64)%2048==2047 || (maximum/0x10000000000000u64)%2048==2047{return None;}', 'if false{return None;}', 'lerc_block', 'four_fast'),
+('fax-short-node', 'fax_bits.rs', 'node=(entry-1) as usize;left=5;', 'node=entry as usize;left=5;', 'fax_bits', 'lookup_buffered'),
+('fax-short-resume', 'fax_bits.rs', 'q=Bits{pos:b.pos+8,..b};', 'q=Bits{pos:b.pos+7,..b};', 'fax_bits', 'lookup_buffered'),
+('fax-tail-value', 'fax_tail.rs', 'table(black,node)[w as usize]', 'table(black,node)[w as usize]^1', 'fax_tail', 'lookup'),
+('fax-tail-cursor', 'fax_bits.rs', 'return Ok(((extra%4096) as usize,Bits{pos:b.pos+8+(extra/4096) as usize,..b}));', 'return Ok(((extra%4096) as usize,Bits{pos:b.pos+7+(extra/4096) as usize,..b}));', 'fax_bits', 'lookup_buffered'),
+('lerc-staged-raw', 'lerc_block.rs', 'match ns::read_word(s,m.at+k*size,size,true){Ok(v)=>v,Err(_)=>return None}', 'match ns::read_word(s,m.at+k*size,size,false){Ok(v)=>v,Err(_)=>return None}', 'lerc_block', 'prepare_staged'),
+('lerc-staged-zero', 'lerc_block.rs', '}else{constant};', '}else{constant^1};', 'lerc_block', 'prepare_staged'),
+('lerc-staged-ending', 'lerc_block.rs', 'if m.flag==0 {Some(m.at+count*size)}else{Some(m.at)}', 'if m.flag==0 {Some(m.at)}else{Some(m.at)}', 'lerc_block', 'prepare_staged'),
+('lerc-staged-count', 'lerc_block.rs', 'if q.n!=count || !prepare_values(h.error,m.offset,maximum,q,K,values){return None;}', 'if !prepare_values(h.error,m.offset,maximum,q,K,values){return None;}', 'lerc_block', 'prepare_staged'),
+('lerc-16-signed', 'lerc_block.rs', 'verified_tiff_float::integers16(hardware,v,kind==2)', 'verified_tiff_float::integers16(hardware,v,kind!=2)', 'lerc_block', 'typed4'),
+('fax-wide-word', 'fax_window.rs', '(a,w)', '(a,w^0x8000000000000000u64)', 'fax_window', 'load'),
+('fax-pair-window', 'fax_pair.rs', 'let look=((w>>((51-skip) as u32))&8191) as u32;', 'let look=(((w>>((51-skip) as u32))&8191) as u32)^1;', 'fax_pair', 'read'),
+('fax-pair-color', 'fax_pair.rs', 'fb::lookup_buffered(s,middle,!black,look)', 'fb::lookup_buffered(s,middle,black,look)', 'fax_pair', 'read'),
+('fax-quad-color', 'fax_pair.rs', 'one(s,z.bits,black,limit-a.n-z.n,origin,bytes,w)', 'one(s,z.bits,!black,limit-a.n-z.n,origin,bytes,w)', 'fax_pair', 'read4'),
+('fax-quad-leaf-length', 'fax_pair.rs', 'let length=(entry/4096) as usize;', 'let length=(entry/4096) as usize+1;', 'fax_pair', 'one'),
+('fax-quad-prefix', 'fax_pair.rs', 'let prefix=(w>>((56-offset) as u32)) as u8;', 'let prefix=(w>>((55-offset) as u32)) as u8;', 'fax_pair', 'one'),
+('fax-quad-work', 'fax_small_row.rs', 'left-=4;', 'left-=3;', 'fax_small_row', 'row'),
+('fax-known-endpoint', 'fax_small_row.rs', 'State{bits:q,a,bi:st.bi,n:count}', 'State{bits:q,a,bi:st.bi,n:count^1}', 'fax_small_row', 'advance_known'),
+('fax-render-white', 'fax_packed.rs', 'paint(row,white,end);', 'paint(row,x,end);', 'fax_packed', 'render'),
+('lerc-f32-maximum', 'lerc_block.rs', 'verified_tiff_float::reconstruct4_f32(hardware,error,offset,maximum,q)', 'verified_tiff_float::reconstruct4_f32(hardware,error,offset,offset,q)', 'lerc_block', 'four_fast'),
+('lerc-nine-group', 'lerc_bits.rs', '(((bytes[1] as u32)|((bytes[2] as u32)<<8))>>1u32)&511,', '(((bytes[1] as u32)|((bytes[2] as u32)<<8))>>0u32)&511,', 'lerc_bits', 'nine_group'),
+('deflate-simd-checksum', 'deflate.rs', 'b+=16*a+sums.1 as usize;', 'b+=15*a+sums.1 as usize;', 'deflate', 'checksum_span'),
+('deflate-simd-window', 'deflate.rs', 'let span=&bytes[i..i+16];', 'let span=&bytes[0..16];', 'deflate', 'checksum_span'),
+('fax-vertical-bits', 'fax_vertical.rs', 'if look>>5u32!=255{return None;}', 'if look>>5u32!=254{return None;}', 'fax_vertical', 'read'),
+('fax-vertical-reference', 'fax_vertical.rs', 'State{bits,a:to,bi:st.bi+1,n:st.n+1}', 'State{bits,a:to,bi:st.bi,n:st.n+1}', 'fax_vertical', 'advance'),
+('fax-vertical-work', 'fax_small_row.rs', 'st=next;left-=8;continue;', 'st=next;left-=7;continue;', 'fax_small_row', 'row'),
+('deflate-eight-checksum', 'deflate.rs', 'let weight=sums.1-8*sums.0;', 'let weight=sums.1-7*sums.0;', 'deflate', 'checksum_eight'),
+('fax-batch-two-work', 'fax_small_row.rs', 'left-=2;continue;', 'left-=1;continue;', 'fax_small_row', 'row'),
+('lerc-fused-codes', 'lerc_packed.rs', 'let codes=&q.data[k..k+4];', 'let codes=&q.data[0..4];', 'lerc_packed', 'decode'),
+('deflate-range-endpoint', 'deflate_bits.rs', 'limits[n]=(occupied<<shift) as u16;', 'limits[n]=((occupied<<shift) as u16)^1;', 'deflate_bits', 'Huff::build'),
+('deflate-compact-offset', 'deflate_bits.rs', 'compact[i]=offsets[i] as u16;', 'compact[i]=(offsets[i] as u16)^1;', 'deflate_bits', 'Huff::build'),
+('deflate-range-key', 'deflate_bits.rs', 'let key=ranges::key(look);', 'let key=ranges::key(look)^1;', 'deflate_bits', 'Huff::read_window'),
+('deflate-range-rank', 'deflate_bits.rs', 'let rank=((key>>shift)-(lo>>shift)) as usize;', 'let rank=(((key>>shift)-(lo>>shift)) as usize)^1;', 'deflate_bits', 'Huff::read_window'),
+('deflate-range-cursor', 'deflate_bits.rs', 'let next=skip+len;', 'let next=skip+len+1;', 'deflate_bits', 'Huff::read_window'),
+('deflate-unused-count', 'deflate_bits.rs', 'counts[0]=counts[0]+288-alphabet;', 'counts[0]=counts[0];', 'deflate_bits', 'Huff::build'),
+('deflate-narrow-leaf', 'huffman_prefix.rs', 'cache[w]=entry as u16;', 'cache[w]=(entry as u16)^1;', 'huffman_prefix', 'build_four'),
+('deflate-narrow-replica', 'huffman_prefix.rs', 'let j=i%16;let entry=cache[j];', 'let j=(i+1)%16;let entry=cache[j];', 'huffman_prefix', 'build_four'),
+('deflate-dynamic-source', 'deflate_header.rs', 'dist_out.copy_from_slice(second);', 'dist_out.copy_from_slice(&first[..nd]);', 'deflate_header', 'dynamic'),
+('deflate-padding-tail', 'deflate_header.rs', 'lit_out.copy_from_slice(first);', 'lit_out.copy_from_slice(first);lit[287]=1;', 'deflate_header', 'dynamic'),
+('huffman-range-branch', 'webp_code_ranges.rs', 'if key<(edges[8] as u32)', 'if key>(edges[8] as u32)', 'webp_code_ranges', 'length'),
 ]
 
 def mutated(change):
@@ -111,7 +172,7 @@ def mutated(change):
  if name=='word-byte-store':
   # The incorrect one-byte value already has a counterexample at v=1.
   # Preserve both byte and suffix contracts; avoid a generic 64-bit search.
-  marker='fn store(out:&mut [u8],at:usize,bytes:usize,le:bool,v:u64)\n    requires '
+  marker='pub(super) fn store(out:&mut [u8],at:usize,bytes:usize,le:bool,v:u64)\n    requires '
   assert source.count(marker)==1
   source=source.replace(marker, '#[verifier::spinoff_prover]\n'+marker+'bytes==1,at==0,v==1,')
  if name in ['vp8-wide-color','vp8-packed-color']:
@@ -182,7 +243,7 @@ def main():
  parser=argparse.ArgumentParser();parser.add_argument('--only',action='append',default=[]);parser.add_argument('--check-targets',action='store_true')
  parser.add_argument('--resume',action='store_true',default=os.environ.get('VTIFF_REJECT_RESUME')=='1');parser.add_argument('--jobs',type=int,default=int(os.environ.get('VTIFF_REJECT_JOBS','1')));parser.add_argument('--previous-script',type=pathlib.Path,default=os.environ.get('VTIFF_REJECT_PREVIOUS_SCRIPT'),help='validate unchanged checkpoints after editing only the mutation harness');args=parser.parse_args()
  assert 1<=args.jobs<=4
- assert len(CHANGES)==85
+ assert len(CHANGES)==146
  selected=[c for c in CHANGES if not args.only or c[0] in args.only]
  assert len(selected)==len(args.only) if args.only else len(selected)==len(CHANGES)
  for c in selected:mutated(c)
@@ -255,8 +316,10 @@ def main():
   reasons=['postcondition not satisfied','invariant not satisfied','assertion failed']
   # These mutations break explicit equivalence-lemma premises before the
   # enclosing postcondition. They are solver-checked semantic obligations.
-  if name in ['webp-lookahead','jpeg-equal-buffer']:reasons+=['requires not satisfied']
-  if name in ['jpeg-prefix-length','jpeg-equal-buffer','webp-lookahead','webp-channel-window','vp8-filter-input','vp8-filter-second-half','vp8-uv-second-half','vp8-rgb-pair-second']:reasons+=['precondition not satisfied']
+  if name in ['webp-lookahead','jpeg-equal-buffer','lerc-truncate-result','lerc-truncate-bound','fax-window-byte','fax-quad-prefix']:reasons+=['requires not satisfied']
+  if name in ['deflate-range-key','lerc-cached-row','lerc-f32-maximum','deflate-padding-tail','deflate-narrow-replica','fax-quad-prefix','fax-vertical-bits','lerc-fused-codes','fax-pair-window','lerc-fast-finite','lerc-batch-finite','lerc-truncate-bound','lerc-zeroed-entry','jpeg-prefix-length','jpeg-equal-buffer','webp-lookahead','webp-channel-window','vp8-filter-input','vp8-filter-second-half','vp8-uv-second-half','vp8-rgb-pair-second']:reasons+=['precondition not satisfied']
+  if name=='deflate-range-key':
+   assert 'precondition not satisfied' in report and 'edges[len-1]<=reversed(look as u16)' in report,report
   if name=='lzw-tail-reject':
    assert 'postcondition not satisfied' in report and 'r.is_ok()==lzw_valid' in report,report
   assert result.returncode!=0 and not re.search(r'resource limit(?:\s+\(rlimit\))?\s+exceeded',report,re.I) and any(reason in report for reason in reasons),(name,report)

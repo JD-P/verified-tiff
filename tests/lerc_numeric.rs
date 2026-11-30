@@ -4,6 +4,139 @@ use vstd::prelude::*;
 mod lerc_numeric;
 
 #[test]
+fn platform_dispatch_preserves_known_ieee_words() {
+    let hardware=verified_tiff_float::detect().is_some();
+    if let Ok(expected)=std::env::var("VTIFF_EXPECT_FP_HARDWARE") {assert_eq!(hardware,expected=="1");}
+    println!("IEEE hardware capability = {hardware}");
+    assert_eq!(lerc_numeric::scale(0x001fffffffffffff,0x80000001),153122387332694015);
+    assert_eq!(lerc_numeric::plus(1,1),2);
+    assert_eq!(lerc_numeric::plus(0x3ff0000000000000,0xbff0000000000000),0);
+    assert_eq!(lerc_numeric::plus(0x8000000000000000,0x8000000000000000),0x8000000000000000);
+    assert_eq!(lerc_numeric::narrow(0x3ff0000000000000),0x3f800000);
+    assert_eq!(lerc_numeric::number(0x3f800000,6),0x3ff0000000000000);
+    assert_eq!(lerc_numeric::number(0x80000000,4),0xc1e0000000000000);
+    assert_eq!(lerc_numeric::to_integer(0x40e1eb8000000000,3).unwrap(),36700);
+}
+
+#[test]
+fn four_lane_float32_matches_separately_rounded_software() {
+    let Some(hardware)=verified_tiff_float::detect() else {println!("No IEEE hardware capability: optional batch disabled; decoder software fallback is tested separately.");return;};
+    let edges=[0,1,0xfffffffffffff,0x10000000000000,0x3fe0000000000000,
+        0x3ff0000000000000,0x782fffffffffffff,0x7830000000000000,0x7fefffffffffffff,
+        0x8000000000000000,0xbff0000000000000,0xffefffffffffffff];
+    let mut state=0x9c4183e627e5cd23u64;
+    for i in 0..40000 {
+        let mut args=[0u64;3];
+        for (j,v) in args.iter_mut().enumerate(){
+            state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            *v=if i<edges.len()*3{edges[(i+j)%edges.len()]}else{state};
+            if !f64::from_bits(*v).is_finite(){*v&=0xffefffffffffffff;}
+        }
+        let q=[0,1,(state>>33) as u32,if i%32==0{u32::MAX}else{i32::MAX as u32}];
+        let result=verified_tiff_float::reconstruct4_f32(hardware,args[0],args[1],args[2],q);
+        let finite=(0..4).all(|j|{
+            let a=f64::from_bits(args[0])*((q[j] as f64)*2.0);
+            a.is_finite() && (f64::from_bits(args[1])+a).is_finite()
+        });
+        assert_eq!(result.is_some(),finite,"admission {args:x?} {q:?}");
+        if let Some(result)=result {for j in 0..4 {
+            let a=lerc_numeric::scale_software(args[0],q[j]);
+            let b=lerc_numeric::plus_software(args[1],a);
+            let v=lerc_numeric::minimum(b,args[2]);
+            assert_eq!(result[j],lerc_numeric::narrow_software(v),"lane {j}: {args:x?} {q:?}");
+        }}
+    }
+}
+
+#[test]
+fn four_lane_integer_conversion_preserves_truncation_and_signed_bits() {
+    let Some(hardware)=verified_tiff_float::detect() else {println!("No IEEE hardware capability: optional batch disabled; decoder software fallback is tested separately.");return;};
+    let edges=[f64::NEG_INFINITY,-65536.0,-32768.25,-32768.0,-1.75,-0.0,0.0,
+        f64::from_bits(1),0.75,1.75,32767.75,32768.0,65535.75,65536.0,f64::INFINITY,f64::NAN];
+    let mut state=0x43a25c621ec7832bu64;
+    for signed in [false,true] {for i in 0..40000 {
+        let mut v=[0u64;4];
+        for (j,bits) in v.iter_mut().enumerate(){
+            state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            *bits=if i<edges.len()*4{edges[(i+j)%edges.len()].to_bits()}else{
+                (((state%200000) as f64-100000.0)/1.37).to_bits()
+            };
+        }
+        let (lo,hi)=if signed{(-32768.0,32768.0)}else{(0.0,65536.0)};
+        let admitted=v.iter().all(|&b|{let x=f64::from_bits(b);x>=lo&&x<hi});
+        let result=verified_tiff_float::integers16(hardware,v,signed);
+        assert_eq!(result.is_some(),admitted,"admission {signed} {v:x?}");
+        if let Some(result)=result {for j in 0..4 {
+            let b=v[j];let e=((b>>52)&2047) as i32;let m=(b&0xfffffffffffff) as u128+if e==0{0}else{1u128<<52};
+            let power=if e==0{-1074}else{e-1075};
+            let magnitude=if power>=0{m<<power}else if power<=-128{0}else{m>>-power};
+            let expected=if b>>63!=0&&magnitude!=0{65536-magnitude as u64}else{magnitude as u64};
+            assert_eq!(result[j],expected,"lane {j}: {signed} {v:x?}");
+        }}
+    }}
+}
+
+#[test]
+fn four_lane_arithmetic_matches_the_software_bit_model() {
+    let Some(hardware)=verified_tiff_float::detect() else {println!("No IEEE hardware capability: optional batch disabled; decoder software fallback is tested separately.");return;};
+    let edges=[0,1,0xfffffffffffff,0x10000000000000,0x3fe0000000000000,
+        0x3ff0000000000000,0x7fefffffffffffff,0x8000000000000000,0xbff0000000000000,0xffefffffffffffff];
+    let mut state=0x476c822d335c4381u64;
+    for i in 0..30000 {
+        let mut args=[0u64;3];
+        for (j,v) in args.iter_mut().enumerate(){
+            state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            *v=if i<edges.len()*3{edges[(i+j)%edges.len()]}else{state};
+            if !f64::from_bits(*v).is_finite(){*v&=0xffefffffffffffff;}
+        }
+        let q=[0,1,(state>>32) as u32,u32::MAX];
+        let r=verified_tiff_float::reconstruct4(hardware,args[0],args[1],args[2],q);
+        let finite=(0..4).all(|j|{
+            let a=f64::from_bits(args[0])*((q[j] as f64)*2.0);
+            a.is_finite() && (f64::from_bits(args[1])+a).is_finite()
+        });
+        assert_eq!(r.is_some(),finite,"admission {args:x?} {q:?}");
+        if let Some(r)=r {for j in 0..4 {
+            let a=lerc_numeric::scale_software(args[0],q[j]);
+            let b=lerc_numeric::plus_software(args[1],a);
+            assert_eq!(r[j],lerc_numeric::minimum(b,args[2]),"lane {j}: {args:x?} {q:?}");
+        }}
+    }
+}
+
+#[test]
+fn finite_minimum_and_bounded_truncation_match_bit_references() {
+    use verified_tiff_float as hw;
+    let edges=[0u64,1,0xfffffffffffff,0x10000000000000,0x3ff0000000000000,
+        0x41dfffffffffffff,0x7fefffffffffffff,0x8000000000000000,
+        0x8000000000000001,0xbff0000000000000,0xffefffffffffffff];
+    let mut state=0x52c8a1e71303b9d5u64;
+    for i in 0..200000 {
+        state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let a=if i<edges.len(){edges[i]}else{state};
+        state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let b=if i<edges.len()*edges.len(){edges[i/edges.len()]}else{state};
+        if f64::from_bits(a).is_finite() && f64::from_bits(b).is_finite() {
+            assert_eq!((if f64::from_bits(a)<f64::from_bits(b){a}else{b}),lerc_numeric::minimum(a,b),"minimum {a:x} {b:x}");
+        }
+        let exponent=1023+state%31;
+        let bits=(exponent<<52)|(state&0xfffffffffffff);
+        let reference=(((bits&0xfffffffffffff)|(1u64<<52)) as u128>>(1075-exponent)) as u32;
+        assert_eq!(if let Some(hardware)=hw::detect(){hw::truncate_magnitude(hardware,bits)}else{lerc_numeric::to_integer(bits,5).unwrap() as u32},reference,"truncate {bits:x}");
+    }
+    for a in edges {for b in edges {
+        assert_eq!((if f64::from_bits(a)<f64::from_bits(b){a}else{b}),lerc_numeric::minimum(a,b));
+    }}
+    for exponent in 1023..1054 {
+        for fraction in [0,1,0x7ffffffffffff,0xffffffffffffe,0xfffffffffffff] {
+            let bits=(exponent<<52)|fraction;
+            let reference=(((bits&0xfffffffffffff)|(1u64<<52)) as u128>>(1075-exponent)) as u32;
+            assert_eq!(if let Some(hardware)=hw::detect(){hw::truncate_magnitude(hardware,bits)}else{lerc_numeric::to_integer(bits,5).unwrap() as u32},reference);
+        }
+    }
+}
+
+#[test]
 fn normalization_boundaries_match_hardware() {
     // Every possible highest-bit position, on both sides of normalization
     // boundaries. Hardware integer conversion is independent of the bit model.
@@ -31,6 +164,7 @@ fn normalization_boundaries_match_hardware() {
 
 #[test]
 fn ieee_reconstruction_matches_hardware() {
+    if verified_tiff_float::detect().is_none() {println!("Hardware oracle inapplicable: this target uses x87, which can double round. Known IEEE words and independent codec pixels cover software dispatch.");return;}
     let mut state=0x372d7816adc82341u64;
     let edges=[0,1,0xfffffffffffff,0x10000000000000,0x10000000000001,
         0x3ff0000000000000,0x7fefffffffffffff,0x8000000000000000,
@@ -88,6 +222,7 @@ fn normal_narrowing_ties_carries_and_fallback_boundaries() {
 
 #[test]
 fn word_addition_alignment_cancellation_and_rounding() {
+    if verified_tiff_float::detect().is_none() {println!("Hardware oracle inapplicable: this target uses x87, which can double round. Known IEEE words and independent codec pixels cover software dispatch.");return;}
     // Sweep exponent separations through both retained-word and original-model
     // shift boundaries, with independent hardware addition as the oracle.
     let fractions=[0u64,1,0x7ffffffffffff,0xfffffffffffff];
@@ -120,6 +255,7 @@ fn word_addition_alignment_cancellation_and_rounding() {
 
 #[test]
 fn scaled_products_cross_word_and_ieee_boundaries() {
+    if verified_tiff_float::detect().is_none() {println!("Hardware oracle inapplicable: this target uses x87, which can double round. Known IEEE words and independent codec pixels cover software dispatch.");return;}
     let mut quantized=vec![0u32,u32::MAX];
     for bit in 0..32 {let p=1u32<<bit;quantized.extend([p-1,p,p.saturating_add(1)]);}
     for exp in 0..2046u64 {

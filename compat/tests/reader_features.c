@@ -38,7 +38,8 @@ static void expect_fill(const uint8_t *data, size_t n) {
 /* Exercise a fresh whole-strip read and the sized region API, including
    retry on the same callback handle after the last payload byte failed. */
 static void gray_atomic(TIFF *original, const char *path, const char *result, const char *policy) {
-  const int short_work = !strcmp(policy, "work");
+  const int preflight = !strcmp(policy, "preflight");
+  const int short_work = !strcmp(policy, "work") || preflight;
   const int bad_data = !strcmp(policy, "trailer");
   const int short_output = !strcmp(policy, "output");
   uint32_t w = 0, h = 0;
@@ -62,7 +63,7 @@ static void gray_atomic(TIFF *original, const char *path, const char *result, co
   io.payload_end = offset + count;
   TIFFOpenOptions *options = TIFFOpenOptionsAlloc();
   const uint64_t charge = 2 * (8 * (uint64_t)count + 3 * plane + 64);
-  uint64_t work = short_work ? charge - 1 : !strcmp(policy, "exact") ? charge : 1000000000;
+  uint64_t work = preflight ? 1 : short_work ? charge - 1 : !strcmp(policy, "exact") ? charge : 1000000000;
   size_t bytes = (size_t)w * h * sizeof(uint32_t);
   assert(options && VTIFFOpenOptionsSetLimits(options, INT64_MAX, short_output ? bytes - 1 : 16 << 20, work));
   TIFF *t = TIFFClientOpenExt("gray", "rOc", &io, read_io, write_io, seek_io, close_io,
@@ -82,9 +83,11 @@ static void gray_atomic(TIFF *original, const char *path, const char *result, co
     if (region) assert(TIFFSetDirectory(t, 0));
     memset(storage, 0xa5, bytes + 32);
     if (!bad_data && !short_work && !short_output) io.fail_at = io.payload_end - 1;
+    const int before_reads = io.reads;
     int ok = region ? TIFFRGBAImageGet(&img, out, w, h) :
                      TIFFReadRGBAImageOriented(t, w, h, out, ORIENTATION_TOPLEFT, 1);
     assert(!ok);
+    if (preflight) assert(io.reads - before_reads <= 8);
     expect_fill(storage, bytes + 32);
     if (short_work || bad_data || short_output) continue;
     io.fail_at = 0;

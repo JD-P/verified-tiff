@@ -22,7 +22,7 @@ pub(super) proof fn powers(n:u32)
         else if n==12 {4096u32} else if n==13 {8192u32} else if n==14 {16384u32}
         else if n==15 {32768u32} else {65536u32}) by(bit_vector) requires n<=16;
 }
-proof fn byte_bit(a:u8,b:u8,c:u8,j:u32,msb:bool)
+pub(super) proof fn byte_bit(a:u8,b:u8,c:u8,j:u32,msb:bool)
     requires j<24,
     ensures ((word(a,b,c,msb) >> (if msb {(23-j) as u32} else {j})) & 1) as int
         == ((if j<8 {a as int} else if j<16 {b as int} else {c as int})

@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
+mode="${1:-}"
+if [ "$#" -gt 1 ]; then echo 'usage: verify.sh [--proof-only]' >&2; exit 2; fi
+case "$mode" in
+    ''|--proof-only) ;;
+    --help|-h) echo 'usage: verify.sh [--proof-only]'; exit 0 ;;
+    *) echo 'usage: verify.sh [--proof-only]' >&2; exit 2 ;;
+esac
 source "$(dirname "$0")/env.sh"
 cd "$TIFF_ROOT"
 test -x "$VERUS"
@@ -7,6 +14,7 @@ test -x "$VERUS"
 python3 scripts/audit.py
 "$VERUS" --crate-type lib --triggers-mode silent --rlimit 100 --trace --output-json src/lib.rs > target/verification.json
 python3 scripts/check-verification.py target/verification.json
+if [ "$mode" = --proof-only ]; then exit 0; fi
 if "$VERUS" --crate-type lib tests/proof_failure/false_contract.rs > target/false-contract.log 2>&1; then
     echo 'ERROR: verifier accepted the intentionally false contract' >&2
     exit 1

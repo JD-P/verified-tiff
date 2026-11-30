@@ -23,7 +23,7 @@ keep native dispatch. That earlier hardware run used the sources recorded in its
 
 ## Trusted operations
 
-`trusted-simd/src/lib.rs` declares 29 fixed-size integer operation contracts
+`trusted-simd/src/lib.rs` declares 30 fixed-size integer operation contracts
 and an availability query. Their bodies, including architecture detection and
 the unsafe intrinsics in `cpu.rs`, are **trusted, not proved**. All operands
 and results are fixed arrays passed by value. No caller pointers, slices,
@@ -53,6 +53,13 @@ lengths, allocation, entropy parsing, or codec dispatch enter this boundary.
 | `add_quads16` | Add one bounded DC adjustment to each group of four pixels and clip. |
 | `prefix_bytes16` | Wrapped inclusive byte prefix sum with an initial seed. |
 | `edge16` | Sixteen independent VP8 edge filters, each with eight taps, for limit < 255. |
+| `adler16` | Exact sum and descending-weighted sum of sixteen byte values, bounded by 4,080 and 34,680. |
+
+The later LERC/fax pass adds `adler16`: unsigned absolute byte sums and widened
+16-bit multiply-adds compute two small integer sums. The verified Deflate code
+relates these sums to sixteen original Adler byte steps. The scalar checksum
+loop remains the decoder fallback. No checksum acceptance decision enters the
+trusted kernel.
 
 SSE2's unsigned 32-bit multiply handles two even lanes at a time. The signed
 product helper subtracts `constant * 2^32` for negative lanes, applies the

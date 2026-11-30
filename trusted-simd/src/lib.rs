@@ -232,4 +232,19 @@ pub fn yuv32_rgb(y:[u8;32],u:[u8;32],v:[u8;32]) -> (r:[u8;96])
     ensures forall|j:int|0<=j<96 ==> #[trigger] r@[j]==yuv_pixel(y@[j/3],u@[j/3],v@[j/3])@[j%3],
 {cpu::yuv32_rgb(y,u,v)}
 
+/// Exact ordinary and descending-weighted byte sums for sixteen values.
+#[verifier::opaque]
+pub open spec fn byte_sum(a:Seq<u8>,n:nat) -> int decreases n {
+    if n==0{0}else{byte_sum(a,(n-1) as nat)+a[n as int-1] as int}
+}
+#[verifier::opaque]
+pub open spec fn weighted_sum(a:Seq<u8>,n:nat) -> int decreases n {
+    if n==0{0}else{weighted_sum(a,(n-1) as nat)+byte_sum(a,n)}
+}
+#[verifier::external_body]
+#[inline(always)]
+pub fn adler16(a:[u8;16]) -> (r:(u32,u32))
+    ensures r.0<=4080,r.1<=34680,r.0 as int==byte_sum(a@,16),r.1 as int==weighted_sum(a@,16),
+{cpu::adler16(a)}
+
 }

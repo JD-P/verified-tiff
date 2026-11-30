@@ -5,7 +5,7 @@ import shutil
 
 root = pathlib.Path(__file__).resolve().parents[1]
 changes = {
-    'huffman': ('Ok(self.symbols[self.offsets[len]+rank] as usize)', 'Ok(0)'),
+    'huffman': ('Ok(self.symbols[self.offsets[len] as usize+rank] as usize)', 'Ok(0)'),
     'stored': ('return Ok(byte as usize);', 'return Ok(0);'),
 }
 for name, (before, after) in changes.items():

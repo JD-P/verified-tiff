@@ -26,7 +26,7 @@ verified-tiff-float = { path = "trusted-float" }
 verified-tiff-simd = { path = "trusted-simd" }
 
 [features]
-force-scalar = ["verified-tiff-simd/force-scalar"]
+force-scalar = ["verified-tiff-simd/force-scalar", "verified-tiff-float/force-scalar"]
 
 [package.metadata.verus]
 verify = true

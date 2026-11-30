@@ -1,0 +1,67 @@
+{
+  "raw_sha256": "735ae2b10e4a5386c04bc3180a4f2f7529e177e0671af8adaa5933074bd53594",
+  "groups": {
+    "main": {
+      "count": 95,
+      "geomean_ms": {
+        "before": 2.451221533749393,
+        "after": 1.953487153308886,
+        "reference": 1.9527196300554164
+      },
+      "before_over_c": 1.2552859591419325,
+      "after_over_c": 1.0003930534837957,
+      "speedup": 1.2547927584767715
+    },
+    "targeted": {
+      "count": 15,
+      "geomean_ms": {
+        "before": 5.635661552370279,
+        "after": 1.7290131568006062,
+        "reference": 1.966466291429944
+      },
+      "before_over_c": 2.865882612344312,
+      "after_over_c": 0.879248815164449,
+      "speedup": 3.2594671302551554
+    },
+    "other_main": {
+      "count": 80,
+      "geomean_ms": {
+        "before": 2.0969574798690154,
+        "after": 1.9987126380383824,
+        "reference": 1.9501528496196425
+      },
+      "before_over_c": 1.0752785251053556,
+      "after_over_c": 1.0249005037877985,
+      "speedup": 1.0491540604491572
+    },
+    "all": {
+      "count": 116,
+      "geomean_ms": {
+        "before": 1.38918010403666,
+        "after": 1.1181429425371936,
+        "reference": 1.462547238458365
+      },
+      "before_over_c": 0.9498360582875671,
+      "after_over_c": 0.7645174891689656,
+      "speedup": 1.2423993848983674
+    }
+  },
+  "byte_equal_before_after": 116,
+  "targeted_byte_equal_c": 15,
+  "libraries_sha256": {
+    "before": "45c32543bb2fb1938067d45f9e791f393bcc1a150042f08ff166f969e3ec3e1b",
+    "after": "c1ae8e65424e338fbbb03ed6493bcea3856bfa161feff8db40234201213ed5bc"
+  },
+  "binaries_sha256": {
+    "before": "d64c23d32aed37859f83304b9587f3cea15c1d99459f3bca505f33367c71d4bb",
+    "after": "948aa195aec4623a5cc51127bb9bedc70fe06d9ebcb6bb5d86efc6a9e591fcd2",
+    "reference": "1b833ad8a7e7d48f6082d399c5dffd128db5f051cb876b3ac1c1dc6a6bb41ffe",
+    "before_defaults": "b06822678de4a5bf45edd752a3eabddc401a4f28dbd4bcaa1889431eeea38609",
+    "after_defaults": "f4dc2172e2039491fa07ce504dc809314cb40374a7c48cf6f1cc7e4dff3fa0d1",
+    "reference_defaults": "0e798fc739d48b27eeb770ce9d51056e0bb03983b12d4881e38ee27ff5ff3043"
+  },
+  "rounds": 7,
+  "batch_ms": 100,
+  "cpu": 2,
+  "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+}

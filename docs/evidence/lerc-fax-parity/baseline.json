@@ -1,0 +1,8 @@
+{
+  "commit": "d4395c5d6ddaf8dd97f468592e9ef72ea4e453ee",
+  "library_sha256": "45c32543bb2fb1938067d45f9e791f393bcc1a150042f08ff166f969e3ec3e1b",
+  "fresh_build_log_sha256": "ee250a0757123b7aebaed463510c2572a2630d3c8048706c76943d20c4f4fd38",
+  "reused_proof": "docs/evidence/webp-parity/verification-summary.json",
+  "reused_proof_sha256": "fae4846a856c7b3b9b4ea3316a61ed1541ad14c60f0788c3f737af2a82cd4990",
+  "scope": "Only the baseline proof is reused, after matching every baseline core and numerical-boundary source hash. Final proof and runtime checks are fresh."
+}

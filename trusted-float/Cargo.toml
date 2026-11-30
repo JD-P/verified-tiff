@@ -5,6 +5,8 @@ edition = "2021"
 publish = false
 license = "MIT"
 description = "Explicit trusted hardware floating-point boundary for verified-tiff"
+[features]
+force-scalar = []
 [dependencies]
 vstd = "=0.0.0-2026-10-04-0306"
 [lints.rust]

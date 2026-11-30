@@ -42,6 +42,91 @@ proof fn adler_byte(prefix:Seq<u8>, byte:u8, a:int, b:int)
     assert((b+a+byte)%65521==(b%65521+(a+byte)%65521)%65521);
 }
 
+/// The fixed-value SIMD sums refine sixteen ordinary Adler byte steps.
+proof fn adler_span(history:Seq<u8>,bytes:Seq<u8>,n:nat,a:int,b:int)
+    requires n<=bytes.len(),a%65521==adler1(history),b%65521==adler2(history),
+    ensures (a+verified_tiff_simd::byte_sum(bytes,n))%65521==adler1(history+bytes.take(n as int)),
+        (b+n*a+verified_tiff_simd::weighted_sum(bytes,n))%65521==adler2(history+bytes.take(n as int)),
+    decreases n,
+{
+    reveal_with_fuel(verified_tiff_simd::byte_sum,1);
+    reveal_with_fuel(verified_tiff_simd::weighted_sum,1);
+    if n==0 {assert(history+bytes.take(0) =~= history);}
+    else {
+        adler_span(history,bytes,(n-1) as nat,a,b);
+        let prior=history+bytes.take(n as int-1);
+        let aa=a+verified_tiff_simd::byte_sum(bytes,(n-1) as nat);
+        let bb=b+(n-1)*a+verified_tiff_simd::weighted_sum(bytes,(n-1) as nat);
+        adler_byte(prior,bytes[n as int-1],aa,bb);
+        assert(prior.push(bytes[n as int-1]) =~= history+bytes.take(n as int));
+        reveal_with_fuel(verified_tiff_simd::byte_sum,1);
+        reveal_with_fuel(verified_tiff_simd::weighted_sum,1);
+        assert(bb+aa+bytes[n as int-1]==b+n*a+verified_tiff_simd::weighted_sum(bytes,n)) by(nonlinear_arith)
+            requires bb==b+(n-1)*a+verified_tiff_simd::weighted_sum(bytes,(n-1) as nat),aa==a+verified_tiff_simd::byte_sum(bytes,(n-1) as nat),n>0,
+                verified_tiff_simd::weighted_sum(bytes,n)==verified_tiff_simd::weighted_sum(bytes,(n-1) as nat)+verified_tiff_simd::byte_sum(bytes,n),
+                verified_tiff_simd::byte_sum(bytes,n)==verified_tiff_simd::byte_sum(bytes,(n-1) as nat)+bytes[n as int-1];
+    }
+}
+proof fn zero_extension(bytes:Seq<u8>,cut:nat,n:nat)
+    requires cut<=n<=bytes.len(),forall|j:int|cut<=j<n ==> #[trigger] bytes[j]==0,
+    ensures verified_tiff_simd::byte_sum(bytes,n)==verified_tiff_simd::byte_sum(bytes,cut),
+        verified_tiff_simd::weighted_sum(bytes,n)==verified_tiff_simd::weighted_sum(bytes,cut)+(n-cut)*verified_tiff_simd::byte_sum(bytes,cut),
+    decreases n-cut,
+{
+    if n>cut {
+        zero_extension(bytes,cut,(n-1) as nat);
+        reveal_with_fuel(verified_tiff_simd::byte_sum,1);reveal_with_fuel(verified_tiff_simd::weighted_sum,1);
+        assert(bytes[n as int-1]==0);
+        assert(verified_tiff_simd::weighted_sum(bytes,n)==verified_tiff_simd::weighted_sum(bytes,cut)+(n-cut)*verified_tiff_simd::byte_sum(bytes,cut)) by(nonlinear_arith)
+            requires verified_tiff_simd::weighted_sum(bytes,n)==verified_tiff_simd::weighted_sum(bytes,(n-1) as nat)+verified_tiff_simd::byte_sum(bytes,n),
+                verified_tiff_simd::byte_sum(bytes,n)==verified_tiff_simd::byte_sum(bytes,cut),
+                verified_tiff_simd::weighted_sum(bytes,(n-1) as nat)==verified_tiff_simd::weighted_sum(bytes,cut)+(n-1-cut)*verified_tiff_simd::byte_sum(bytes,cut),n>cut;
+    }else{
+        assert(n==cut);
+        assert((n-cut)*verified_tiff_simd::byte_sum(bytes,cut)==0) by(nonlinear_arith) requires n==cut;
+    }
+}
+proof fn sum_bounds(bytes:Seq<u8>,n:nat)
+    requires n<=bytes.len(),
+    ensures 0<=verified_tiff_simd::byte_sum(bytes,n)<=n*255,0<=verified_tiff_simd::weighted_sum(bytes,n),
+        2*verified_tiff_simd::weighted_sum(bytes,n)<=255*n*(n+1),
+    decreases n,
+{
+    reveal_with_fuel(verified_tiff_simd::byte_sum,1);reveal_with_fuel(verified_tiff_simd::weighted_sum,1);
+    if n>0 {
+        sum_bounds(bytes,(n-1) as nat);
+        assert(2*verified_tiff_simd::weighted_sum(bytes,n)<=255*n*(n+1)) by(nonlinear_arith)
+            requires 2*verified_tiff_simd::weighted_sum(bytes,(n-1) as nat)<=255*(n-1)*n,
+                verified_tiff_simd::weighted_sum(bytes,n)==verified_tiff_simd::weighted_sum(bytes,(n-1) as nat)+verified_tiff_simd::byte_sum(bytes,n),
+                0<=verified_tiff_simd::byte_sum(bytes,n)<=n*255,n>0;
+    }
+}
+#[inline(always)]
+fn checksum_eight(bytes:&[u8],a:usize,b:usize,pending:usize,Ghost(history):Ghost<Seq<u8>>) -> (r:(usize,usize))
+    requires bytes.len()==8,pending+8<=256,a<=65520+pending*255,b<=65520+pending*130800,
+        a%65521==adler1(history),b%65521==adler2(history),
+    ensures r.0<=65520+(pending+8)*255,r.1<=65520+(pending+8)*130800,
+        r.0%65521==adler1(history+bytes@),r.1%65521==adler2(history+bytes@),
+{
+    let input=[bytes[0],bytes[1],bytes[2],bytes[3],bytes[4],bytes[5],bytes[6],bytes[7],0u8,0,0,0,0,0,0,0];
+    let sums=verified_tiff_simd::adler16(input);
+    proof {
+        assert forall|j:int|8<=j<16 implies input@[j]==0 by {if j==8{}else if j==9{}else if j==10{}else if j==11{}else if j==12{}else if j==13{}else if j==14{}else{assert(j==15);}}
+        zero_extension(input@,8,16);sum_bounds(input@,8);adler_span(history,input@,8,a as int,b as int);
+        assert(input@.take(8) =~= bytes@);
+    }
+    let ghost total=verified_tiff_simd::byte_sum(input@,8);
+    let ghost weighted=verified_tiff_simd::weighted_sum(input@,8);
+    assert(sums.0 as int==total);
+    assert(sums.1 as int==weighted+8*total);
+    assert(0<=total<=2040);
+    assert(0<=weighted<=9180) by(nonlinear_arith) requires 0<=weighted,2*weighted<=255*8*9;
+    assert(sums.0<=2040 && 8*sums.0 as int<=sums.1 && sums.1 as int-8*sums.0<=9180);
+    let weight=sums.1-8*sums.0;
+    assert(b as int+8*a+weight<=65520+(pending+8)*130800) by(nonlinear_arith)
+        requires b<=65520+pending*130800,a<=65520+pending*255,weight<=9180,pending+8<=256;
+    (a+sums.0 as usize,b+8*a+weight as usize)
+}
 /// Four bytes advance B by four times the initial A plus their weighted sum.
 #[inline(always)]
 fn checksum_span(bytes:&[u8], mut a:usize, mut b:usize, pending:usize, Ghost(history):Ghost<Seq<u8>>) -> (r:(usize,usize))
@@ -58,6 +143,28 @@ fn checksum_span(bytes:&[u8], mut a:usize, mut b:usize, pending:usize, Ghost(his
         decreases bytes.len()-i,
     {
         let ghost prior=history+bytes@.take(i as int);
+        if bytes.len()-i>=16 && verified_tiff_simd::available() {
+            let span=&bytes[i..i+16];
+            let input=[span[0],span[1],span[2],span[3],span[4],span[5],span[6],span[7],span[8],span[9],span[10],span[11],span[12],span[13],span[14],span[15]];
+            assert(input@ =~= span@);
+            let sums=verified_tiff_simd::adler16(input);
+            proof {adler_span(prior,input@,16,a as int,b as int);}
+            assert(input@.take(16) =~= input@);
+            assert(prior+input@ =~= history+bytes@.take(i as int+16));
+            assert((a as int+sums.0)%65521==adler1(history+bytes@.take(i as int+16)));
+            assert((b as int+16*a+sums.1)%65521==adler2(history+bytes@.take(i as int+16)));
+            assert(a as int+sums.0<=65520+(pending+i+16)*255);
+            assert(b as int+16*a+sums.1<=65520+(pending+i+16)*130800) by(nonlinear_arith)
+                requires b<=65520+(pending+i)*130800,a<=65520+(pending+i)*255,sums.1<=34680,pending+i+16<=256;
+            b+=16*a+sums.1 as usize;a+=sums.0 as usize;i+=16;
+            continue;
+        }
+        if bytes.len()-i>=8 && verified_tiff_simd::available() {
+            let span=&bytes[i..i+8];
+            let (aa,bb)=checksum_eight(span,a,b,pending+i,Ghost(prior));
+            assert(prior+span@ =~= history+bytes@.take(i as int+8));
+            a=aa;b=bb;i+=8;continue;
+        }
         let x=bytes[i] as usize;
         proof {adler_byte(prior,bytes@[i as int],a as int,b as int);}
         if bytes.len()-i>=4 {
@@ -514,8 +621,13 @@ impl Cursor {
         assert forall|i:int| 0<=i<16 implies counts@[i]==number(lens@,i,288) by {
             zero_number(i,288);
         }
-        let blank=Huff {lens:Ghost(lens@),counts,offsets:[0usize;16],symbols:[0u16;288],short:[0u16;256]};
+        let blank=Huff {lens:Ghost(lens@),counts,offsets:[0u16;16],limits:[0u16;16],symbols:[0u16;288],short:[0u16;256]};
         assert(counts@==huff(lens@).counts);
+        assert forall|n:int|1<=n<=15 implies crate::webp_code_ranges::bucket(blank.limits@,blank.counts@,n) by {
+            assert(blank.counts@[n]==0);
+            let shift=(15-n) as u32;
+            assert((0u32>>shift)<<shift==0u32) by(bit_vector);
+        }
         assert(blank.model()==huff(Seq::new(288,|i:int|0u8)));
         let history=Ghost(Seq::empty());
         Ok(Self {bits:Bits {at:start+2,bit:0,end:start+count-4},mode:0,left:0,distance:0,last:false,
@@ -604,7 +716,7 @@ pub(super) fn process(s:&[u8],start:usize,count:usize,cap:usize,fuel:usize,outpu
             let mut n=c.left.min(left).min(write-c.produced).min(cap-c.produced).min(32768-c.produced%32768);
             if c.mode==1{n=n.min(c.bits.end-c.bits.at);}
             else{n=n.min(c.distance).min(32768-(c.produced-c.distance)%32768);}
-            if n>=32{
+            if n>=8{
                 proof{finish_chunk(s@,c.end(),cap as int,c.model(),n as nat,left as nat);}
                 let pos=c.produced;let ghost before=c.history@;let ghost before_output=output@;
                 c.copy_run(s,cap,output,pos,n);left=left-n;

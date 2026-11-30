@@ -1,0 +1,7 @@
+[
+  {
+    "source": "checkpoint-generator-5ae601872d50e01b.py",
+    "sha256": "5ae601872d50e01ba6ae8678094e5ef1f0a77db68ce9fb8066d16eee389ffa2e",
+    "validation": "Byte-identical generated source, unchanged core/trusted inputs, and identical per-case command definition."
+  }
+]

@@ -1,0 +1,65 @@
+{
+  "complete": false,
+  "planned_rejections": 278,
+  "recorded_rejections": 242,
+  "run_cases_completed": 142,
+  "run_cases_planned": 146,
+  "follow_up": [
+    {
+      "name": "fax-short-resume",
+      "category": "unrecognized_semantic_diagnostic",
+      "log_sha256": "ade2a377f959ac560a86bd01d9d54f4e6dc8cac925e50e6d5148a90c1f072d75"
+    },
+    {
+      "name": "lerc-fast-lane",
+      "category": "solver_limit",
+      "log_sha256": "98d0bc7ab853d3f94e5e35f903c2220b25e6e9f2c5d6cce7be1fe3fd4a0ef85c"
+    },
+    {
+      "name": "deflate-eight-checksum",
+      "category": "unrecognized_semantic_diagnostic",
+      "log_sha256": "a793ffcde2b0d8f9638642dc56a58af9ccd4a3411618b8d341ba1e1e52746269"
+    },
+    {
+      "name": "deflate-simd-checksum",
+      "category": "solver_limit",
+      "log_sha256": "3d73dd495f8a1489dc95cc69bb764631411d353cf8ed1d430ae1a975ecb67b1d"
+    }
+  ],
+  "interruption": {
+    "reason": "User explicitly requested pushing after the completed proof/runtime checks and moving the full mutation suite to nightly CI.",
+    "completed_groups": 24,
+    "completed_run_mutations": 142,
+    "follow_up_cases": [
+      "fax-short-resume",
+      "lerc-fast-lane",
+      "deflate-eight-checksum",
+      "deflate-simd-checksum"
+    ],
+    "run_complete": false
+  },
+  "recorded_input_changes": [
+    {
+      "path": "scripts/reject-run-optimization.py",
+      "executed_source": "executed-reject-run-optimization.py",
+      "executed_sha256": "83a48e9a408e55231abdbb87276498f8d964864ad2aa6822d612cc572adcc86b",
+      "current_sha256": "5ae601872d50e01ba6ae8678094e5ef1f0a77db68ce9fb8066d16eee389ffa2e",
+      "reason": "Post-run policy/reporting edit; decoder and proof command unchanged."
+    },
+    {
+      "path": "scripts/verify.sh",
+      "executed_source": "executed-verify.sh",
+      "executed_sha256": "b04a56a1aa94617cb8280e0066ddcbc26a5d78b939a6ac7752daae30fca51db1",
+      "current_sha256": "529327758d45e0a389fc1f2c164c70f4a497ba3657368c6a2408d3957529bf45",
+      "reason": "Post-run policy/reporting edit; decoder and proof command unchanged."
+    },
+    {
+      "path": "scripts/reject-run-optimization.py",
+      "executed_source": "executed-reject-run-optimization.py",
+      "executed_sha256": "83a48e9a408e55231abdbb87276498f8d964864ad2aa6822d612cc572adcc86b",
+      "current_sha256": "5ae601872d50e01ba6ae8678094e5ef1f0a77db68ce9fb8066d16eee389ffa2e",
+      "reason": "Post-run policy/reporting edit; decoder and proof command unchanged."
+    }
+  ],
+  "policy": "Full mutation suite runs nightly and on manual dispatch; routine pushes require the whole proof and relevant runtime checks."
+}

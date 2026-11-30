@@ -82,7 +82,7 @@ struct Meta{
 }
 struct Handle{
     source:Source,header:container::Header,data:Buf<u8>,meta:Meta,page:u32,limits:Limits,
-    work:usize,chain_steps:usize,stream:Option<stream::Cached>,cache:Option<(usize,Buf<u8>)>,rendered:Option<Buf<u8>>,jpeg_rgb:bool,logluv16:bool,chop:bool,converted:Buf<metadata::Converted>,directory_kind:u32,writing:bool,
+    work:usize,chain_steps:usize,stream:Option<stream::Cached>,cache:Option<(usize,Buf<u8>)>,lerc_workspace:Option<lerc::Workspace>,lerc_buffers:Option<lerc::Buffers>,rendered:Option<Buf<u8>>,jpeg_rgb:bool,logluv16:bool,chop:bool,converted:Buf<metadata::Converted>,directory_kind:u32,writing:bool,
 }
 impl Handle{
     fn open(mut source:Source,output:usize,work:usize,flags:u32)->R<Self>{
@@ -93,9 +93,10 @@ impl Handle{
         let chop=flags&1!=0;
         let (data,meta)=if writing||flags&2!=0{empty_metadata(&source.mem,header)?}else{metadata(&mut source,header,header.first_ifd,&limits,chop)?};
         let converted=Buf::new(0,&source.mem)?;
-        Ok(Self{writing,converted,directory_kind:0,source,header,data,meta,page:0,limits,work,chain_steps:0,stream:None,cache:None,rendered:None,jpeg_rgb:false,logluv16:false,chop})
+        Ok(Self{writing,converted,directory_kind:0,source,header,data,meta,page:0,limits,work,chain_steps:0,stream:None,cache:None,lerc_workspace:None,lerc_buffers:None,rendered:None,jpeg_rgb:false,logluv16:false,chop})
     }
     fn set_offset(&mut self,off:u64,page:u32)->R<()>{
+        self.lerc_workspace=None;self.lerc_buffers=None;
         let (data,meta)=metadata(&mut self.source,self.header,off,&self.limits,self.chop)?;
         self.converted=Buf::new(0,&self.source.mem)?;self.directory_kind=0;self.data=data;self.meta=meta;self.page=page;self.chain_steps=0;self.stream=None;self.cache=None;self.rendered=None;self.jpeg_rgb=false;self.logluv16=false;Ok(())
     }
@@ -297,7 +298,7 @@ pub unsafe extern "C" fn vt_size(p: *mut c_void, kind: u32, rows: u32) -> i64 {
 pub unsafe extern "C" fn vt_mode(p: *mut c_void, tag: u32, v: i32) -> i32 {
     guard(0, || {
         let h = handle(p)?;
-        h.stream=None;h.cache=None;
+        h.stream=None;h.cache=None;h.lerc_workspace=None;h.lerc_buffers=None;
         match tag {
             65538 if h.meta.photo == 6 && (v == 0 || v == 1) => h.jpeg_rgb = v == 1,
             65560 if h.meta.photo == 32845 && (v==0||v==1) => h.logluv16 = v==1,
@@ -379,7 +380,7 @@ pub unsafe extern "C" fn vt_strile(p:*mut c_void,k:u32,counts:i32,out:*mut u64)-
 pub unsafe extern "C" fn vt_read_buffer(p:*mut c_void,buffer:*mut u8,n:usize)->i32{
     guard(0,||{let h=handle(p)?;if n==0||n>isize::MAX as usize{return Err((INVALID,"invalid read buffer size"));}
         let b=if buffer.is_null(){storage::ReadBuffer::Owned(Buf::zeros(n,h.limits.max_input,&h.source.mem)?)}else{storage::ReadBuffer::Borrowed(buffer,n)};
-        h.source.read_buffer=Some(b);h.stream=None;h.cache=None;Ok(1)})
+        h.source.read_buffer=Some(b);h.stream=None;h.cache=None;h.lerc_workspace=None;h.lerc_buffers=None;Ok(1)})
 }
 #[no_mangle]
 pub unsafe extern "C" fn vt_unset(p:*mut c_void,key:u32)->i32{
@@ -387,13 +388,13 @@ pub unsafe extern "C" fn vt_unset(p:*mut c_void,key:u32)->i32{
         if h.directory_kind==0&&key==334&&find(&h.meta.tags,333).is_some(){return Err((INVALID,"NumberOfInks is required by InkNames"));}
         let mut tags=Buf::new(h.meta.tags.len(),&h.source.mem)?;
         for t in h.meta.tags.iter(){if t.key as u32!=key{tags.push(*t)?;}}
-        h.meta.tags=tags;h.converted=Buf::new(0,&h.source.mem)?;h.stream=None;h.cache=None;h.rendered=None;Ok(1)})
+        h.meta.tags=tags;h.converted=Buf::new(0,&h.source.mem)?;h.stream=None;h.cache=None;h.lerc_workspace=None;h.lerc_buffers=None;h.rendered=None;Ok(1)})
 }
 #[no_mangle]
 pub unsafe extern "C" fn vt_free_directory(p:*mut c_void)->i32{
     guard(0,||{let h=handle(p)?;let (data,mut meta)=empty_metadata(&h.source.mem,h.header)?;
         meta.off=h.meta.off;meta.next=h.meta.next;
-        h.meta=meta;h.data=data;h.converted=Buf::new(0,&h.source.mem)?;h.stream=None;h.cache=None;h.rendered=None;Ok(1)})
+        h.meta=meta;h.data=data;h.converted=Buf::new(0,&h.source.mem)?;h.stream=None;h.cache=None;h.lerc_workspace=None;h.lerc_buffers=None;h.rendered=None;Ok(1)})
 }
 
 #[no_mangle]
@@ -406,7 +407,7 @@ pub unsafe extern "C" fn vt_read_size(p:*mut c_void,kind:u32,a:u32,b:u32,wanted:
 #[no_mangle]
 pub unsafe extern "C" fn vt_clientdata(p:*mut c_void,client:*mut c_void)->i32{
     guard(0,||{let h=handle(p)?;if let Backend::Client{client:current,..}=&mut h.source.backend{*current=client;}
-        h.stream=None;h.cache=None;h.rendered=None;Ok(1)})
+        h.stream=None;h.cache=None;h.lerc_workspace=None;h.lerc_buffers=None;h.rendered=None;Ok(1)})
 }
 
 /// Caller owns a writable destination of `capacity` bytes and a

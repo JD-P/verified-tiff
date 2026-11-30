@@ -40,7 +40,7 @@ fn width_ok_exec(bytes:usize) -> (r:bool) ensures r==width_ok(bytes) {bytes==1 |
 fn divisor(j:usize) -> (r:u64) requires j<8,ensures r==f64model::scale(j as int),r>0,
 {if j==0 {1} else if j==1 {256} else if j==2 {65536} else if j==3 {16777216} else if j==4 {4294967296} else if j==5 {1099511627776} else if j==6 {281474976710656} else {72057594037927936}}
 #[inline(always)]
-fn store(out:&mut [u8],at:usize,bytes:usize,le:bool,v:u64)
+pub(super) fn store(out:&mut [u8],at:usize,bytes:usize,le:bool,v:u64)
     requires width_ok(bytes),at as int+bytes<=old(out).len(),
     ensures final(out).len()==old(out).len(),
         forall|j:int| 0<=j<bytes ==> #[trigger] final(out)@[at as int+j]==f64model::digit(v as int,if le {j} else {bytes as int-1-j}),

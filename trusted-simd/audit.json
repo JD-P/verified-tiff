@@ -30,10 +30,11 @@
     "edge16",
     "yuv32",
     "compact_rgb64",
-    "yuv32_rgb"
+    "yuv32_rgb",
+    "adler16"
   ],
   "files": {
-    "trusted-simd/src/lib.rs": "58bf9544ba70db5affec834f4fcb9528c065683befdceb75fd1edd519f5bd211",
-    "trusted-simd/src/cpu.rs": "38fafa21b07c4a4fa59cfcae027b8cec309f9b173f0b2f04a6df23f32acbc70e"
+    "trusted-simd/src/lib.rs": "7fb828993ca60e640788d02b68eafa419534e1c7b62cae03c7200e7f64934bc9",
+    "trusted-simd/src/cpu.rs": "c770387a0b27d59667485078ea9cb69c97e8d4d9c3158dec85193a72d076c38f"
   }
 }

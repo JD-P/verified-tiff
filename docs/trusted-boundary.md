@@ -29,7 +29,7 @@ event completeness, callbacks and whole-pipeline composition remain unproved.
 
 The [WebP parity pass](webp-parity.md) expands the fixed-size numerical boundary, including optional guarded SSSE3/AVX2 kernels, while retaining the same core acceptance, work and buffer contracts. Zeroed adapter allocations establish the explicit precondition of the verified zero-initialized YUV entry point; that adapter composition and allocator remain residual trust.
 
-The [WebP SSE2 boundary](webp-simd.md) now has 29 fixed-size integer lane contracts and CPU feature dispatch. Their intrinsic bodies and dispatch are trusted, not proved. Decoder composition and buffer/work contracts remain verified. This supersedes earlier no-new-trust descriptions for these WebP kernels; see the exact operations, fallback and audit.
+The [WebP SSE2 boundary](webp-simd.md) now has 30 fixed-size integer lane contracts and CPU feature dispatch. Their intrinsic bodies and dispatch are trusted, not proved. Decoder composition and buffer/work contracts remain verified. This supersedes earlier no-new-trust descriptions for these WebP kernels; see the exact operations, fallback and audit.
 
 
 The proof relies on the pinned Verus implementation and encoding, bundled Z3,
@@ -42,16 +42,30 @@ Imported contracts can still contain mistakes.
 
 Decoder sources contain no axioms, `assume`, admitted proofs, unchecked external
 contracts, `external_body`, or unsafe code. The separately audited
-`trusted-float` dependency adds five explicitly assumed scalar hardware
-arithmetic/conversion contracts. Its bodies are not verified. See
+`trusted-float` dependency adds nine explicitly assumed fixed-value hardware
+arithmetic/conversion contracts and a platform capability detector. Its bodies
+are not verified. Generic x87 targets use the original verified integer arithmetic;
+the SSE2 float32 batch has a portable fallback. See
 [native floating point](native-float.md) for exact operations, bit-model
 correspondence and required execution environment. The full-crate verifier run
 omits `--no-cheating`, which also rejects imported assumptions. A source audit
 rejects proof bypasses in decoder code and pins both the FP and SIMD boundary
-sources. The SIMD dependency has 29 integer operation contracts and CPU
+sources. The SIMD dependency has 30 integer operation contracts and CPU
 dispatch, as described above.
 Source audit and verification are complementary; neither proves the trusted
 bodies or the hardware assumptions.
+
+The November 30 [LERC/fax pass](lerc-fax-parity.md) extends the FP boundary
+from five numerical contracts to nine, plus an opaque platform capability.
+The additions are bounded truncation, four-lane reconstruction, 16-bit storage
+conversion and reconstruction narrowed to float32. Optional SSE2 batches retain
+portable fallbacks; generic x87 builds use the verified integer implementation.
+The SIMD boundary adds one fixed-size byte-sum/weighted-sum operation for Adler-32.
+Its two sums refine the original checksum recurrence in the core. Numerical
+bodies, CPU detection and the FP environment correspondence remain trusted.
+No parsing, caller pointers, allocations or work accounting move into either
+boundary. Exact operations and reviewed hashes are recorded in their audit files.
+
 
 `native_rgba` adds checked, allocation-free 8/16-bit RGB/gray row presentation
 with exact acceptance, pixels, alpha rounding, endianness, reversal, failure

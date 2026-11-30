@@ -51,6 +51,21 @@ impl<T> Buf<T>{
 impl<T:Clone> Buf<T>{
     pub fn filled(n:usize,value:T,mem:&Mem)->R<Self>{let mut b=Self::new(n,mem)?;b.v.resize(n,value);Ok(b)}
 pub fn extend(&mut self,s:&[T])->R<()>{if s.len()>self.capacity-self.v.len(){return Err((LIMIT,"buffer capacity"));}self.v.extend_from_slice(s);Ok(())}}
+impl Buf<u64> {
+    pub fn zeroed_words(n:usize,mem:&Mem)->R<Self> {
+        use std::alloc::{alloc_zeroed,Layout};
+        let charge=checked::allocation(n,8).map_err(err)?;
+        let layout=Layout::array::<u64>(n).map_err(|_|(LIMIT,"allocation extent overflow"))?;
+        if n==0{return Self::new(0,mem);}
+        mem.claim(charge)?;
+        let pointer=unsafe{alloc_zeroed(layout)};
+        if pointer.is_null(){mem.release(charge);return Err((NOMEM,"allocation failed"));}
+        // Zero is a valid u64. Layout and Vec use identical word alignment,
+        // size and capacity; the live allocation remains charged to this handle.
+        let v=unsafe{Vec::from_raw_parts(pointer.cast::<u64>(),n,n)};
+        Ok(Self{v,mem:mem.clone(),charge,capacity:n})
+    }
+}
 impl Buf<[u8;4]> {
     pub fn zeroed_pixels(n:usize,mem:&Mem)->R<Self> {
         use std::alloc::{alloc_zeroed,Layout};
@@ -163,6 +178,24 @@ mod tests {
         assert!(Buf::zeroed_bytes(usize::MAX,usize::MAX,&mem).is_err());
         assert_eq!(mem.used.load(Ordering::Relaxed),0);
         assert!(Buf::zeroed_bytes(0,0,&mem).unwrap().is_empty());
+    }
+
+    #[test]
+    fn zeroed_words_keep_alignment_bounds_and_charge() {
+        let mem=Memory::new(32,48,0).unwrap();
+        let mut words=Buf::zeroed_words(4,&mem).unwrap();
+        assert_eq!(&*words,&[0u64;4]);
+        assert_eq!((words.as_ptr() as usize)%std::mem::align_of::<u64>(),0);
+        assert_eq!(mem.used.load(Ordering::Relaxed),32);
+        assert!(Buf::zeroed_words(3,&mem).is_err());
+        assert!(Buf::zeroed_words(5,&mem).is_err());
+        assert_eq!(mem.used.load(Ordering::Relaxed),32);
+        words[3]=u64::MAX;
+        drop(words);
+        assert_eq!(mem.used.load(Ordering::Relaxed),0);
+        assert!(Buf::zeroed_words(usize::MAX,&mem).is_err());
+        assert_eq!(mem.used.load(Ordering::Relaxed),0);
+        assert!(Buf::zeroed_words(0,&mem).unwrap().is_empty());
     }
 
     #[test]

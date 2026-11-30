@@ -5,7 +5,7 @@ sys.path.insert(0,str(ROOT/'tests'))
 from lerc_reference import encode,decode
 from zstd_reference import compress
 
-def scene(kind=1,ch=3,big=False,le=True,tiled=False,separate=False,wrapper=0,alpha=False,banded=False):
+def scene(kind=1,ch=3,big=False,le=True,tiled=False,separate=False,wrapper=0,alpha=False,banded=False,masked=True,bias=0):
     w,h=19,17;bw,bh=(16,16) if tiled else (w,5)
     bits=(8,8,16,16,32,32,32,64)[kind];width=bits//8;fmt='bBhHiIfd'[kind]
     segments=[];expected=[];columns=(w+bw-1)//bw;lines=(h+bh-1)//bh
@@ -16,7 +16,7 @@ def scene(kind=1,ch=3,big=False,le=True,tiled=False,separate=False,wrapper=0,alp
                 rows=bh if tiled else min(bh,h-by*bh);n=bw*rows
                 def val(p,c):
                     x=bx*bw+p%bw;y=by*bh+p//bw
-                    v=x*13+y*7+c*23
+                    v=x*13+y*7+c*23+bias
                     if kind>=6:return (v-79)/7
                     v%=2**bits
                     return (v+2**(bits-1))%2**bits-2**(bits-1) if kind%2==0 else v
@@ -24,7 +24,7 @@ def scene(kind=1,ch=3,big=False,le=True,tiled=False,separate=False,wrapper=0,alp
                 depth=channels-1 if alpha else channels
                 blob=bytearray();native=bytearray(n*channels*width)
                 for b in range(channels if banded else 1):
-                    nd=1 if banded else depth;valid=mask(b) if kind>=6 or alpha else None
+                    nd=1 if banded else depth;valid=mask(b) if (kind>=6 and masked) or alpha else None
                     values=[val(p,plane if separate else b if banded else c) for p in range(n) for c in range(nd)]
                     raw=struct.pack('<'+fmt*len(values),*values)
                     part=encode(raw,kind,bw,rows,nd,valid,0.01 if kind>=6 else 0)
@@ -47,6 +47,17 @@ def scene(kind=1,ch=3,big=False,le=True,tiled=False,separate=False,wrapper=0,alp
     return assemble([tags],big,le)[0],b''.join(expected)
 
 class LercCompatibility(unittest.TestCase):
+    def test_dense_typed_rows(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source=pathlib.Path(temp)/'in.tif';out=pathlib.Path(temp)/'out.bin';cases=0
+            for kind,big,le,tiled,wrapper,bias in itertools.product(range(2,8),(False,True),(False,True),(False,True),range(3),(0,-200)):
+                blob,expected=scene(kind,ch=1,big=big,le=le,tiled=tiled,wrapper=wrapper,masked=False,bias=bias)
+                source.write_bytes(blob)
+                run=subprocess.run([str(OUT/'dump'),str(source),'native',str(out),'0','1'],capture_output=True)
+                self.assertEqual(run.returncode,0,(kind,big,le,tiled,wrapper,bias,run.stderr))
+                self.assertEqual(out.read_bytes(),expected,(kind,big,le,tiled,wrapper,bias));cases+=1
+            print(f'LERC C API: {cases} dense typed layouts matched independent Esri samples')
+
     def test_native_matrix(self):
         with tempfile.TemporaryDirectory() as temp:
             path=pathlib.Path(temp);source=path/'in.tif';out=path/'out.bin';cases=0

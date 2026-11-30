@@ -34,6 +34,9 @@ pub(super) open spec fn reduced(kind:usize,code:usize) -> Option<usize> {
         else if kind==7{if code==0{7int}else{8-2*code}}else{kind as int};
     if kind>=8 || code>3 || t<0 || t>=8{None}else{Some(t as usize)}
 }
+pub(super) proof fn float_storage(v:u64,bits:u32)
+    requires bits==num::narrowed(v),ensures storage(v,6)==Some(bits as u64),
+{reveal(storage);}
 pub(super) fn offset_kind(kind:usize,code:usize) -> (r:Result<usize,Error>)
     ensures r.is_ok()==reduced(kind,code).is_some(),r.is_ok() ==> r.unwrap()==reduced(kind,code).unwrap() && r.unwrap()<8,
 {

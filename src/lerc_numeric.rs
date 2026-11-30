@@ -337,9 +337,13 @@ pub(super) fn plus_software(a:u64,b:u64) -> (r:u64)
 pub(super) fn minimum(a:u64,b:u64) -> (r:u64)
     ensures r==if less(a,b){a}else{b},
 {
-    let cmp=if a%0x8000000000000000u64==0 && b%0x8000000000000000u64==0{false}
-        else if (a>=0x8000000000000000u64)!=(b>=0x8000000000000000u64){a>=0x8000000000000000u64}
-        else if a>=0x8000000000000000u64{a>b}else{a<b};
+    let aa=if a>=0x8000000000000000u64{!a}else{a^0x8000000000000000u64};
+    let bb=if b>=0x8000000000000000u64{!b}else{b^0x8000000000000000u64};
+    let cmp=aa<bb && ((a|b)&0x7fffffffffffffffu64)!=0;
+    assert(cmp==less(a,b)) by(bit_vector)
+        requires aa==if a>=0x8000000000000000u64{!a}else{a^0x8000000000000000u64},
+            bb==if b>=0x8000000000000000u64{!b}else{b^0x8000000000000000u64},
+            cmp==(aa<bb && ((a|b)&0x7fffffffffffffffu64)!=0);
     if cmp{a}else{b}
 }
 
@@ -412,10 +416,43 @@ pub(super) fn narrow_software(v:u64) -> (r:u32) ensures r==narrowed(v),
     else{sg|(((ex+127) as u32)<<23)|((if hi2>23{q>>(hi2-23)}else{q<<(23-hi2)}) as u32%8388608)}
 }
 
+#[inline(always)]
 pub(super) fn to_integer(v:u64,kind:usize) -> (r:Result<u64,Error>)
     requires kind<6,
     ensures r.is_ok()==integer(v,kind).is_some(),r.is_ok() ==> r.unwrap()==integer(v,kind).unwrap(),
 {
+    let exp=((v>>52u32)&2047) as u32;
+    if 1023<=exp && exp<=1054 {
+        let mant=(v&0xfffffffffffffu64)|0x10000000000000u64;
+        let shift=1075-exp;
+        let simple=mant>>shift;
+        let magnitude=v&0x7fffffffffffffffu64;
+        let q=if 0x3ff0000000000000u64<=magnitude && magnitude<0x41e0000000000000u64 {
+            assert(exp<=1053) by(bit_vector)
+                requires 1023<=exp<=1054,exp==((v>>52u32)&2047) as u32,magnitude==v&0x7fffffffffffffffu64,magnitude<0x41e0000000000000u64;
+            assert(0x3ff0000000000000u64<=magnitude<0x41e0000000000000u64) by(bit_vector)
+                requires 1023<=exp<=1053,exp==((v>>52u32)&2047) as u32,magnitude==v&0x7fffffffffffffffu64;
+            if let Some(hardware)=hw::detect(){
+            let value=hw::truncate_magnitude(hardware,magnitude);
+            assert(mantissa(magnitude)==mant as u128 && exponent(magnitude)==exp as int-1075) by(bit_vector)
+                requires 1023<=exp<=1053,exp==((v>>52u32)&2047) as u32,magnitude==v&0x7fffffffffffffffu64,mant==(v&0xfffffffffffffu64)|0x10000000000000u64;
+            assert(value as u128==simple as u128) by(bit_vector)
+                requires 21<=shift<=52,simple==mant>>shift,value as u128==(mant as u128)>>shift;
+            value as u64
+            }else{simple}
+        }else{simple};
+        proof {
+            assert(exp==(v/0x10000000000000u64)%2048 && mantissa(v)==mant as u128 && exponent(v)==exp as int-1075) by(bit_vector)
+                requires exp==((v>>52u32)&2047) as u32,1023<=exp<=1054,mant==(v&0xfffffffffffffu64)|0x10000000000000u64;
+            assert(q as u128==(mant as u128)>>shift && 1<=q<4294967296u64) by(bit_vector)
+                requires 21<=shift<=52,mant==(v&0xfffffffffffffu64)|0x10000000000000u64,q==mant>>shift;
+        }
+        let sg=v>=0x8000000000000000u64;
+        let modulus=if kind<2{256u64}else if kind<4{65536u64}else{4294967296u64};
+        let bound=if kind%2==0{modulus/2+if sg{1u64}else{0u64}}else{modulus};
+        if q>=bound || (sg && kind%2==1){return Err(Error::Invalid);}
+        return Ok(if sg{modulus-q}else{q});
+    }
     let (sg,m,e)=parts(v);
     if (v/0x10000000000000u64)%2048==2047 || e>32{return Err(Error::Invalid);}
     let q=if e>=0{m<<(e as u32)}else if e<= -128{0u128}else{m>>((-e) as u32)};
@@ -431,22 +468,28 @@ pub(super) fn to_integer(v:u64,kind:usize) -> (r:Result<u64,Error>)
 pub(super) fn scale(a:u64,q:u32) -> (r:u64)
     ensures r==scaled(a,q),
 {
-    if (a/0x10000000000000u64)%2048!=2047 {hw::mul_twice_u32(a,q)}
-    else {scale_software(a,q)}
+    if (a/0x10000000000000u64)%2048!=2047 {
+        if let Some(hardware)=hw::detect(){return hw::mul_twice_u32(hardware,a,q);}
+    }
+    scale_software(a,q)
 }
 #[inline(always)]
 pub(super) fn plus(a:u64,b:u64) -> (r:u64)
     ensures r==sum(a,b),
 {
-    if (a/0x10000000000000u64)%2048!=2047 && (b/0x10000000000000u64)%2048!=2047 {hw::add(a,b)}
-    else {plus_software(a,b)}
+    if (a/0x10000000000000u64)%2048!=2047 && (b/0x10000000000000u64)%2048!=2047 {
+        if let Some(hardware)=hw::detect(){return hw::add(hardware,a,b);}
+    }
+    plus_software(a,b)
 }
 #[inline(always)]
 pub(super) fn narrow(v:u64) -> (r:u32)
     ensures r==narrowed(v),
 {
-    if (v/0x10000000000000u64)%2048!=2047 {hw::narrow(v)}
-    else {narrow_software(v)}
+    if (v/0x10000000000000u64)%2048!=2047 {
+        if let Some(hardware)=hw::detect(){return hw::narrow(hardware,v);}
+    }
+    narrow_software(v)
 }
 #[inline(always)]
 pub(super) fn number(v:u64,kind:usize) -> (r:u64)
@@ -455,12 +498,12 @@ pub(super) fn number(v:u64,kind:usize) -> (r:u64)
 {
     if kind==7{return v;}
     if kind==6 {
-        if (v/8388608)%256!=255 {return hw::widen(v as u32);}
+        if (v/8388608)%256!=255 {if let Some(hardware)=hw::detect(){return hw::widen(hardware,v as u32);}}
         return number_software(v,kind);
     }
     let modulus=if kind<2{256u64}else if kind<4{65536u64}else{4294967296u64};
     let neg=kind%2==0 && v>=modulus/2;
     let mag=if neg{modulus-v}else{v};
-    hw::from_magnitude(mag as u32,neg)
+    if let Some(hardware)=hw::detect(){hw::from_magnitude(hardware,mag as u32,neg)}else{number_software(v,kind)}
 }
 }

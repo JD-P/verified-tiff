@@ -97,6 +97,39 @@ class ReaderFeatures(unittest.TestCase):
                 self.assertEqual(self.run_reader('cropbounded', data, 17, 3, 1, 8, h - 3, oracle=bits == 8),
                                  pixels(8, h - 3, 17, 3, 1))
 
+    def test_packed_fax_publication_callback_retry_and_late_failure(self):
+        from fax_fixtures import encode as ccitt
+        w,h=257,137
+        rows=[[(x//7+y//11)%2 for x in range(w)] for y in range(h)]
+        for group,fill,photo in itertools.product([3,4],[1,2],[0,1]):
+            payload=ccitt(rows,group=group,fill=fill)
+            def fixture(parts):
+                return assemble([[(256,4,[w]),(257,4,[h*len(parts)]),(258,3,[1]),
+                    (259,3,[group]),(262,3,[photo]),(266,3,[fill]),(277,3,[1]),
+                    (278,4,[h]),(273,4,('SEG',parts)),(279,4,list(map(len,parts)))]])[0]
+            expected=b''.join(struct.pack('=I',0xff000000|(255*(v^(photo==0)))*65793) for row in rows for v in row)
+            good=fixture([payload])
+            for policy in ['direct','unaligned']:
+                self.assertEqual(self.run_reader('grayatomic',good,policy,oracle=False),expected)
+            for policy,source in [('work',good),('output',good),('trailer',fixture([payload+b'junk']))]:
+                f=self.p/'in.tif';f.write_bytes(source)
+                subprocess.run([OUT/'reader-features','grayatomic',f,self.p/'ours',policy],check=True)
+            # The first strip and its pixels are valid; only the final ending fails.
+            self.run_reader('rejectrgba',fixture([payload,payload+b'junk']),oracle=False)
+            self.assertEqual(self.run_reader('crop',fixture([payload,payload]),w,2*h,1),expected*2)
+            # A bottom crop does not certify or decode the preceding strip.
+            self.assertEqual(self.run_reader('crop',fixture([payload+b'junk',payload]),w,h,1,0,h),expected)
+
+    def test_fax_budget_failure_bounds_lazy_metadata_callbacks(self):
+        from fax_fixtures import encode as ccitt
+        w,n=17,16384
+        payload=ccitt([[0]*w],group=4)
+        tags=[(256,4,[w]),(257,4,[n]),(258,3,[1]),(259,3,[4]),
+              (262,3,[1]),(277,3,[1]),(278,4,[1]),
+              (273,4,('SEG',[payload]*n)),(279,4,[len(payload)]*n)]
+        f=self.p/'in.tif';f.write_bytes(assemble([tags],dedup=True)[0])
+        subprocess.run([OUT/'reader-features','grayatomic',f,self.p/'ours','preflight'],check=True)
+
     def test_packed_rgba_tables_crops_and_fillorder(self):
         for bits,photo,codec,fill in itertools.product([1,2,4,8],[0,1,3],[1,5,8],[1,2]):
             if bits==8 and photo!=3:continue

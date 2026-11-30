@@ -1,4 +1,4 @@
-//! Fixed second-level lookup for VP8L canonical codes. Each endpoint is in
+//! Shared fixed second-level lookup for Deflate and VP8L canonical codes. Each endpoint is in
 //! the 15-bit code space, so all code lengths share the same ordering.
 use super::*;
 use crate::deflate_bits::*;
@@ -77,16 +77,19 @@ pub(super) fn length(edges:&[u16;16],key:u32) -> (len:usize)
     requires edges@[0]==0,
     ensures 1<=len<=16,edges@[len-1]<=key,len<16 ==> key<edges@[len as int],
 {
-    let mut lo=0usize;
-    let mut hi=16usize;
-    while hi-lo>1
-        invariant lo<hi<=16,edges@[lo as int]<=key,hi<16 ==> key<edges@[hi as int],
-        decreases hi-lo,
-    {
-        let mid=(lo+hi)/2;
-        if key<(edges[mid] as u32) {hi=mid;} else {lo=mid;}
-    }
-    hi
+    let mut lo=0usize;let ghost mut hi=16usize;
+    if key<(edges[8] as u32){proof{hi=8;}}else{lo=8;}
+    assert(lo<hi<=16 && hi==lo+8 && edges@[lo as int]<=key && (hi<16 ==> key<edges@[hi as int]));
+    let mid=lo+4;
+    if key<(edges[mid] as u32){proof{hi=mid;}}else{lo=mid;}
+    assert(lo<hi<=16 && hi==lo+4 && edges@[lo as int]<=key && (hi<16 ==> key<edges@[hi as int]));
+    let mid=lo+2;
+    if key<(edges[mid] as u32){proof{hi=mid;}}else{lo=mid;}
+    assert(lo<hi<=16 && hi==lo+2 && edges@[lo as int]<=key && (hi<16 ==> key<edges@[hi as int]));
+    let mid=lo+1;
+    if key<(edges[mid] as u32){proof{hi=mid;}}else{lo=mid;}
+    assert(lo<hi<=16 && hi==lo+1 && edges@[lo as int]<=key && (hi<16 ==> key<edges@[hi as int]));
+    lo+1
 }
 
 // Walk only in the proof. At depth n, the high n bits of the reversed word

@@ -1,14 +1,20 @@
 {
-  "reason": "User authorized hardware floating point on 2026-10-15. Five reviewed native arithmetic/conversion contracts; no codec or buffer assumptions.",
+  "reason": "User authorized hardware floating point/SSE2 on 2026-10-15 and LERC/fax parity refactoring on 2026-11-30. Nine numerical contracts plus an unforgeable platform capability, including bounded truncation and fixed four-lane batches. CPU dispatch retains the portable fallback; no codec, work, pointer, buffer-range or allocation assumptions.",
   "primitives": [
+    "detect",
     "add",
     "mul_twice_u32",
     "narrow",
     "widen",
-    "from_magnitude"
+    "from_magnitude",
+    "truncate_magnitude",
+    "reconstruct4",
+    "integers16",
+    "reconstruct4_f32"
   ],
   "files": {
-    "trusted-float/src/lib.rs": "1483e06d9d9a55c150d28e926687f300f60aa8afca190fc036841f2cc8c9700b",
+    "trusted-float/src/cpu.rs": "2227f6cceb918c31e8f228e8fece798ba026afe7bcfd0409b235cf02e54ff729",
+    "trusted-float/src/lib.rs": "8be3badfa61e53f8dc1ccb8aebab9ee0cd54a612c6afbb08550a10e2f982e83f",
     "trusted-float/src/model.rs": "5c4a71a5db64792164fda9f0ede28ca9decd5ca02c430548c7303c20a264fad6"
   }
 }

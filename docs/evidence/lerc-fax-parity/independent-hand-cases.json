@@ -1,0 +1,185 @@
+{
+  "reference": "Pinned Esri LERC 4.0.0",
+  "records": [
+    {
+      "case": "2-17-19-mixed.lerc",
+      "blob_sha256": "13fab77fbc97b223ba0e7d0d161faae1e5fe247326d79a9793cf79112e6c22b2",
+      "pixels_sha256": "2bf5c3f085b1dd805a7def6af75a0769c40c1f104ee6a2ec2666cbe32bd81a47"
+    },
+    {
+      "case": "2-17-19-quantized.lerc",
+      "blob_sha256": "ba73c33d77aa0b10712be52347d56aa33af4ddad699d25bf93991d64260b6037",
+      "pixels_sha256": "a6398ce1263357e2a2781a78b69262512d6bc309c6621fc1aba4b790554bb343"
+    },
+    {
+      "case": "2-8-8-mixed.lerc",
+      "blob_sha256": "fad3b1bd94dbf08383e77566ffaf75f91d369f1151d8e7f4adfcf8f5e61150bf",
+      "pixels_sha256": "d9f3c8064105485f0821fb42ba0846faef768a4d1987c65cdb7dfdba1e4a5656"
+    },
+    {
+      "case": "2-8-8-quantized.lerc",
+      "blob_sha256": "47f130eabfcecab77b663c04ba93057853d3c4aaaeb46f459de75a439684db0d",
+      "pixels_sha256": "d9f3c8064105485f0821fb42ba0846faef768a4d1987c65cdb7dfdba1e4a5656"
+    },
+    {
+      "case": "2-9-9-mixed.lerc",
+      "blob_sha256": "943c7948eabf9b150196475886141d51e0497ebfc515c066e7472895e756f24a",
+      "pixels_sha256": "4bb678f8355496b1878ba799b753358dcbe5326df96db9dff5695a9f3e42e909"
+    },
+    {
+      "case": "2-9-9-quantized.lerc",
+      "blob_sha256": "339f496c180e7be5c4196d23da0c2dbb6b96ee483fa99300af1b99526293e782",
+      "pixels_sha256": "d6c94699672ef65155a9d3f103dd6273fb3c4b1c8c50ea22e90d9b4db245c5df"
+    },
+    {
+      "case": "3-17-19-mixed.lerc",
+      "blob_sha256": "ec45d7f2a9a734fd3e5e797d8aedc3625e1654cf410a21496da4c2ffab0af101",
+      "pixels_sha256": "2bf5c3f085b1dd805a7def6af75a0769c40c1f104ee6a2ec2666cbe32bd81a47"
+    },
+    {
+      "case": "3-17-19-quantized.lerc",
+      "blob_sha256": "d11307142a0708e3194f0f1cc1e8f317b744aaeafb14d3971130b59986f8a50b",
+      "pixels_sha256": "a6398ce1263357e2a2781a78b69262512d6bc309c6621fc1aba4b790554bb343"
+    },
+    {
+      "case": "3-8-8-mixed.lerc",
+      "blob_sha256": "87b6d76af6ca8182e6c6477b5dc9c12b96c80bec0839e218b66170be5f1d8d51",
+      "pixels_sha256": "d9f3c8064105485f0821fb42ba0846faef768a4d1987c65cdb7dfdba1e4a5656"
+    },
+    {
+      "case": "3-8-8-quantized.lerc",
+      "blob_sha256": "d3f0c70d639e9a432c5f63b568092d8569c2673d6ddbccb7cfd5609a557fb9c7",
+      "pixels_sha256": "d9f3c8064105485f0821fb42ba0846faef768a4d1987c65cdb7dfdba1e4a5656"
+    },
+    {
+      "case": "3-9-9-mixed.lerc",
+      "blob_sha256": "94a363909fdf6da42c955b02085911187c8934f3fd67a49058ce3729705a9c5c",
+      "pixels_sha256": "4bb678f8355496b1878ba799b753358dcbe5326df96db9dff5695a9f3e42e909"
+    },
+    {
+      "case": "3-9-9-quantized.lerc",
+      "blob_sha256": "11605c355b81a13745575b4dfbf2f75d435aa5d6ae5473764522ddfea7fc27ec",
+      "pixels_sha256": "d6c94699672ef65155a9d3f103dd6273fb3c4b1c8c50ea22e90d9b4db245c5df"
+    },
+    {
+      "case": "4-17-19-mixed.lerc",
+      "blob_sha256": "8d229df2249d32178a2a1c5bd6d509484dcafb1c9f03444b264eab02ab1b1c36",
+      "pixels_sha256": "35d3869327b1001a440749e2f87f3e1b0e4448c503e929fa967520a4d25c9a01"
+    },
+    {
+      "case": "4-17-19-quantized.lerc",
+      "blob_sha256": "96a4f7ec9852bfeffa386654a6f4cdd4dc304a2df5de179ec970f2783e764b2d",
+      "pixels_sha256": "2103d79aa9b955ae94cd769b264d343409c621594e0e7301e85ca6b18500445b"
+    },
+    {
+      "case": "4-8-8-mixed.lerc",
+      "blob_sha256": "8f34fb2e3a90c43574d3c4ea519d79fe43ae2c86e9fed07c270997dff7ec2054",
+      "pixels_sha256": "fea7b32778ecbdd7adee1941e98c89cf96bbc762f5f1beb0be24e36a456fbbc5"
+    },
+    {
+      "case": "4-8-8-quantized.lerc",
+      "blob_sha256": "e58b8e7129e0aca36ee586d00ab792d60328392bc96be061cd850718454d539d",
+      "pixels_sha256": "fea7b32778ecbdd7adee1941e98c89cf96bbc762f5f1beb0be24e36a456fbbc5"
+    },
+    {
+      "case": "4-9-9-mixed.lerc",
+      "blob_sha256": "28d1ea478ae36c1046042dfe04fb6c77ab53a894c275a7374fd1fdbb2e79b5c3",
+      "pixels_sha256": "f91b29f2e8291a065d448f6dfc9a9b32b5c09e5919d683947c338ba01a6c683b"
+    },
+    {
+      "case": "4-9-9-quantized.lerc",
+      "blob_sha256": "4a1c77618f2ba0b530589206dae208543d45906e6b46a5f23ed0c404ef00e698",
+      "pixels_sha256": "6108ef045f0891d4fca9e64afedb73bffdd9386af43c07142d288d107aac3d52"
+    },
+    {
+      "case": "5-17-19-mixed.lerc",
+      "blob_sha256": "13e9e0ec971ba358d3c52f4234736ebb1e3f9b2c390fb3d366a460fddfdac0a7",
+      "pixels_sha256": "35d3869327b1001a440749e2f87f3e1b0e4448c503e929fa967520a4d25c9a01"
+    },
+    {
+      "case": "5-17-19-quantized.lerc",
+      "blob_sha256": "ebf93076102b70e51ffa38f12e9003f6a56e2f72416e8a53c6be80435dab7530",
+      "pixels_sha256": "2103d79aa9b955ae94cd769b264d343409c621594e0e7301e85ca6b18500445b"
+    },
+    {
+      "case": "5-8-8-mixed.lerc",
+      "blob_sha256": "e34441924cc004d99737391f470c9725ab702fa1fc3a904652533e54676b2f74",
+      "pixels_sha256": "fea7b32778ecbdd7adee1941e98c89cf96bbc762f5f1beb0be24e36a456fbbc5"
+    },
+    {
+      "case": "5-8-8-quantized.lerc",
+      "blob_sha256": "08ca71e89d4e067b54c4491cf5f63f47f1cffb072c9ea22a219d6a99774a5352",
+      "pixels_sha256": "fea7b32778ecbdd7adee1941e98c89cf96bbc762f5f1beb0be24e36a456fbbc5"
+    },
+    {
+      "case": "5-9-9-mixed.lerc",
+      "blob_sha256": "cf3156376fb82a8c349e89b7caaa9042d9eaef754a3b098b7ef6e9e18aaeb559",
+      "pixels_sha256": "f91b29f2e8291a065d448f6dfc9a9b32b5c09e5919d683947c338ba01a6c683b"
+    },
+    {
+      "case": "5-9-9-quantized.lerc",
+      "blob_sha256": "9e356beaecd6c7f223b736988c200614f0f1365525d38d042887b5fa983737fb",
+      "pixels_sha256": "6108ef045f0891d4fca9e64afedb73bffdd9386af43c07142d288d107aac3d52"
+    },
+    {
+      "case": "6-17-19-mixed.lerc",
+      "blob_sha256": "10a737f12c0723b01932f4a079eaa5b462051598a7d9bad59b09d65208585c42",
+      "pixels_sha256": "fdbf87737c891653a7261a723ae0896067c6ed1e38cc160ce7c40fb6f12de1a6"
+    },
+    {
+      "case": "6-17-19-quantized.lerc",
+      "blob_sha256": "92d11cba92950fc818005724f527f71cb91284ca4a60e1e960adae8d0d19bb7e",
+      "pixels_sha256": "4fd6289857e90de475af43154fbf057e606cf798fa9a263da49987be8301d88b"
+    },
+    {
+      "case": "6-8-8-mixed.lerc",
+      "blob_sha256": "f63d12045b1ff17f57518a6e85437a06e3b7ad28e7f6a82bb00cc55584af597c",
+      "pixels_sha256": "ca82cbab025fc5ff9a3a3cfb74b6bd98cc0eea19bb24ebedcbf8d16bf15198b5"
+    },
+    {
+      "case": "6-8-8-quantized.lerc",
+      "blob_sha256": "f3ac3676b28d75fca29b49fba67b39cd784eb0fe0bef2e85ee1cefb46ff8fe6a",
+      "pixels_sha256": "21b9ca0f94efa26b229b2d90151c5d0296c3944dc3053a8a28e871d289d50519"
+    },
+    {
+      "case": "6-9-9-mixed.lerc",
+      "blob_sha256": "a8d8a33200e8fa41547d386f9a39292e13856df5cd38783f3ead846bfd321854",
+      "pixels_sha256": "2417c0125139c3ca17d754175b35625e549a41f208fa2298e8ac83785fe124cc"
+    },
+    {
+      "case": "6-9-9-quantized.lerc",
+      "blob_sha256": "f8100a3faa901b2093a1dab942c9838b3adb84e19dcd5b54b1cfd21185b27819",
+      "pixels_sha256": "bc0b324f0f162498870f48a7e9c51202d525df2a8b1e7b43fcd66c382887d74c"
+    },
+    {
+      "case": "7-17-19-mixed.lerc",
+      "blob_sha256": "f617fba9e2e23081ad359b69c13d16d07547bb4b9875f9e135d4302d5f8b54e1",
+      "pixels_sha256": "d8284004c18c8b238edb05f90941fd846520f8bb0b5f8d9d864f411b19c2b454"
+    },
+    {
+      "case": "7-17-19-quantized.lerc",
+      "blob_sha256": "f02d4d07ddeae5510fac15706bdc705c52a4230dc0e708eea2c2b32e09f30ad2",
+      "pixels_sha256": "f537b126b83c55bca862b2d39db0e1ea131f672cb352d6008ef2425b856cff6b"
+    },
+    {
+      "case": "7-8-8-mixed.lerc",
+      "blob_sha256": "bbd6d221f449e4ec5114544bee7ab984b8bcfb23fa005457586369f96d4abbd6",
+      "pixels_sha256": "5e87b0391883b34d29fd751eef1d4cc16f5273375bf6da798a30c44be9ec055b"
+    },
+    {
+      "case": "7-8-8-quantized.lerc",
+      "blob_sha256": "bcccd4cc6a02e27809a301a5d99321ab7b5b5981edbc1bfd9b923253269614b8",
+      "pixels_sha256": "42b018599b726a5aa3ec0c1e48fc217ee4eb90d0c6af2022f34b8a38b678b945"
+    },
+    {
+      "case": "7-9-9-mixed.lerc",
+      "blob_sha256": "4119be99705a4e79dd66ecd6e66d51fe712a6e2b8f5751b6a136a129346bf3c5",
+      "pixels_sha256": "5dcba2252dad03f45d566febc644f6d31989ca80f43a625d23e822455c1c9b82"
+    },
+    {
+      "case": "7-9-9-quantized.lerc",
+      "blob_sha256": "148fc77385b5a91ab063085fdd13464954bb870e765c5827d44027ccb8003ef2",
+      "pixels_sha256": "7fef7a9037c6c33775ead6aa125acc569febf0d29f27cff510433fcbcf7b88d3"
+    }
+  ]
+}

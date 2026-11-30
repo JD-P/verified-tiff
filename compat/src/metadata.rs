@@ -11,6 +11,7 @@ pub fn real(s:&[u8],at:usize,kind:u16,le:bool)->R<f64>{
 }
 impl Handle{
     pub fn put(&mut self,key:u16,kind:u16,count:usize,raw:&[u8])->R<()>{
+        self.lerc_workspace=None;self.lerc_buffers=None;
         let w=container::field_size(kind);
         if w==0||raw.len()!=product(count,w)?{return Err((INVALID,"field storage size"));}
         if self.directory_kind==0&&key==334{
@@ -82,7 +83,7 @@ pub unsafe extern "C" fn vt_custom_dir(p:*mut c_void,off:u64,kind:u32)->i32{
     guard(0,||{let h=handle(p)?;let (data,tags,next)=raw_metadata(&mut h.source,h.header,off,&h.limits,false)?;
         let (_,mut meta)=empty_metadata(&h.source.mem,h.header)?;meta.tags=tags;meta.off=off;meta.next=next;
         let converted=Buf::new(0,&h.source.mem)?;
-        h.converted=converted;h.meta=meta;h.data=data;h.page=u32::MAX;h.directory_kind=kind;h.stream=None;h.cache=None;h.rendered=None;Ok(1)})
+        h.converted=converted;h.meta=meta;h.data=data;h.page=u32::MAX;h.directory_kind=kind;h.stream=None;h.cache=None;h.lerc_workspace=None;h.lerc_buffers=None;h.rendered=None;Ok(1)})
 }
 #[no_mangle]
 pub unsafe extern "C" fn vt_mem_claim(p:*mut c_void,n:usize)->i32{guard(0,||{handle(p)?.source.mem.claim(n)?;Ok(1)})}

@@ -22,14 +22,14 @@ impl Position {
             else{Position {x:0,y:(self.y+t.h) as usize,d:0}}
         }
     }
-    fn current(self,h:Header) -> (r:block::Tile)
+    pub(super) fn current(self,h:Header) -> (r:block::Tile)
         requires self.valid(h),self.y<h.height,
         ensures r==self.tile(h),r.valid(h),
     {
         block::Tile {x:self.x,y:self.y,depth:self.d,w:if h.width-self.x<h.block{h.width-self.x}else{h.block},
             h:if h.height-self.y<h.block{h.height-self.y}else{h.block}}
     }
-    fn advance(self,h:Header) -> (r:Position)
+    pub(super) fn advance(self,h:Header) -> (r:Position)
         requires self.valid(h),self.y<h.height,
         ensures r==self.next(h),r.valid(h),
     {
@@ -40,7 +40,7 @@ impl Position {
     }
 }
 #[verifier::opaque]
-pub(super) closed spec fn tiles(s:Seq<u8>,h:Header,mask:Seq<u8>,max:Seq<u64>,p:Position,at:usize,out:Seq<u64>,fuel:nat) -> Option<block::ResultModel> decreases fuel {
+pub(super) open spec fn tiles(s:Seq<u8>,h:Header,mask:Seq<u8>,max:Seq<u64>,p:Position,at:usize,out:Seq<u64>,fuel:nat) -> Option<block::ResultModel> decreases fuel {
     if p.y==h.height{Some(block::ResultModel {at,data:out})}else if fuel==0{None}else{
         let t=p.tile(h);let m=block::mode(s,at,h,t);
         if m.is_none(){None}else{
@@ -63,6 +63,7 @@ pub(super) fn decode_tiles(s:&[u8],h:Header,valid:&[u8],maximum:&[u64;64],start:
         requires h.width*h.height<=usize::MAX/512,h.depth<=64;
     let all_valid=mask::all(valid,h.width*h.height);
     let mut q=crate::lerc_bits::Array {at:0,n:0,data:[0u32;256]};
+    let mut values=[0u64;256];
     let mut fuel=h.width*h.height*h.depth;let mut p=Position {x:0,y:0,d:0};let mut at=start;
     let ghost goal=tiles(s@,h,valid@,maximum@,p,start,out@,fuel as nat);
     loop
@@ -79,7 +80,7 @@ pub(super) fn decode_tiles(s:&[u8],h:Header,valid:&[u8],maximum:&[u64;64],start:
         if fuel==0{return Err(Error::Invalid);}
         let tile=p.current(h);let mode=block::read_mode(s,at,h,tile,&mut q)?;
         if mode.flag!=1{assert(q.data@.take(q.n as int) =~= Seq::<u32>::empty());}
-        at=block::reconstruct(s,h,tile,mode,&q,valid,maximum[p.d],all_valid,out)?;
+        at=block::reconstruct(s,h,tile,mode,&q,valid,maximum[p.d],all_valid,&mut values,out)?;
         p=p.advance(h);fuel=fuel-1;
     }
 }

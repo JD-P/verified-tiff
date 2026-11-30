@@ -1,0 +1,56 @@
+name: Verification
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      CARGO_BUILD_JOBS: '2'
+      VTIFF_VERUS_THREADS: '1'
+      VTIFF_REJECT_JOBS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install prerequisites
+        run: sudo apt-get update && sudo apt-get install -y build-essential curl pkg-config libssl-dev ripgrep
+      - uses: actions/cache@v4
+        with:
+          path: .tools
+          key: verification-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain-lock.json', 'Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Bootstrap pinned tools
+        run: python3 scripts/bootstrap.py
+      - name: Prove the current implementation
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        run: bash scripts/verify.sh --proof-only
+      - name: Full proof and mutation regressions
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: python3 scripts/verify-parallel.py --jobs 2 --proof-first
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            target/verification.json
+            target/verification-summary.json
+            target/false-contract.log
+            target/parallel-proof-gate.log
+            target/parallel-verification/*.log
+            target/parallel-verification/receipt.json
+            target/run-optimization-gates.json
+            target/reject-*.log

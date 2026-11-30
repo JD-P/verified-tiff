@@ -172,3 +172,17 @@ fn wide_rgb_packing() {
         for j in 0..192 {assert_eq!(got[j],input[j/3*4+j%3],"case {case} byte {j}");}
     }
 }
+
+#[test]
+fn checksum_sums_match_independent_weighted_reference() {
+    let mut state=0xf168ca209e7b1234u64;
+    for k in 0..100000 {
+        let a=std::array::from_fn(|j|{
+            state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            if k<256{(k+j*71) as u8}else{(state>>32) as u8}
+        });
+        let expected=(a.iter().map(|&v|u32::from(v)).sum(),a.iter().enumerate().map(|(i,&v)|(16-i) as u32*u32::from(v)).sum());
+        assert_eq!(adler16(a),expected);
+    }
+    assert_eq!(adler16([0;16]),(0,0));assert_eq!(adler16([255;16]),(4080,34680));
+}

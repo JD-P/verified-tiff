@@ -1,0 +1,90 @@
+{
+  "implementation": "Source hashes in verification-summary.json and validation.json",
+  "source": "release.json.gz",
+  "source_sha256": "735ae2b10e4a5386c04bc3180a4f2f7529e177e0671af8adaa5933074bd53594",
+  "count": 95,
+  "geomean_over_c": 1.0003930534837957,
+  "slower_than_c": 55,
+  "more_than_ten_percent_slower": 40,
+  "family_assignment": "First match: LERC, JPEG, fax, WebP, float/complex, LZW, Deflate, Zstd, other.",
+  "groups": [
+    {
+      "family": "Deflate",
+      "count": 14,
+      "geomean_over_c": 1.1024392117520425,
+      "slower_than_c": 12,
+      "more_than_ten_percent_slower": 6,
+      "overall_if_slower_cases_at_parity": 0.9797888773587997
+    },
+    {
+      "family": "Fax",
+      "count": 8,
+      "geomean_over_c": 0.8919142044217788,
+      "slower_than_c": 3,
+      "more_than_ten_percent_slower": 0,
+      "overall_if_slower_cases_at_parity": 0.9999219623398325
+    },
+    {
+      "family": "Float/complex predictors",
+      "count": 6,
+      "geomean_over_c": 1.550804983838272,
+      "slower_than_c": 6,
+      "more_than_ten_percent_slower": 6,
+      "overall_if_slower_cases_at_parity": 0.9730507160994912
+    },
+    {
+      "family": "JPEG",
+      "count": 4,
+      "geomean_over_c": 2.092799968763906,
+      "slower_than_c": 4,
+      "more_than_ten_percent_slower": 4,
+      "overall_if_slower_cases_at_parity": 0.9697646349448803
+    },
+    {
+      "family": "LERC",
+      "count": 7,
+      "geomean_over_c": 0.8649941615073764,
+      "slower_than_c": 2,
+      "more_than_ten_percent_slower": 0,
+      "overall_if_slower_cases_at_parity": 0.9997563760326332
+    },
+    {
+      "family": "LZW",
+      "count": 15,
+      "geomean_over_c": 1.3088667619175471,
+      "slower_than_c": 9,
+      "more_than_ten_percent_slower": 9,
+      "overall_if_slower_cases_at_parity": 0.9445928152017952
+    },
+    {
+      "family": "Other",
+      "count": 10,
+      "geomean_over_c": 0.4297330603449253,
+      "slower_than_c": 5,
+      "more_than_ten_percent_slower": 5,
+      "overall_if_slower_cases_at_parity": 0.9812784952952389
+    },
+    {
+      "family": "WebP",
+      "count": 24,
+      "geomean_over_c": 0.8570623203128112,
+      "slower_than_c": 8,
+      "more_than_ten_percent_slower": 4,
+      "overall_if_slower_cases_at_parity": 0.9862539788169495
+    },
+    {
+      "family": "Zstd",
+      "count": 7,
+      "geomean_over_c": 1.5629422342000172,
+      "slower_than_c": 6,
+      "more_than_ten_percent_slower": 6,
+      "overall_if_slower_cases_at_parity": 0.9658184893817106
+    }
+  ],
+  "counterfactual_note": "Replace only ratios above one in the selected families with one. Equal-weight benchmark calculation, not an application speedup prediction.",
+  "counterfactuals": {
+    "JPEG": 0.9697646349448803,
+    "LZW": 0.9445928152017952,
+    "JPEG_LZW_and_predictors": 0.8906460005097705
+  }
+}

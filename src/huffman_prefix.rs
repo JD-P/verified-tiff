@@ -162,6 +162,64 @@ pub(super) fn build(counts:&[usize;16], offsets:&[usize;16], symbols:&[u16], Gho
     table
 }
 
+pub(super) fn build_four(counts:&[usize;16], offsets:&[usize;16], symbols:&[u16], Ghost(h):Ghost<HModel>) -> (cache:[u16;256])
+    requires ordered(h,counts@,offsets@,symbols@),
+    ensures valid(h,cache@,symbols.len() as int),
+{
+    let mut cache=[0u16;256];
+    let mut w=0usize;
+    while w<16
+        invariant ordered(h,counts@,offsets@,symbols@), w<=16, valid(h,cache@,symbols.len() as int),
+            forall|j:int|0<=j<256 ==> cache@[j]/4096<=4,
+        decreases 16-w,
+    {
+        let mut n=1usize;
+        let mut code=0usize;
+        let mut first=0usize;
+        while n<=4
+            invariant ordered(h,counts@,offsets@,symbols@),1<=n<=5,w<256,code<pow(n as int-1),first<=8192*(pow(n as int-1)-1),
+                valid(h,cache@,symbols.len() as int),
+                forall|j:int|0<=j<256 ==> cache@[j]/4096<=4,
+                short_symbol(h,w as int,1,0,0)==short_symbol(h,w as int,n as nat,code as int,first as int),
+            decreases 5-n,
+        {
+            reveal_with_fuel(short_symbol,1);
+            let bit=(w>>(n-1))&1;
+            proof {
+                crate::jpeg_bits::shift_power(w,(n-1) as usize);
+                assert(bit==(w>>((n-1) as usize))%2) by(bit_vector) requires bit==(w>>((n-1) as usize))&1;
+                pow_bound(n as int);
+            }
+            let candidate=2*code+bit;
+            let count=counts[n];
+            assert(offsets@[n as int] as int+count <= symbols.len());
+            if candidate>=first && candidate-first<count {
+                let rank=candidate-first;
+                let found=symbols[offsets[n]+rank] as usize;
+                let entry=n*4096+found;
+                proof {vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(entry as int,4096,n as int,found as int);}
+                cache[w]=entry as u16;
+                break;
+            }
+            code=candidate;
+            first=2*(first+count);
+            n+=1;
+        }
+        w+=1;
+    }
+    let mut i=16usize;
+    while i<256
+        invariant 16<=i<=256,valid(h,cache@,symbols.len() as int),
+            forall|j:int|0<=j<256 ==> cache@[j]/4096<=4,
+        decreases 256-i,
+    {
+        let j=i%16;let entry=cache[j];
+        if entry!=0{proof{short_same_low(h,i,j,1,0,0);}}
+        cache[i]=entry;i+=1;
+    }
+    cache
+}
+
 pub(super) proof fn short_matches(s:Seq<u8>,at:usize,skip:usize,end:usize,h:HModel,w:usize,n:nat,code:int,first:int)
     requires at as int+3<=end<=s.len(),skip<8,w<256,1<=n<=9,
         w as u32==crate::bit_window::extract(crate::bit_window::word(s[at as int],s[at as int+1],s[at as int+2],false),skip as u32,16,false)&255,
@@ -180,6 +238,38 @@ pub(super) proof fn short_matches(s:Seq<u8>,at:usize,skip:usize,end:usize,h:HMod
         assert(((w as u32>>shift)&1) as usize==(w>>(shift as usize))%2) by(bit_vector) requires w<256,shift<8;
         reveal_with_fuel(symbol,1);let c=2*code+(w as int/pow(n as int-1))%2;let count=h.counts[n as int] as int;
         if !(first<=c<first+count){short_matches(s,at,skip,end,h,w,n+1,c,2*(first+count));}
+    }
+}
+
+pub(super) proof fn short_depth(h:HModel,w:int,n:nat,code:int,first:int)
+    requires 1<=n<=9,
+    ensures short_symbol(h,w,n,code,first).is_some() ==> n<=short_symbol(h,w,n,code,first).unwrap().1<=8,
+    decreases 9-n,
+{
+    reveal_with_fuel(short_symbol,1);
+    if n<=8{
+        let c=2*code+(w/pow(n as int-1))%2;let count=h.counts[n as int] as int;
+        if !(first<=c<first+count){short_depth(h,w,n+1,c,2*(first+count));}
+    }
+}
+pub(super) proof fn short_same_low(h:HModel,w:usize,v:usize,n:nat,code:int,first:int)
+    requires w<256,v<256,w%16==v%16,1<=n<=5,
+        short_symbol(h,v as int,n,code,first).is_some(),
+        short_symbol(h,v as int,n,code,first).unwrap().1<=4,
+    ensures short_symbol(h,w as int,n,code,first)==short_symbol(h,v as int,n,code,first),
+    decreases 5-n,
+{
+    short_depth(h,v as int,n,code,first);
+    if n<=4{
+        crate::jpeg_bits::shift_power(w,(n-1) as usize);
+        crate::jpeg_bits::shift_power(v,(n-1) as usize);
+        let shift=(n-1) as usize;
+        assert((w>>shift)%2==(v>>shift)%2) by(bit_vector)
+            requires w<256,v<256,w%16==v%16,shift<4;
+        assert((w as int/pow(n as int-1))%2==(v as int/pow(n as int-1))%2);
+        reveal_with_fuel(short_symbol,1);
+        let c=2*code+(v as int/pow(n as int-1))%2;let count=h.counts[n as int] as int;
+        if !(first<=c<first+count){short_same_low(h,w,v,n+1,c,2*(first+count));}
     }
 }
 

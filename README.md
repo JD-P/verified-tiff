@@ -8,12 +8,17 @@ This is an attempt at a formally verified replacement library for
 [libtiff](https://en.wikipedia.org/wiki/LibTIFF) written in
 [Rust](https://rust-lang.org/) and [Verus](https://www.cs.cmu.edu/~csd-phd-blog/2023/rust-verification-with-verus/).
 
-Eighteen targeted WebP public reads now take a geometric mean of 0.764× C
-libtiff time on the measured x86-64 host, a 3.90× speedup over the rebuilt
-previous release. The slowest target is within 2.2% of C. Across all 95 public
-decode workloads, the geometric mean falls from 1.70× to 1.25× C time.
-An independent twelve-pair check puts every target at parity or faster.
-[Timings, invariants, trust boundary and validation](docs/webp-parity.md)
+The LERC/fax performance pass reduces the geometric mean across 95 public
+reader workloads from 1.26× to 1.00× C libtiff time on the measured x86-64
+host. All 116 benchmark outputs match the rebuilt baseline byte for byte,
+including JPEG. Work budgets, allocation limits and scalar fallbacks remain.
+[Timings, invariants, trust boundary and validation](docs/lerc-fax-parity.md) ·
+[Remaining performance gaps](docs/remaining-performance.md)
+
+In the preceding WebP pass, eighteen targeted public reads took a geometric
+mean of 0.764× C time, a 3.90× speedup over its baseline. Across 95 decode
+workloads, that pass reduced the ratio from 1.70× to 1.25×.
+[WebP measurements and proofs](docs/webp-parity.md)
 
 On a 4,096 × 4,096 single-strip image, the first Deflate scanline now takes
 0.033 ms including open and close, down from 9.315 ms. C libtiff took 0.035 ms.
@@ -87,9 +92,17 @@ and verify its standard library:
 python3 scripts/bootstrap.py --verus-from-source
 source scripts/env.sh
 "$VERUS" --version
-# Full decoder proof and existing negative gates:
-bash scripts/verify.sh
+# Whole decoder proof for routine changes:
+bash scripts/verify.sh --proof-only
 ```
+
+The [verification workflow](.github/workflows/verification.yml) runs the core
+proof on pushes and pull requests. The full mutation/negative suite runs
+nightly at 03:17 UTC and on manual dispatch. Mutations check that deliberately
+broken implementations are rejected; they are specification regression tests,
+and do not need to finish before pushing a change whose proof and relevant
+runtime tests pass. Run `bash scripts/verify.sh` for the full suite locally
+when working on specifications or rejection checks.
 
 An ordinary Cargo build does not run the proofs. Native Verus uses the same
 pinned source, Rust and Z3 versions as the x86-64 verification tooling.

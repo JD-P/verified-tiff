@@ -21,7 +21,7 @@ pub(super) open spec fn validity(s:Seq<u8>,h:Header,old:Seq<u8>,reuse:bool) -> O
         if count(v.unwrap(),(h.width as int*h.height) as nat)!=h.valid{None}else{v}
     }
 }
-proof fn count_uniform(s:Seq<u8>,n:nat,b:bool)
+pub(super) proof fn count_uniform(s:Seq<u8>,n:nat,b:bool)
     requires forall|p:int|0<=p<n ==> mask::valid(s,p)==b,
     ensures count(s,n)==if b{n as int}else{0int},
     decreases n,

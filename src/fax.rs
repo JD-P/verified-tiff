@@ -18,7 +18,7 @@ pub(super) open spec fn pixel(ends:Seq<u32>,x:int,n:nat) -> u8 decreases n {
         else {pixel(ends,x,(n-1) as nat)}
     }
 }
-proof fn pixel_interval(ends:Seq<u32>,x:int,j:nat,n:nat)
+pub(super) proof fn pixel_interval(ends:Seq<u32>,x:int,j:nat,n:nat)
     requires j<n<=ends.len(),0<=x<ends[j as int],
         j==0 || ends[j as int-1]<=x,
         forall|a:int,b:int| 0<=a<=b<ends.len() ==> #[trigger] ends[a]<=#[trigger] ends[b],

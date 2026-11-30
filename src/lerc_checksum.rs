@@ -15,8 +15,8 @@ pub(super) closed spec fn checksum(s:Seq<u8>,start:usize) -> u32 {
 }
 // Positive one's-complement sums use 65535 as their zero residue.
 proof fn fold_residue(v:int)
-    requires 0<v<=1048575,
-    ensures 0<fold(v)<=65550,fold(v)%65535==v%65535,
+    requires 0<v<=4294967295,
+    ensures 0<fold(v)<=131070,fold(v)%65535==v%65535,
         v<=131070 ==> fold(v)<=65535,
 {
     quotient_remainder(v,65536);
@@ -26,7 +26,7 @@ proof fn fold_residue(v:int)
 }
 #[inline(always)]
 fn reduce(v:u32) -> (r:u32)
-    requires 0<v<=1048575,
+    requires 0<v<=4294967295,
     ensures 1<=r<=65535,r as int%65535==v as int%65535,
 {
     let a=v%65536+v/65536;
@@ -55,7 +55,8 @@ proof fn next_word(s:Seq<u8>,start:int,i:nat,raw:int,total:int)
     reveal_with_fuel(state,1);
 }
 proof fn four_words(s:Seq<u8>,start:int,i:nat,a:int,b:int)
-    requires 0<=start,start+2*i+8<=s.len(),state(s,start,i)==(a,b),1<=a<=65535,1<=b<=65535,
+    requires 0<=start,start+2*i+8<=s.len(),1<=state(s,start,i).0<=65535,1<=state(s,start,i).1<=65535,
+        state(s,start,i).0%65535==a%65535,state(s,start,i).1%65535==b%65535,
     ensures ({
         let x=word(s,start+2*i);let y=word(s,start+2*i+2);
         let z=word(s,start+2*i+4);let t=word(s,start+2*i+6);
@@ -72,6 +73,41 @@ proof fn four_words(s:Seq<u8>,start:int,i:nat,a:int,b:int)
     next_word(s,start,i+3,a+x+y+z,b+3*a+3*x+2*y+z);
 }
 
+#[inline(always)]
+fn burst(s:&[u8],start:usize,begin:usize,n:usize,a0:u32,b0:u32) -> (r:(u32,u32))
+    requires start as int+2*(begin as int+n)<=s.len(),n<=352,n%4==0,1<=a0<=65535,1<=b0<=65535,
+        state(s@,start as int,begin as nat)==(a0 as int,b0 as int),
+    ensures 1<=r.0<=65535,1<=r.1<=65535,state(s@,start as int,(begin+n) as nat)==(r.0 as int,r.1 as int),
+{
+    let mut j=0usize;let mut a=a0;let mut b=b0;
+    while j<n
+        invariant j<=n<=352,j%4==0,n%4==0,start as int+2*(begin as int+n)<=s.len(),
+            1<=a<=65535*(1+j),1<=b,2*b as int<=65535*(2+j*(j+3)),
+            1<=state(s@,start as int,(begin+j) as nat).0<=65535,1<=state(s@,start as int,(begin+j) as nat).1<=65535,
+            state(s@,start as int,(begin+j) as nat).0%65535==a as int%65535,
+            state(s@,start as int,(begin+j) as nat).1%65535==b as int%65535,
+        decreases n-j,
+    {
+        assert(j+4<=n);
+        let p=start+2*(begin+j);let bytes=&s[p..p+8];
+        let x=read_pair(bytes,0);let y=read_pair(bytes,2);let z=read_pair(bytes,4);let t=read_pair(bytes,6);
+        assert(x as int==word(s@,p as int) && y as int==word(s@,p as int+2) && z as int==word(s@,p as int+4) && t as int==word(s@,p as int+6));
+        proof {four_words(s@,start as int,(begin+j) as nat,a as int,b as int);}
+        assert(a as int+x+y+z+t<=65535*(1+j+4)) by(nonlinear_arith)
+            requires a<=65535*(1+j),x<=65535,y<=65535,z<=65535,t<=65535;
+        assert(2*(b as int+4*a+4*x+3*y+2*z+t)<=65535*(2+(j+4)*(j+7))) by(nonlinear_arith)
+            requires 2*b as int<=65535*(2+j*(j+3)),a<=65535*(1+j),x<=65535,y<=65535,z<=65535,t<=65535;
+        assert(b as int+4*a+4*x+3*y+2*z+t<=4294967295) by(nonlinear_arith)
+            requires 2*(b as int+4*a+4*x+3*y+2*z+t)<=65535*(2+(j+4)*(j+7)),0<=j<=348;
+        let next=a+x+y+z+t;
+        b=b+4*a+4*x+3*y+2*z+t;
+        a=next;j+=4;
+    }
+    let aa=reduce(a);let bb=reduce(b);
+    assert(state(s@,start as int,(begin+n) as nat)==(aa as int,bb as int));
+    (aa,bb)
+}
+
 pub(super) fn compute(s:&[u8],start:usize) -> (r:u32)
     requires start<=s.len(),s.len()<usize::MAX,
     ensures r==checksum(s@,start),
@@ -83,12 +119,9 @@ pub(super) fn compute(s:&[u8],start:usize) -> (r:u32)
             1<=a<=65535,1<=b<=65535,state(s@,start as int,i as nat)==(a as int,b as int),
         decreases count-i,
     {
-        let p=start+2*i;
-        let x=read_pair(s,p);let y=read_pair(s,p+2);let z=read_pair(s,p+4);let t=read_pair(s,p+6);
-        proof {four_words(s@,start as int,i as nat,a as int,b as int);}
-        let next=reduce(a+x+y+z+t);
-        b=reduce(b+4*a+4*x+3*y+2*z+t);
-        a=next;i=i+4;
+        let available=(s.len()-start)/2-i;
+        let n=if available<352{available/4*4}else{352};
+        let (aa,bb)=burst(s,start,i,n,a,b);a=aa;b=bb;i+=n;
     }
     while i<count
         invariant start<=s.len(),s.len()<usize::MAX,count==(s.len()-start+1)/2,i<=count,

@@ -1,4 +1,17 @@
-# Current run optimization comparison
+# Current LERC/fax comparison
+
+The seven LERC and eight fax public reads are documented in
+[lerc-fax-parity.md](../docs/lerc-fax-parity.md). Rebuild baseline
+`d4395c5d6ddaf8dd97f468592e9ef72ea4e453ee` and the final reader separately.
+After the proof and runtime gates, use `lerc-fax-parity.py` for nine shuffled
+200 ms rounds, `lerc-fax-pairs.py` for twelve balanced adjacent 300 ms pairs,
+and `full-image-gap.py --all` for the complete 116-workload comparison.
+The report keeps the 95 main decode operations separate from metadata,
+first-row and strip-layout diagnostics. Every before/after byte must match,
+including JPEG. The linked instructions and evidence retain the exact commands,
+library hashes, sample orders and all measurements.
+
+# Previous run optimization comparison
 
 See [run-optimization.md](../docs/run-optimization.md). After the current full
 proof and runtime gates, prepare the trusted local baseline and independent

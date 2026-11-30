@@ -1,5 +1,67 @@
 # Remaining reader performance gaps
 
+After the [LERC/fax pass](lerc-fax-parity.md), the geometric mean across the
+**95 main decode workloads is 1.000× C time**, down from **1.255×** in the
+freshly rebuilt baseline. The 15 targets average **0.879× C** in this full run;
+the remaining 80 average **1.025× C**. These are equal-weight workload ratios,
+not a claim that every operation or application runs at C speed.
+
+C has the lower median on **55 workloads**, and **40 exceed C time by
+more than 10%**. Three apparent before/after regressions above 10% were checked
+in twelve balanced adjacent pairs; their changes were +2.1% (gray LZW scan),
+−0.8% (gray native) and −1.4% (RGB native). Complete outputs of all 116 cases,
+including JPEG, match the rebuilt baseline byte for byte.
+
+## Current measurements
+
+These are the frozen seven-round medians in milliseconds, including a fresh
+handle and the complete public operation. The reference is libtiff 4.7.1 with
+scalar JPEG and enabled WebP SIMD, as in the preceding comparisons.
+
+| Workload | Operation | Ours ms | C ms | Ours/C |
+| --- | --- | ---: | ---: | ---: |
+| webp-lossy-texture | rgba | 82.715 | 52.712 | 1.569× |
+| jpeg-texture | native | 56.506 | 29.058 | 1.945× |
+| jpeg-texture | rgba | 57.429 | 31.287 | 1.836× |
+| webp-lossy-texture | native | 75.590 | 53.453 | 1.414× |
+| complex64-lzw | scan | 26.973 | 13.602 | 1.983× |
+| large-strip-lzw | crop | 26.051 | 13.403 | 1.944× |
+| float32-deflate-p3 | native | 19.570 | 9.253 | 2.115× |
+
+Textured JPEG and VP8 still have the largest absolute full-image gaps.
+Earlier profiles suggest entropy/coefficient decoding, streaming LZW phrase
+handling, and predictor accumulation/unshuffle as useful next targets. Those
+profiles describe the preceding implementation and are preserved below; they
+are not fresh CPU profiles of this release. The gaps do not establish a
+necessary cost of verification or of the retained security invariants.
+
+| Family | Workloads | Ours/C geometric mean |
+| --- | ---: | ---: |
+| JPEG | 4 | 2.093× |
+| Zstd | 7 | 1.563× |
+| Float/complex predictors | 6 | 1.551× |
+| LZW | 15 | 1.309× |
+| Deflate | 14 | 1.102× |
+| Fax | 8 | 0.892× |
+| LERC | 7 | 0.865× |
+| WebP | 24 | 0.857× |
+| Other | 10 | 0.430× |
+
+Bringing only the slower JPEG cases to C time would move the aggregate to
+**0.970×**; doing that for LZW would move it to **0.945×**. These calculations
+hold all other measurements fixed and retain cases already faster than C.
+
+[All 95 ranked workloads](evidence/lerc-fax-parity/ranked.csv) ·
+[Calculated family summary](evidence/lerc-fax-parity/remaining-summary.json) ·
+[All 116 measurements](evidence/lerc-fax-parity/workloads.csv) ·
+[Raw samples and hashes](evidence/lerc-fax-parity/release.json.gz)
+
+## Historical profiles before this pass
+
+Everything below describes the preceding WebP release. In particular, the
+LERC/fax timings, percentages and counterfactual are historical; use the
+current measurements above for the result of this optimization.
+
 At implementation commit `8335bf458bdb740d08266ae8a2eb901099714341`, the
 geometric mean across the **95 main decode workloads is 1.249× C time**.
 Verified has the higher median on 64 workloads; 60 exceed C by more than 10%.
@@ -12,7 +74,7 @@ the latest optimization. The longer before/after
 [regression rechecks](evidence/webp-parity/regressions-recheck.json) reproduce
 none of the apparent main-workload slowdowns above 10%.
 
-## Where the remaining time goes
+### Where the remaining time goes
 
 Times below are the frozen seven-round release medians, in milliseconds,
 including a fresh handle and the complete public API operation. The CPU shares
@@ -20,7 +82,7 @@ come from fresh samples of the same implementation library on 2026-11-30.
 Each share is a percentage of that implementation's own sampled CPU time;
 it does not directly measure the excess over C.
 
-| Workload / output | Verified ms | C ms | Verified/C | Current verified hotspot |
+| Workload / output | Verified ms | C ms | Verified/C | Profiled baseline hotspot |
 | --- | ---: | ---: | ---: | --- |
 | Original single-strip LZW / native | 7.621 | 1.439 | 5.29× | 92.6% in streaming decode, including inlined dictionary/phrase work |
 | LERC uint16 tiles / native | 14.654 | 3.424 | 4.28× | 68.9% in tile/sample reconstruction; 6.9% in packed integer unpacking |
@@ -77,7 +139,7 @@ require the measured slowdown. Work limits, allocation limits, exact output
 and failure-atomic publication remain constraints on the next optimization.
 Flat profiles alone cannot establish how close every path can get to C.
 
-## Which work would move the aggregate
+### Which work would move the aggregate
 
 Families are disjoint; float/complex predictors take precedence over their
 compression codec. Geometric means give each workload equal weight.
@@ -102,7 +164,7 @@ predictions of an application's latency. LERC/fax are the next targets for the
 aggregate; textured JPEG/WebP offer the largest absolute full-image savings.
 [Calculated summary](evidence/remaining-performance/summary.json)
 
-## Evidence and limits
+### Evidence and limits
 
 The timings are taken unchanged from
 [the full release run](evidence/webp-parity/release.json.gz): seven shuffled

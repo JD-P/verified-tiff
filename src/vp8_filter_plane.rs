@@ -218,6 +218,7 @@ fn filter_range(p:&mut[u8],w:usize,h:usize,x:usize,y:usize,n:usize,chroma:bool,f
 
 #[inline(always)]
 #[verifier::loop_isolation(false)]
+#[verifier::spinoff_prover]
 pub(super) fn filter(p:&mut[u8],w:usize,h:usize,x:usize,y:usize,n:usize,chroma:bool,f:Filter,batched:bool)
     requires ed::geometry(old(p)@,w,h,x,y,n),n==8 || n==16,x%n==0,y%n==0,f.limit<=189,
     ensures final(p).len()==old(p).len(),final(p)@==finish(old(p)@,w,x,y,n,chroma,f,0,(2*(n/4)*n) as nat),

@@ -15,12 +15,21 @@ Use the pinned versions in `toolchain-lock.json`, `Cargo.lock`, and
 `rust-toolchain.toml`. Bootstrap with `python3 scripts/bootstrap.py`, then:
 
 ```bash
-bash scripts/verify.sh
+bash scripts/verify.sh --proof-only
 python3 scripts/upstream.py
 bash scripts/test.sh
 bash scripts/test-compat.sh
 bash scripts/fuzz-smoke.sh 20000
 ```
+
+Current verification policy (user direction, 2026-11-30): the full mutation and
+negative-check suite belongs in nightly CI and manual workflow dispatch. It is
+not a prerequisite for pushing a change after its whole-crate proof and relevant
+runtime checks pass. Preserve the gates listed below, but interpret historical
+instructions to run every negative gate as nightly-suite requirements. Use
+`bash scripts/verify.sh --proof-only` for routine proof validation, and
+`bash scripts/verify.sh` for a complete local proof/mutation run. Record partial
+mutation runs honestly; never label solver-limit failures as semantic rejections.
 
 Formal contracts are part of the implementation. Verify the entire crate;
 ordinary Cargo compilation does not run proofs. Never add `assume`, `admit`,
@@ -245,9 +254,12 @@ full-crate verification and exact previous/new outputs before claiming gains.
 
 
 Hardware floating point is explicitly authorized by the user (2026-10-15).
-Read docs/native-float.md. Five scalar operations in trusted-float/src/lib.rs
+Read docs/native-float.md. Nine numerical operations and a platform capability in trusted-float/src/lib.rs
 are trusted; all decoder dispatch, acceptance, bounds and output contracts
 remain verified. Preserve the exact bit models and exceptional-value fallback.
+Hardware operations require the opaque capability; generic x87 builds must use
+the verified integer implementation. Preserve the SSE2 batch's portable fallback
+and distinguish actual no-SSE2, SSE2-without-AVX2 and AArch64 execution evidence.
 Never describe the primitive bodies as verified or claim --no-cheating: that
 flag rejects imported trusted contracts too. Run the source audit with its
 reviewed trusted-float/audit.json, full-crate verification, all prior negative
@@ -331,3 +343,22 @@ availability; SSSE3 and AVX2 are optional and runtime guarded. Keep actual
 Pentium III, SSE2-without-AVX2 Core 2, AArch64 and forced-scalar checks distinct.
 Record fresh whole-crate verification and all negative gates at rlimit 100,
 both C suites/sanitizers and exact all-workload outputs including JPEG.
+
+The LERC/fax parity work is documented in docs/lerc-fax-parity.md. Preserve
+packed-byte refinement to the original word raster, all micro-block modes,
+strict Fletcher and stream endings, native padding and suffix frames, and
+unchanged conservative fees. Typed output and wrapper scratch remain private
+and tracked; optional retained buffers total at most 2 MiB. Zeroed words have
+an explicit initialization precondition. Small fax endpoints retry the original
+full representation once. Short-leaf batches and eight vertical-zero modes
+refine ordinary run steps and charge every original unit. The SIMD boundary now
+has 30 numerical operations plus availability: adler16 adds fixed byte sums,
+with a core proof of the original checksum recurrence and scalar fallback.
+Keep all 146 run gates and earlier gates, actual portable execution, independent
+Esri and C matrices, both C suites/sanitizers and exact 116-workload outputs.
+
+Deflate shares the canonical interval lookup with VP8L. Preserve its exact
+Huffman rank, cursor and acceptance contracts, compact offsets, padded alphabet
+preconditions, and the four-bit header cache refinement. Short physical tails
+retain the original bitwise reader. Include deflate_lookup.rs and its independent
+zlib fixture in ordinary, forced-scalar and actual portable execution checks.
