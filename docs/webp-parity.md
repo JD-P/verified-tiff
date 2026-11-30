@@ -40,6 +40,10 @@ The benchmark retains its existing raised limits: 16 GiB input, 1 GiB output,
 and one trillion abstract work units per read, admitting the complete corpus.
 The library's default limits are unchanged.
 
+The [remaining performance report](remaining-performance.md) ranks the current
+gaps across all 95 main operations and records fresh profiles of LERC, fax,
+JPEG, textured WebP, LZW, Predictor 3 and Zstd.
+
 ## Removing repeated work
 
 VP8 updates its arithmetic reader and coefficient output in place. Its cache

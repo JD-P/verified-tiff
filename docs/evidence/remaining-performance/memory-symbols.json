@@ -1,0 +1,399 @@
+{
+  "method": "Resolve glibc IFUNC samples using this host's selected entry points and FDEs.\n\nOnly a sample inside the selected function's unwind extent is attributed.\nmemcpy and memmove share an implementation here and cannot be distinguished.\nThis supplements, rather than modifies, the original flat CPU profiles.\n",
+  "libc_path": "/lib/x86_64-linux-gnu/libc.so.6",
+  "libc_sha256": "9792e3cbb541c8f44c7acf5f14f4022ea62998ecc787d326bed4d8b6547dfd92",
+  "extents": [
+    {
+      "names": [
+        "memcpy",
+        "memmove"
+      ],
+      "entry": 1517504,
+      "start": 1517504,
+      "end": 1519483
+    },
+    {
+      "names": [
+        "memset"
+      ],
+      "entry": 1520256,
+      "start": 1520256,
+      "end": 1520643
+    },
+    {
+      "names": [
+        "bzero"
+      ],
+      "entry": 680432,
+      "start": 680432,
+      "end": 680442
+    },
+    {
+      "names": [
+        "memcmp"
+      ],
+      "entry": 1516032,
+      "start": 1516032,
+      "end": 1516798
+    },
+    {
+      "names": [
+        "strlen"
+      ],
+      "entry": 1529920,
+      "start": 1529920,
+      "end": 1530269
+    }
+  ],
+  "records": [
+    {
+      "name": "lerc-uint16-tiled",
+      "mode": "native",
+      "engine": "after",
+      "samples": 995,
+      "libc_samples": 146,
+      "functions": [
+        {
+          "function": "memset",
+          "samples": 91,
+          "percent": 9.14572864321608
+        },
+        {
+          "function": "other libc",
+          "samples": 44,
+          "percent": 4.422110552763819
+        },
+        {
+          "function": "memcpy/memmove",
+          "samples": 11,
+          "percent": 1.1055276381909547
+        }
+      ]
+    },
+    {
+      "name": "lerc-uint16-tiled",
+      "mode": "native",
+      "engine": "reference",
+      "samples": 1101,
+      "libc_samples": 64,
+      "functions": [
+        {
+          "function": "memcpy/memmove",
+          "samples": 55,
+          "percent": 4.995458673932788
+        },
+        {
+          "function": "other libc",
+          "samples": 6,
+          "percent": 0.5449591280653951
+        },
+        {
+          "function": "memset",
+          "samples": 3,
+          "percent": 0.2724795640326976
+        }
+      ]
+    },
+    {
+      "name": "jpeg-texture",
+      "mode": "native",
+      "engine": "after",
+      "samples": 661,
+      "libc_samples": 67,
+      "functions": [
+        {
+          "function": "memset",
+          "samples": 37,
+          "percent": 5.597579425113464
+        },
+        {
+          "function": "memcpy/memmove",
+          "samples": 26,
+          "percent": 3.933434190620272
+        },
+        {
+          "function": "other libc",
+          "samples": 4,
+          "percent": 0.6051437216338881
+        }
+      ]
+    },
+    {
+      "name": "jpeg-texture",
+      "mode": "native",
+      "engine": "reference",
+      "samples": 641,
+      "libc_samples": 6,
+      "functions": [
+        {
+          "function": "memset",
+          "samples": 3,
+          "percent": 0.46801872074882994
+        },
+        {
+          "function": "memcpy/memmove",
+          "samples": 3,
+          "percent": 0.46801872074882994
+        }
+      ]
+    },
+    {
+      "name": "webp-lossy-texture",
+      "mode": "native",
+      "engine": "after",
+      "samples": 1062,
+      "libc_samples": 8,
+      "functions": [
+        {
+          "function": "memcpy/memmove",
+          "samples": 6,
+          "percent": 0.5649717514124294
+        },
+        {
+          "function": "memset",
+          "samples": 1,
+          "percent": 0.09416195856873823
+        },
+        {
+          "function": "other libc",
+          "samples": 1,
+          "percent": 0.09416195856873823
+        }
+      ]
+    },
+    {
+      "name": "webp-lossy-texture",
+      "mode": "native",
+      "engine": "reference",
+      "samples": 1247,
+      "libc_samples": 4,
+      "functions": [
+        {
+          "function": "other libc",
+          "samples": 2,
+          "percent": 0.16038492381716118
+        },
+        {
+          "function": "memcpy/memmove",
+          "samples": 2,
+          "percent": 0.16038492381716118
+        }
+      ]
+    },
+    {
+      "name": "original-lzw-single-strip.tiff",
+      "mode": "native",
+      "engine": "after",
+      "samples": 1013,
+      "libc_samples": 73,
+      "functions": [
+        {
+          "function": "memcpy/memmove",
+          "samples": 55,
+          "percent": 5.429417571569595
+        },
+        {
+          "function": "memset",
+          "samples": 17,
+          "percent": 1.6781836130306023
+        },
+        {
+          "function": "other libc",
+          "samples": 1,
+          "percent": 0.09871668311944719
+        }
+      ]
+    },
+    {
+      "name": "original-lzw-single-strip.tiff",
+      "mode": "native",
+      "engine": "reference",
+      "samples": 914,
+      "libc_samples": 75,
+      "functions": [
+        {
+          "function": "memset",
+          "samples": 40,
+          "percent": 4.3763676148796495
+        },
+        {
+          "function": "other libc",
+          "samples": 34,
+          "percent": 3.719912472647702
+        },
+        {
+          "function": "memcpy/memmove",
+          "samples": 1,
+          "percent": 0.10940919037199125
+        }
+      ]
+    },
+    {
+      "name": "original-testfax4.tiff",
+      "mode": "rgba",
+      "engine": "after",
+      "samples": 704,
+      "libc_samples": 279,
+      "functions": [
+        {
+          "function": "memcpy/memmove",
+          "samples": 140,
+          "percent": 19.886363636363637
+        },
+        {
+          "function": "memset",
+          "samples": 139,
+          "percent": 19.744318181818183
+        }
+      ]
+    },
+    {
+      "name": "original-testfax4.tiff",
+      "mode": "rgba",
+      "engine": "reference",
+      "samples": 719,
+      "libc_samples": 10,
+      "functions": [
+        {
+          "function": "memset",
+          "samples": 6,
+          "percent": 0.8344923504867872
+        },
+        {
+          "function": "other libc",
+          "samples": 4,
+          "percent": 0.5563282336578581
+        }
+      ]
+    },
+    {
+      "name": "float32-deflate-p3",
+      "mode": "native",
+      "engine": "after",
+      "samples": 1218,
+      "libc_samples": 273,
+      "functions": [
+        {
+          "function": "memset",
+          "samples": 200,
+          "percent": 16.420361247947454
+        },
+        {
+          "function": "memcpy/memmove",
+          "samples": 44,
+          "percent": 3.61247947454844
+        },
+        {
+          "function": "other libc",
+          "samples": 29,
+          "percent": 2.380952380952381
+        }
+      ]
+    },
+    {
+      "name": "float32-deflate-p3",
+      "mode": "native",
+      "engine": "reference",
+      "samples": 1227,
+      "libc_samples": 11,
+      "functions": [
+        {
+          "function": "memcpy/memmove",
+          "samples": 7,
+          "percent": 0.5704971475142624
+        },
+        {
+          "function": "other libc",
+          "samples": 4,
+          "percent": 0.32599837000814996
+        }
+      ]
+    },
+    {
+      "name": "noise-zstd",
+      "mode": "native",
+      "engine": "after",
+      "samples": 864,
+      "libc_samples": 816,
+      "functions": [
+        {
+          "function": "memset",
+          "samples": 429,
+          "percent": 49.65277777777778
+        },
+        {
+          "function": "other libc",
+          "samples": 239,
+          "percent": 27.662037037037038
+        },
+        {
+          "function": "memcpy/memmove",
+          "samples": 148,
+          "percent": 17.12962962962963
+        }
+      ]
+    },
+    {
+      "name": "noise-zstd",
+      "mode": "native",
+      "engine": "reference",
+      "samples": 648,
+      "libc_samples": 546,
+      "functions": [
+        {
+          "function": "memcpy/memmove",
+          "samples": 528,
+          "percent": 81.48148148148148
+        },
+        {
+          "function": "other libc",
+          "samples": 18,
+          "percent": 2.7777777777777777
+        }
+      ]
+    },
+    {
+      "name": "jpeg-smooth",
+      "mode": "native",
+      "engine": "after",
+      "samples": 1054,
+      "libc_samples": 229,
+      "functions": [
+        {
+          "function": "memcpy/memmove",
+          "samples": 196,
+          "percent": 18.595825426944973
+        },
+        {
+          "function": "memset",
+          "samples": 31,
+          "percent": 2.9411764705882355
+        },
+        {
+          "function": "other libc",
+          "samples": 2,
+          "percent": 0.18975332068311196
+        }
+      ]
+    },
+    {
+      "name": "jpeg-smooth",
+      "mode": "native",
+      "engine": "reference",
+      "samples": 1108,
+      "libc_samples": 41,
+      "functions": [
+        {
+          "function": "memset",
+          "samples": 37,
+          "percent": 3.339350180505415
+        },
+        {
+          "function": "other libc",
+          "samples": 4,
+          "percent": 0.36101083032490977
+        }
+      ]
+    }
+  ]
+}
