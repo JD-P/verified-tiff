@@ -21,6 +21,7 @@ pub(super) open spec fn field(s:Seq<u8>,r:ar::Reader,f:Field) -> Option<(i32,ar:
         }
     }
 }
+#[inline(always)]
 pub(super) fn parse(s:&[u8],r:ar::Reader,f:Field) -> (out:Result<(i32,ar::Reader),Error>)
     requires r.valid(s@),f.valid(),
     ensures out.is_ok()==field(s@,r,f).is_some(),

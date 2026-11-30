@@ -52,6 +52,19 @@ impl<T:Clone> Buf<T>{
     pub fn filled(n:usize,value:T,mem:&Mem)->R<Self>{let mut b=Self::new(n,mem)?;b.v.resize(n,value);Ok(b)}
 pub fn extend(&mut self,s:&[T])->R<()>{if s.len()>self.capacity-self.v.len(){return Err((LIMIT,"buffer capacity"));}self.v.extend_from_slice(s);Ok(())}}
 impl Buf<[u8;4]> {
+    pub fn zeroed_pixels(n:usize,mem:&Mem)->R<Self> {
+        use std::alloc::{alloc_zeroed,Layout};
+        let charge=checked::allocation(n,4).map_err(err)?;
+        let layout=Layout::array::<[u8;4]>(n).map_err(|_|(LIMIT,"allocation extent overflow"))?;
+        if n==0{return Self::new(0,mem);}
+        mem.claim(charge)?;
+        // Every bit pattern is valid for byte arrays. The allocation uses the
+        // same size and alignment as the Vec that takes ownership below.
+        let pointer=unsafe{alloc_zeroed(layout)};
+        if pointer.is_null(){mem.release(charge);return Err((NOMEM,"allocation failed"));}
+        let v=unsafe{Vec::from_raw_parts(pointer.cast::<[u8;4]>(),n,n)};
+        Ok(Self{v,mem:mem.clone(),charge,capacity:n})
+    }
     /// Transfer the existing Vec and its byte charge to the native read buffer.
     pub fn into_bytes(mut self) -> Buf<u8> {
         let bytes = std::mem::take(&mut self.v).into_flattened();
@@ -59,7 +72,27 @@ impl Buf<[u8;4]> {
         Buf { v: bytes, mem: self.mem.clone(), charge, capacity: charge }
     }
 }
-impl Buf<u8>{pub fn zeros(n:usize,cap:usize,mem:&Mem)->R<Self>{if n>cap{return Err((LIMIT,"buffer byte limit"));}let mut b=Self::new(n,mem)?;b.v.resize(n,0);Ok(b)}}
+impl Buf<u8> {
+    pub fn zeros(n:usize,cap:usize,mem:&Mem)->R<Self> {
+        if n>cap{return Err((LIMIT,"buffer byte limit"));}
+        let mut b=Self::new(n,mem)?;b.v.resize(n,0);Ok(b)
+    }
+    /// WebP scratch can remain lazily zeroed until the decoder touches it.
+    pub fn zeroed_bytes(n:usize,cap:usize,mem:&Mem)->R<Self> {
+        use std::alloc::{alloc_zeroed,Layout};
+        if n>cap{return Err((LIMIT,"buffer byte limit"));}
+        let charge=checked::allocation(n,1).map_err(err)?;
+        let layout=Layout::array::<u8>(n).map_err(|_|(LIMIT,"allocation extent overflow"))?;
+        if n==0{return Self::new(0,mem);}
+        mem.claim(charge)?;
+        // Zeroed bytes initialize the entire Vec, including padding that a
+        // partial image read can leave untouched. Admission precedes allocation.
+        let pointer=unsafe{alloc_zeroed(layout)};
+        if pointer.is_null(){mem.release(charge);return Err((NOMEM,"allocation failed"));}
+        let v=unsafe{Vec::from_raw_parts(pointer,n,n)};
+        Ok(Self{v,mem:mem.clone(),charge,capacity:n})
+    }
+}
 impl<T> Deref for Buf<T>{type Target=[T];fn deref(&self)->&[T]{&self.v}}
 impl<T> DerefMut for Buf<T>{fn deref_mut(&mut self)->&mut[T]{&mut self.v}}
 impl<T> Drop for Buf<T>{fn drop(&mut self){self.mem.release(self.charge);}}
@@ -110,4 +143,47 @@ impl Source{
         Ok(())
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zeroed_bytes_keep_bounds_and_charge() {
+        let mem=Memory::new(17,23,0).unwrap();
+        let bytes=Buf::zeroed_bytes(17,17,&mem).unwrap();
+        assert_eq!(&*bytes,&[0u8;17]);
+        assert_eq!(mem.used.load(Ordering::Relaxed),17);
+        assert!(Buf::zeroed_bytes(7,17,&mem).is_err());
+        assert!(Buf::zeroed_bytes(18,17,&mem).is_err());
+        assert_eq!(mem.used.load(Ordering::Relaxed),17);
+        drop(bytes);
+        assert_eq!(mem.used.load(Ordering::Relaxed),0);
+        assert!(Buf::zeroed_bytes(usize::MAX,usize::MAX,&mem).is_err());
+        assert_eq!(mem.used.load(Ordering::Relaxed),0);
+        assert!(Buf::zeroed_bytes(0,0,&mem).unwrap().is_empty());
+    }
+
+    #[test]
+    fn zeroed_pixels_keep_the_allocation_charge() {
+        let mem=Memory::new(32,40,0).unwrap();
+        let mut pixels=Buf::zeroed_pixels(8,&mem).unwrap();
+        assert_eq!(&*pixels,&[[0u8;4];8]);
+        assert_eq!(mem.used.load(Ordering::Relaxed),32);
+        assert!(Buf::zeroed_pixels(3,&mem).is_err());
+        assert_eq!(mem.used.load(Ordering::Relaxed),32);
+        pixels[7]=[1,2,3,4];
+        let bytes=pixels.into_bytes();
+        assert_eq!(&bytes[28..],&[1,2,3,4]);
+        assert_eq!(mem.used.load(Ordering::Relaxed),32);
+        drop(bytes);
+        assert_eq!(mem.used.load(Ordering::Relaxed),0);
+        assert!(Buf::zeroed_pixels(usize::MAX,&mem).is_err());
+        assert_eq!(mem.used.load(Ordering::Relaxed),0);
+        let empty=Buf::zeroed_pixels(0,&mem).unwrap();
+        assert!(empty.is_empty());
+        drop(empty);
+        assert_eq!(mem.used.load(Ordering::Relaxed),0);
+    }
 }

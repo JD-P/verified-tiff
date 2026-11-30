@@ -83,12 +83,27 @@ impl Edge {
     }
 }
 
+proof fn next_sixteen(start:usize)
+    requires start<128,start%16==0,
+    ensures start+16<=128,(start+8)/64==start/64,(start+8)/16==start/16,(start+8)%16==8,
+{
+    quotient_remainder(start as int,64);quotient_remainder(start as int,16);
+    assert((start as int)%64==0 || (start as int)%64==16 || (start as int)%64==32 || (start as int)%64==48);
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(start as int+8,64,(start as int)/64,(start as int)%64+8);
+    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(start as int+8,16,(start as int)/16,8);
+}
 /// All eight positions share orientation, thresholds and applicable boundaries.
 #[inline(always)]
 fn locate(len:usize,w:usize,h:usize,x:usize,y:usize,n:usize,chroma:bool,f:Filter,start:usize) -> (r:Option<Edge>)
     requires len==w as int*h,1<=w<=16384,1<=h<=16384,x+n<=w,y+n<=h,
         n==8 || n==16,x%n==0,y%n==0,f.limit<=189,start%8==0,start<2*(n/4)*n,
-    ensures r.is_none() ==> forall|p:Seq<u8>,j:int|0<=j<8 ==> #[trigger] step(p,w,x,y,n,chroma,f,start+j)==p,
+    ensures r.is_none()==({
+            let span=if n==8{16int}else{64int};let dir=(start as int)/span;let edge=((start as int)/(n as int))%(n as int/4);
+            f.limit==0 || (chroma && f.simple) || (edge==0 && ((dir==0 && x==0) || (dir==1 && y==0))) || (edge!=0 && !f.filter_inner)
+        }),
+        r.is_some() ==> r.unwrap().pitch==if (start as int)/(if n==8{16int}else{64int})==0{w}else{1usize},
+        r.is_none() ==> forall|p:Seq<u8>,j:int|0<=j<8 ==> #[trigger] step(p,w,x,y,n,chroma,f,start+j)==p,
+        r.is_some() ==> r.unwrap().limit<=193,
         r.is_some() ==> ((r.unwrap().stride==1 && r.unwrap().pitch==w) || (r.unwrap().pitch==1 && r.unwrap().stride==w)) && 0<r.unwrap().stride<=16384 && 0<r.unwrap().pitch<=16384 &&
             (forall|j:int|0<=j<8 ==> #[trigger] r.unwrap().mapped(len as int,w,x,y,n,chroma,f,start,j)),
 {
@@ -147,33 +162,6 @@ fn locate(len:usize,w:usize,h:usize,x:usize,y:usize,n:usize,chroma:bool,f:Filter
     Some(result)
 }
 
-/// Accumulate both center-pair differences across the lanes. A zero mask
-/// proves every adjustment is zero, even when the outside taps differ.
-#[inline(always)]
-#[verifier::loop_isolation(false)]
-fn flat_batch(p:&[u8],e:Edge) -> (flat:bool)
-    requires p.len()<=268435456,0<e.stride<=16384,e.pitch<=16384,
-        forall|j:int|0<=j<8 ==> #[trigger] e.at(j)+7*e.stride<p.len(),
-    ensures flat ==> forall|j:int|0<=j<8 ==> #[trigger] e.flat_at(p@,j),
-{
-    let mut different=0u8;let mut lane=0usize;
-    while lane<8
-        invariant lane<=8,different==0 ==> forall|j:int|0<=j<lane ==>
-            #[trigger] e.flat_at(p@,j),
-        decreases 8-lane,
-    {
-        assert(e.at(lane as int)+7*e.stride<p.len());
-        let at=e.base+lane*e.pitch;let stride=e.stride;
-        let a=p[at+3*stride];let b=p[at+4*stride];
-        let c=p[at+2*stride];let d=p[at+5*stride];
-        let combined=different|(a^b)|(c^d);
-        assert(combined==0 ==> different==0 && a==b && c==d) by(bit_vector)
-            requires combined==different|(a^b)|(c^d);
-        assert(combined==0 ==> e.flat_at(p@,lane as int));
-        different=combined;lane+=1;
-    }
-    different==0
-}
 proof fn skip(p:Seq<u8>,w:usize,x:usize,y:usize,n:usize,chroma:bool,f:Filter,i:usize,total:usize,count:nat)
     requires i as int+count<=total,forall|j:int|i<=j<i+count ==> #[trigger] step(p,w,x,y,n,chroma,f,j)==p,
     ensures finish(p,w,x,y,n,chroma,f,i,(total-i) as nat)==finish(p,w,x,y,n,chroma,f,(i+count) as usize,(total-i-count) as nat),
@@ -254,24 +242,43 @@ pub(super) fn filter(p:&mut[u8],w:usize,h:usize,x:usize,y:usize,n:usize,chroma:b
             assert forall|j:int|0<=j<8 implies #[trigger] e.at(j)+7*e.stride<p.len() by {
                 assert(e.mapped(p.len() as int,w,x,y,n,chroma,f,start,j));
             }
-            if !flat_batch(p,e) {
-                assert(e.mapped(p.len() as int,w,x,y,n,chroma,f,start,7));
-                assert(lanes::shape(p.len() as int,e.base,e.stride,e.pitch));
-                let ghost initial=p@;
+            assert(e.mapped(p.len() as int,w,x,y,n,chroma,f,start,7));
+            assert(lanes::shape(p.len() as int,e.base,e.stride,e.pitch));
+            let ghost initial=p@;
+            if n==16 && start%16==0 {
+                assert(total==128);
+                proof {next_sixteen(start);}
+                let other=locate(p.len(),w,h,x,y,n,chroma,f,start+8);
+                assert(other.is_some());let next=other.unwrap();
+                assert(e.mapped(p.len() as int,w,x,y,n,chroma,f,start,0));
+                assert(next.mapped(p.len() as int,w,x,y,n,chroma,f,(start+8) as usize,0));
+                assert(next.stride==e.stride && next.pitch==e.pitch && next.outer==e.outer && next.limit==e.limit);
+                assert(next.base==e.base+8*e.pitch) by(nonlinear_arith)
+                    requires e.mapped(p.len() as int,w,x,y,n,chroma,f,start,0),next.mapped(p.len() as int,w,x,y,n,chroma,f,(start+8) as usize,0),
+                        (start+8)/64==start/64,(start+8)/16==start/16,start%16==0,(start+8)%16==8,n==16,
+                        e.pitch==if start/64==0{w}else{1usize};
+                assert(next.mapped(p.len() as int,w,x,y,n,chroma,f,(start+8) as usize,7));
+                assert(lanes::shape16(p.len() as int,e.base,e.stride,e.pitch)) by(nonlinear_arith)
+                    requires next.base==e.base+8*e.pitch,next.base+7*next.pitch+7*next.stride<p.len(),
+                        next.pitch==e.pitch,next.stride==e.stride,
+                        (e.stride==1 && e.pitch==w && w>=16) || (e.pitch==1 && e.stride==w && w>=16),p.len()<=268435456,w<=16384;
                 proof {
+                    let middle=lanes::prefix(initial,e.base,e.stride,e.pitch,f.simple,e.outer,e.limit,f.inner,f.threshold,8);
                     assert(initial =~= lanes::prefix(initial,e.base,e.stride,e.pitch,f.simple,e.outer,e.limit,f.inner,f.threshold,0));
                     finish_batch(initial,w,x,y,n,chroma,f,start,total,e,0);
+                    assert(middle =~= lanes::prefix(middle,next.base,next.stride,next.pitch,f.simple,next.outer,next.limit,f.inner,f.threshold,0));
+                    finish_batch(middle,w,x,y,n,chroma,f,(start+8) as usize,total,next,0);
                 }
-                lanes::run(p,e.base,e.stride,e.pitch,f.simple,e.outer,e.limit,f.inner,f.threshold);
-                i=end;
-                continue;
+                lanes::run16(p,e.base,e.stride,e.pitch,f.simple,e.outer,e.limit,f.inner,f.threshold);
+                i=start+16;continue;
             }
-            assert forall|j:int|start<=j<end implies #[trigger] step(p@,w,x,y,n,chroma,f,j)==p@ by {
-                let lane=j-start;
-                assert(e.mapped(p.len() as int,w,x,y,n,chroma,f,start,lane));
-                assert(e.flat_at(p@,lane));
-                write::flat(p@,e.at(lane) as usize,e.stride,f.simple,e.outer,e.limit,f.inner,f.threshold);
+            proof {
+                assert(initial =~= lanes::prefix(initial,e.base,e.stride,e.pitch,f.simple,e.outer,e.limit,f.inner,f.threshold,0));
+                finish_batch(initial,w,x,y,n,chroma,f,start,total,e,0);
             }
+            lanes::run(p,e.base,e.stride,e.pitch,f.simple,e.outer,e.limit,f.inner,f.threshold);
+            i=end;
+            continue;
         }else{
             assert forall|j:int|start<=j<end implies #[trigger] step(p@,w,x,y,n,chroma,f,j)==p@ by {
                 assert(step(p@,w,x,y,n,chroma,f,start+(j-start))==p@);
@@ -281,4 +288,42 @@ pub(super) fn filter(p:&mut[u8],w:usize,h:usize,x:usize,y:usize,n:usize,chroma:b
         i=end;
     }
 }
+#[inline(always)]
+#[verifier::loop_isolation(false)]
+#[verifier::spinoff_prover]
+pub(super) fn filter_pair(up:&mut[u8],vp:&mut[u8],w:usize,h:usize,x:usize,y:usize,f:Filter)
+    requires ed::geometry(old(up)@,w,h,x,y,8),old(vp).len()==old(up).len(),x%8==0,y%8==0,f.limit<=189,
+    ensures final(up).len()==old(up).len(),final(vp).len()==old(vp).len(),
+        final(up)@==finish(old(up)@,w,x,y,8,true,f,0,32),final(vp)@==finish(old(vp)@,w,x,y,8,true,f,0,32),
+{
+    let mut i=0usize;let ghost goal_u=finish(up@,w,x,y,8,true,f,0,32);let ghost goal_v=finish(vp@,w,x,y,8,true,f,0,32);
+    loop
+        invariant i<=32,i%8==0,ed::geometry(up@,w,h,x,y,8),vp.len()==up.len(),x%8==0,y%8==0,f.limit<=189,
+            up.len()==old(up).len(),vp.len()==old(vp).len(),
+            goal_u==finish(old(up)@,w,x,y,8,true,f,0,32),goal_v==finish(old(vp)@,w,x,y,8,true,f,0,32),
+            goal_u==finish(up@,w,x,y,8,true,f,i,(32-i) as nat),goal_v==finish(vp@,w,x,y,8,true,f,i,(32-i) as nat),
+        decreases 32-i,
+    {
+        reveal_with_fuel(finish,1);if i==32{return;}
+        let start=i;let end=start+8;
+        if let Some(e)=locate(up.len(),w,h,x,y,8,true,f,start) {
+            assert(w*h<=268435456) by(nonlinear_arith) requires w<=16384,h<=16384;
+            assert forall|j:int|0<=j<8 implies #[trigger] e.at(j)+7*e.stride<up.len() by {assert(e.mapped(up.len() as int,w,x,y,8,true,f,start,j));}
+            assert(e.mapped(up.len() as int,w,x,y,8,true,f,start,7));
+            assert(lanes::shape(up.len() as int,e.base,e.stride,e.pitch));
+            proof {
+                assert(up@ =~= lanes::prefix(up@,e.base,e.stride,e.pitch,f.simple,e.outer,e.limit,f.inner,f.threshold,0));
+                assert(vp@ =~= lanes::prefix(vp@,e.base,e.stride,e.pitch,f.simple,e.outer,e.limit,f.inner,f.threshold,0));
+                finish_batch(up@,w,x,y,8,true,f,start,32,e,0);finish_batch(vp@,w,x,y,8,true,f,start,32,e,0);
+            }
+            lanes::run_pair(up,vp,e.base,e.stride,e.pitch,f.simple,e.outer,e.limit,f.inner,f.threshold);
+        }else{
+            assert forall|j:int|start<=j<end implies #[trigger] step(up@,w,x,y,8,true,f,j)==up@ by {assert(step(up@,w,x,y,8,true,f,start+(j-start))==up@);}
+            assert forall|j:int|start<=j<end implies #[trigger] step(vp@,w,x,y,8,true,f,j)==vp@ by {assert(step(vp@,w,x,y,8,true,f,start+(j-start))==vp@);}
+            proof {skip(up@,w,x,y,8,true,f,start,32,8);skip(vp@,w,x,y,8,true,f,start,32,8);}
+        }
+        i=end;
+    }
+}
+
 }

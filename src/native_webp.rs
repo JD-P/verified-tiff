@@ -299,4 +299,16 @@ impl<'a,'b> LosslessPlan<'a,'b> {
         Ok(())
     }
 }
+/// Compact sixteen RGBA pixels to RGB without changing channel values.
+#[inline(always)]
+pub fn compact_rgb16(a:[u8;64]) -> (r:[u8;48])
+    ensures forall|j:int|0<=j<48 ==> #[trigger] r@[j]==a@[(j/3)*4+j%3],
+{verified_tiff_simd::compact_rgb16(a)}
+
+/// Compact sixty-four RGBA pixels to RGB without changing channel values.
+#[inline(always)]
+pub fn compact_rgb64(a:[u8;256]) -> (r:[u8;192])
+    ensures forall|j:int|0<=j<192 ==> #[trigger] r@[j]==a@[(j/3)*4+j%3],
+{verified_tiff_simd::compact_rgb64(a)}
+
 }

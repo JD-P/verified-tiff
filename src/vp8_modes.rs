@@ -21,6 +21,7 @@ pub(super) open spec fn head(s:Seq<u8>,r:ar::Reader,h:Seq<i32>) -> Option<(Prefi
         }
     }
 }
+#[inline(always)]
 pub(super) fn prefix(s:&[u8],r:ar::Reader,h:&[i32;1096]) -> (res:Result<(Prefix,ar::Reader),Error>)
     requires r.valid(s@),
     ensures res.is_ok()==head(s@,r,h@).is_some(),
@@ -34,11 +35,23 @@ pub(super) fn prefix(s:&[u8],r:ar::Reader,h:&[i32;1096]) -> (res:Result<(Prefix,
 pub(super) open spec fn large(s:Seq<u8>,r:ar::Reader,chroma:bool) -> Option<(u8,ar::Reader)> {
     tr::walk(s,r,if chroma{seq![142u8,114,183]}else{seq![156u8,163,128]},if chroma{UV_TREE@}else{Y_TREE@},0,32)
 }
+#[inline(always)]
 pub(super) fn main_mode(s:&[u8],r:ar::Reader,chroma:bool) -> (res:Result<(u8,ar::Reader),Error>)
     requires r.valid(s@),
     ensures res.is_ok()==large(s@,r,chroma).is_some(),res.is_ok() ==> res.unwrap()==large(s@,r,chroma).unwrap() && res.unwrap().0<4 && res.unwrap().1.valid(s@),
 {
-    if chroma{tr::decode(s,r,&[142u8,114,183],&UV_TREE,0)}else{tr::decode(s,r,&[156u8,163,128],&Y_TREE,0)}
+    proof {reveal_with_fuel(tr::walk,3);}
+    let mut t=r;
+    let value=if chroma {
+        if !ar::bit_mut(s,&mut t,142)?{0u8}
+        else if !ar::bit_mut(s,&mut t,114)?{2}
+        else if !ar::bit_mut(s,&mut t,183)?{3}else{1}
+    }else{
+        let side=ar::bit_mut(s,&mut t,156)?;
+        let leaf=ar::bit_mut(s,&mut t,if side{128}else{163})?;
+        if side{if leaf{1u8}else{3}}else{if leaf{2}else{0}}
+    };
+    Ok((value,t))
 }
 pub(super) open spec fn probabilities(top:u8,left:u8) -> Seq<u8> {Seq::new(9,|j:int|BMODE[(top as int*10+left)*9+j])}
 fn probs(top:u8,left:u8) -> (out:[u8;9])

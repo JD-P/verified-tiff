@@ -1,0 +1,10 @@
+{
+  "portable/arm-reader": "eacfecfe8a82b9cfc3e41023eea917009a87ab56bc37344bf8a9aa03ce059f99",
+  "portable/probe": "7517a250c1321bf3258bea3bb603e3fd4fe139181ec0961ae039d03e20300de0",
+  "portable/build/i586-unknown-linux-musl/release/examples/vp8-native": "61306f691a144c259841511b032c83948dfc0c614e05ad272d298cccad7ba920",
+  "portable/build/i586-unknown-linux-musl/release/examples/webp-native": "9722d54e018b7ca2e70c95dfde53609cdc315e11d3b49b5912640da4baf52ea2",
+  "portable/build/aarch64-unknown-linux-musl/release/libverified_tiff_capi.a": "a9c7278524b23305f283a9b13f860612f9b22b2b2ab004243f06d1ed12a486ff",
+  "portable/arm-c/tiff_compat.o": "6f3668e466e5715334943e5b2d24ebb1720559eaccdb4bf102111da3a4e75072",
+  "portable/arm-c/stubs.o": "e40b9e742969c4233ffe448ea43fc839654c99eed48ec58f43ca8b4aafcc7968",
+  "portable/arm-c/reader.o": "f67eb2cbd233f01b4a37c2c203daa18c7fba801adc51277810a5eaef828d140e"
+}

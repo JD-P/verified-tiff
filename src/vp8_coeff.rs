@@ -19,6 +19,7 @@ pub(super) open spec fn magnitude(s:Seq<u8>,r:ar::Reader,token:u8) -> Option<(u3
         if v.is_none(){None}else{Some(((BASE[c]+v.unwrap().0) as u32,v.unwrap().1))}
     }
 }
+#[inline(always)]
 fn number(s:&[u8],r:ar::Reader,token:u8) -> (out:Result<(u32,ar::Reader),Error>)
     requires r.valid(s@),
     ensures out.is_ok()==magnitude(s@,r,token).is_some(),
@@ -32,6 +33,7 @@ fn number(s:&[u8],r:ar::Reader,token:u8) -> (out:Result<(u32,ar::Reader),Error>)
     Ok((base+v,t))
 }
 pub(super) open spec fn wrapped(v:int) -> int {let u=(v+4294967296)%65536;if u>=32768{u-65536}else{u}}
+#[inline(always)]
 pub(super) fn wrap(v:i64) -> (r:i32)
     requires -1000000000<=v<=1000000000,
     ensures r==wrapped(v as int),-32768<=r<=32767,
@@ -48,12 +50,13 @@ pub(super) open spec fn signed(s:Seq<u8>,r:ar::Reader,token:u8,q:u16) -> Option<
         }
     }
 }
+#[inline(always)]
 fn dequant(s:&[u8],r:ar::Reader,token:u8,q:u16) -> (out:Result<(i32,ar::Reader),Error>)
     requires r.valid(s@),
     ensures out.is_ok()==signed(s@,r,token,q).is_some(),
         out.is_ok() ==> out.unwrap()==signed(s@,r,token,q).unwrap() && out.unwrap().1.valid(s@) && -32768<=out.unwrap().0<=32767,
 {
-    let (v,t)=number(s,r,token)?;let (negative,t)=ar::bit(s,t,128)?;
+    let (v,mut t)=number(s,r,token)?;let negative=ar::bit_mut(s,&mut t,128)?;
     assert(v as int*q<=138541990) by(nonlinear_arith) requires v<=2114,q<=65535;
     let x=v as i64*q as i64;let x=if negative{-x}else{x};Ok((wrap(x),t))
 }
@@ -66,38 +69,52 @@ fn branch(s:&[u8],r:&mut ar::Reader,p:u8) -> (v:Result<bool,Error>)
     ensures v.is_ok()==ar::symbol(s@,*old(r),p).is_some(),
         v.is_ok() ==> (v.unwrap(),*final(r))==ar::symbol(s@,*old(r),p).unwrap() && final(r).valid(s@),
 {
-    let (bit,next)=ar::bit(s,*r,p)?;
-    *r=next;
-    Ok(bit)
+    ar::bit_mut(s,r,p)
 }
 
+#[inline(always)]
+fn bounded_index(v:usize,limit:usize) -> (r:usize)
+    requires v<=limit,
+    ensures r==v,r<=limit,
+{if v>limit{limit}else{v}}
+#[inline(always)]
+fn kind_index(v:usize) -> (r:usize)
+    requires v<4,
+    ensures r==v,r<4,
+{let r=v&3;assert(r==v) by(bit_vector) requires v<4,r==v&3;r}
+#[inline(always)]
+fn band_index(v:usize) -> (r:usize)
+    requires v<8,
+    ensures r==v,r<8,
+{let r=v&7;assert(r==v) by(bit_vector) requires v<8,r==v&7;r}
 // This fixed VP8 tree indexes only the probabilities on the selected path.
 // A zero coefficient skips its successor's end-of-block decision.
 #[inline(always)]
-fn token(s:&[u8],r:ar::Reader,h:&[i32;1096],kind:usize,n:usize,ctx:usize,zero:bool)
-    -> (out:Result<(u8,ar::Reader),Error>)
-    requires r.valid(s@),kind<4,n<16,ctx<3,
-    ensures out.is_ok()==tr::walk(s@,r,probabilities(h@,kind,n,ctx),TREE@,if zero {1} else {0},32).is_some(),
-        out.is_ok() ==> out.unwrap()==tr::walk(s@,r,probabilities(h@,kind,n,ctx),TREE@,if zero {1} else {0},32).unwrap()
-            && out.unwrap().1.valid(s@),
+#[verifier::spinoff_prover]
+fn token(s:&[u8],reader:&mut ar::Reader,h:&[i32;1096],kind:usize,n:usize,ctx:usize,zero:bool)
+    -> (out:Result<u8,Error>)
+    requires old(reader).valid(s@),kind<4,n<16,ctx<3,
+    ensures out.is_ok()==tr::walk(s@,*old(reader),probabilities(h@,kind,n,ctx),TREE@,if zero {1} else {0},32).is_some(),
+        out.is_ok() ==> (out.unwrap(),*final(reader))==tr::walk(s@,*old(reader),probabilities(h@,kind,n,ctx),TREE@,if zero {1} else {0},32).unwrap()
+            && final(reader).valid(s@),
 {
-    let band=BANDS[n];
-    assert(band<8);
+    let n=bounded_index(n,15);let ctx=bounded_index(ctx,2);let kind=kind_index(kind);
+    let raw=BANDS[n];assert(raw<8);let band=band_index(raw);
     let at=38+((kind*8+band)*3+ctx)*11;
-    let mut t=r;
+    let t=reader;
     proof {reveal_with_fuel(tr::walk,8);}
-    let value=if !zero && !branch(s,&mut t,h[at] as u8)? {0}
-        else if !branch(s,&mut t,h[at+1] as u8)? {1}
-        else if !branch(s,&mut t,h[at+2] as u8)? {2}
-        else if !branch(s,&mut t,h[at+3] as u8)? {
-            if !branch(s,&mut t,h[at+4] as u8)? {3}
-            else if !branch(s,&mut t,h[at+5] as u8)? {4} else {5}
-        } else if !branch(s,&mut t,h[at+6] as u8)? {
-            if !branch(s,&mut t,h[at+7] as u8)? {6} else {7}
-        } else if !branch(s,&mut t,h[at+8] as u8)? {
-            if !branch(s,&mut t,h[at+9] as u8)? {8} else {9}
-        } else if !branch(s,&mut t,h[at+10] as u8)? {10} else {11};
-    Ok((value,t))
+    let value=if !zero && !branch(s,t,h[at] as u8)? {0}
+        else if !branch(s,t,h[at+1] as u8)? {1}
+        else if !branch(s,t,h[at+2] as u8)? {2}
+        else if !branch(s,t,h[at+3] as u8)? {
+            if !branch(s,t,h[at+4] as u8)? {3}
+            else if !branch(s,t,h[at+5] as u8)? {4} else {5}
+        } else if !branch(s,t,h[at+6] as u8)? {
+            if !branch(s,t,h[at+7] as u8)? {6} else {7}
+        } else if !branch(s,t,h[at+8] as u8)? {
+            if !branch(s,t,h[at+9] as u8)? {8} else {9}
+        } else if !branch(s,t,h[at+10] as u8)? {10} else {11};
+    Ok(value)
 }
 #[derive(Clone,Copy)]
 pub(super) struct State {pub reader:ar::Reader,pub n:usize,pub ctx:usize,pub zero:bool,pub done:bool}
@@ -121,37 +138,42 @@ pub(super) open spec fn finish(s:Seq<u8>,h:Seq<i32>,kind:usize,q0:u16,q1:u16,st:
         if a.is_none(){None}else{finish(s,h,kind,q0,q1,a.unwrap().0,a.unwrap().1,(fuel-1) as nat)}
     }
 }
-pub(super) fn decode(s:&[u8],r:ar::Reader,h:&[i32;1096],kind:usize,ctx:usize,first:usize,q0:u16,q1:u16,out:&mut[i32;16]) -> (res:Result<(usize,ar::Reader),Error>)
-    requires r.valid(s@),kind<4,ctx<3,first<=1,forall|i:int|0<=i<16 ==> -32768<=#[trigger] old(out)@[i]<=32767,
-    ensures res.is_ok()==finish(s@,h@,kind,q0,q1,State {reader:r,n:first,ctx,zero:false,done:false},old(out)@,17).is_some(),
+#[inline(always)]
+pub(super) fn decode(s:&[u8],r:&mut ar::Reader,h:&[i32;1096],kind:usize,ctx:usize,first:usize,q0:u16,q1:u16,out:&mut[i32;16]) -> (res:Result<usize,Error>)
+    requires old(r).valid(s@),kind<4,ctx<3,first<=1,forall|i:int|0<=i<16 ==> -32768<=#[trigger] old(out)@[i]<=32767,
+    ensures res.is_ok()==finish(s@,h@,kind,q0,q1,State {reader:*old(r),n:first,ctx,zero:false,done:false},old(out)@,17).is_some(),
         res.is_ok() ==> {
-            let d=finish(s@,h@,kind,q0,q1,State {reader:r,n:first,ctx,zero:false,done:false},old(out)@,17).unwrap();
-            res.unwrap()==(d.0.n,d.0.reader) && final(out)@==d.1 && res.unwrap().1.valid(s@) && first<=res.unwrap().0<=16
+            let d=finish(s@,h@,kind,q0,q1,State {reader:*old(r),n:first,ctx,zero:false,done:false},old(out)@,17).unwrap();
+            (res.unwrap(),*final(r))==(d.0.n,d.0.reader) && final(out)@==d.1 && final(r).valid(s@) && first<=res.unwrap()<=16
         },
         forall|i:int|0<=i<16 ==> -32768<=#[trigger] final(out)@[i]<=32767,
+        res.is_ok() && res.unwrap()<=1 ==> forall|k:int|1<=k<16 ==> #[trigger] final(out)@[k]==old(out)@[k],
 {
-    let initial=State {reader:r,n:first,ctx,zero:false,done:false};let mut st=initial;let mut fuel=17usize;
+    let ghost initial=State {reader:*r,n:first,ctx,zero:false,done:false};
+    let mut n=first;let mut context=ctx;let mut zero=false;let mut done=false;let mut fuel=17usize;
     let ghost goal=finish(s@,h@,kind,q0,q1,initial,out@,17);
     loop
-        invariant st.reader.valid(s@),kind<4,st.ctx<3,first<=st.n<=16,fuel<=17,first<=1,
-            goal==finish(s@,h@,kind,q0,q1,initial,old(out)@,17),goal==finish(s@,h@,kind,q0,q1,st,out@,fuel as nat),
-            initial==(State {reader:r,n:first,ctx,zero:false,done:false}),
+        invariant r.valid(s@),kind<4,context<3,first<=n<=16,fuel<=17,first<=1,
+            goal==finish(s@,h@,kind,q0,q1,initial,old(out)@,17),
+            goal==finish(s@,h@,kind,q0,q1,State {reader:*r,n,ctx:context,zero,done},out@,fuel as nat),
+            initial==(State {reader:*old(r),n:first,ctx,zero:false,done:false}),
             forall|i:int|0<=i<16 ==> -32768<=#[trigger] out@[i]<=32767,
+            n<=1 ==> forall|k:int|1<=k<16 ==> #[trigger] out@[k]==old(out)@[k],
         decreases fuel,
     {
         reveal_with_fuel(finish,1);
-        if st.n==16 || st.done{return Ok((st.n,st.reader));}
+        if n==16 || done{return Ok(n);}
         if fuel==0{return Err(Error::Invalid);}
-        let (token,reader)=token(s,st.reader,h,kind,st.n,st.ctx,st.zero)?;
-        let ghost before=out@;let prev=st;
-        if token==0{st=State {reader,done:true,..st};}
-        else if token==1{st=State {reader,n:st.n+1,ctx:0,zero:true,..st};}
+        let ghost prev=State {reader:*r,n,ctx:context,zero,done};let ghost before=out@;
+        let token=token(s,r,h,kind,n,context,zero)?;
+        if token==0{done=true;}
+        else if token==1{n+=1;context=0;zero=true;}
         else{
-            let q=if st.n==0{q0}else{q1};let (v,reader)=dequant(s,reader,token,q)?;
-            let z=ZIGZAG[st.n];assert(z<16);out[z]=v;
-            st=State {reader,n:st.n+1,ctx:if token==2{1}else{2},zero:false,..st};
+            let q=if n==0{q0}else{q1};let (v,reader)=dequant(s,*r,token,q)?;*r=reader;
+            let z=ZIGZAG[n];assert(z<16);out[z]=v;
+            n+=1;context=if token==2{1}else{2};zero=false;
         }
-        assert(advance(s@,h@,kind,q0,q1,prev,before)==Some((st,out@)));fuel=fuel-1;
+        assert(advance(s@,h@,kind,q0,q1,prev,before)==Some((State {reader:*r,n,ctx:context,zero,done},out@)));fuel-=1;
     }
 }
 }

@@ -5,7 +5,7 @@ root=pathlib.Path(__file__).resolve().parents[1]
 changes={
  'lerc-round64':('lerc_numeric.rs','        return r;\n    }\n    let q=v>>n;','        return r^1u128;\n    }\n    let q=v>>n;','lerc_numeric','round'),
  'lerc-narrow':('lerc_numeric.rs','        return out;','        return out^1u32;','lerc_numeric','narrow_software'),
- 'vp8-dc':('vp8_transform.rs','let out=[v;16];','let out=[0i32;16];','vp8_transform','transform'),
+ 'vp8-dc':('vp8_transform.rs','let v=if walsh{crate::vp8_coeff::wrap(v)}else{v as i32};\n        let out=[v;16];','let v=if walsh{crate::vp8_coeff::wrap(v)}else{v as i32};\n        let out=[0i32;16];','vp8_transform','transform'),
  'vp8-filter':('vp8_filter_kernel.rs','            out[3]=pr::clip(p0+a2);out[4]=pr::clip(q0-a1);','            out[3]=0;out[4]=pr::clip(q0-a1);','vp8_filter_kernel','filter'),
  'webp-coordinates':('webp_inverse.rs','else{x=x+1;}','else{x=x;}','webp_inverse','apply'),
  'fp-coordinates':('native_fp.rs','j=j+1;','j=j+2;','native_fp','unshuffle'),

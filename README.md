@@ -8,10 +8,12 @@ This is an attempt at a formally verified replacement library for
 [libtiff](https://en.wikipedia.org/wiki/LibTIFF) written in
 [Rust](https://rust-lang.org/) and [Verus](https://www.cs.cmu.edu/~csd-phd-blog/2023/rust-verification-with-verus/).
 
-With buffered WebP entropy decoding, a full native read of a textured lossless
-TIFF takes 24.46 ms, down from 41.16 ms. C libtiff takes 21.15 ms. Across
-95 public decode workloads on x86-64, the geometric mean is 1.69× C time,
-down from 1.73× in the same run. [WebP timings and complete workload results](docs/webp-native.md#buffered-entropy-decoding)
+Eighteen targeted WebP public reads now take a geometric mean of 0.764× C
+libtiff time on the measured x86-64 host, a 3.90× speedup over the rebuilt
+previous release. The slowest target is within 2.2% of C. Across all 95 public
+decode workloads, the geometric mean falls from 1.70× to 1.25× C time.
+An independent twelve-pair check puts every target at parity or faster.
+[Timings, invariants, trust boundary and validation](docs/webp-parity.md)
 
 On a 4,096 × 4,096 single-strip image, the first Deflate scanline now takes
 0.033 ms including open and close, down from 9.315 ms. C libtiff took 0.035 ms.

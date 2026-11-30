@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Semantic rejection gates for independently implemented run optimizations."""
-import argparse, concurrent.futures, hashlib, json, os, pathlib, re, shutil, subprocess
+import argparse, ast, concurrent.futures, hashlib, json, os, pathlib, re, shutil, subprocess
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 # name, file, exact production operation, deliberate defect, module, function,
 # optional anchor limiting a repeated operation to its owning implementation.
@@ -26,8 +26,34 @@ CHANGES=[
 ('webp-order','huffman_prefix.rs','symbols[slot] = i as u16;','symbols[slot] = 0;','huffman_prefix','order'),
 ('webp-unused-count','webp_huffman.rs','counts[0]=counts[0]+2328-alphabet;','counts[0]=counts[0];','webp_huffman','Huff::build'),
 ('webp-lookahead','webp_huffman.rs','let key=ranges::key(look);','let key=ranges::key(look)^1;','webp_huffman','Huff::lookup'),
-('vp8-window-refill','vp8_window.rs','(s[at+6] as u64)<<8 | s[at+7] as u64','(s[at+6] as u64)<<8 | s[at+6] as u64','vp8_window','refill'),
-('vp8-window-shift','vp8_bool.rs','t.value=((t.value<<7)|look)>>(7-shift);','t.value=((t.value<<7)|look)>>(7-shift)^1;','vp8_bool','bit'),
+('webp-cache-run','webp_cache.rs','if i==0 || value!=previous {','if i==0 {','webp_cache','update'),
+('webp-predict-chain','webp_simd.rs','let l=packed(left);let b=packed(tl);','let l=packed(left);let b=packed(left);','webp_simd','predict12x4'),
+('vp8-block-mode','vp8_predict.rs','3=>pattern(e,3)','3=>pattern(e,4)','vp8_predict','block4'),
+('vp8-block-store','vp8_render.rs','let b=[delta[k],delta[k+1],delta[k+2],delta[k+3]];','let b=[delta[k+1],delta[k+1],delta[k+2],delta[k+3]];','vp8_render','write'),
+('vp8-chroma-rows','vp8_color.rs','upsample8(upper,lower,odd)','upsample8(lower,upper,odd)','vp8_color','interior8'),
+('vp8-filter-input','vp8_filter_bytes.rs','prefix.copy_from_slice(&taps[k]);','prefix.copy_from_slice(&taps[0]);','vp8_filter_bytes','rows'),
+('vp8-block-reset','vp8_residual.rs','m.blocks=[[0i32;16];24];','m.blocks=[[1i32;16];24];','vp8_residual','reset'),
+('vp8-main-mode','vp8_modes.rs','if side{if leaf{1u8}else{3}}else{if leaf{2}else{0}}','if side{if leaf{1u8}else{2}}else{if leaf{2}else{0}}','vp8_modes','main_mode'),
+('vp8-zero-scratch','native_vp8.rs','if !ZEROED {zero(area);}','if ZEROED {zero(area);}','native_vp8','decode_yuv_impl'),
+('webp-wide-rgb','native_webp.rs','{verified_tiff_simd::compact_rgb64(a)}','{let mut b=a;b[0]=b[0]^1;verified_tiff_simd::compact_rgb64(b)}','native_webp','compact_rgb64'),
+('vp8-uv-second-half','vp8_filter_lanes.rs','paint(vp,base,stride,pitch,tb,hi,simple,edge,limit,inner,threshold);','paint(vp,base,stride,pitch,tb,lo,simple,edge,limit,inner,threshold);','vp8_filter_lanes','run_pair'),
+('vp8-packed-color','vp8_color.rs','let r=verified_tiff_simd::yuv32_rgb(y,u,v);','let r=verified_tiff_simd::yuv32_rgb(y,v,u);','vp8_color','rgb32_packed'),
+('vp8-rgb-pair-second','vp8_rgb.rs','crate::vp8_pairs::render_rgb(p,pw,ph,w,h,x,y,first,second);','crate::vp8_pairs::render_rgb(p,pw,ph,w,h,x,y,second,first);','vp8_rgb','group32'),
+('vp8-rgb-work','native_vp8.rs','let fee=mul(n,1000)?;spend(budget,fee)?;','let fee=mul(n,1000)?;spend(budget,0)?;','native_vp8','render_rgb','pub fn render_rgb('),
+('vp8-rgb-write','vp8_rgb.rs','out[3*x+2]=p[2];','out[3*x+2]=p[1];','vp8_rgb','write_pixel'),
+('vp8-rgb-tail','vp8_pairs.rs','let mut upper=[p[base+top*stride+last];17];','let mut upper=[p[base+top*stride+center];17];','vp8_pairs','chroma_tail'),
+('vp8-horizontal-store','vp8_filter_lanes.rs','store(p,base,delta,&filtered,first,end);','store(p,base,delta,&taps,first,end);','vp8_filter_lanes','horizontal16'),
+('vp8-filter-second-half','vp8_filter_lanes.rs','paint(p,next,stride,pitch,tb,hi,simple,edge,limit,inner,threshold);','paint(p,base,stride,pitch,tb,hi,simple,edge,limit,inner,threshold);','vp8_filter_lanes','run16'),
+('vp8-wide-color','vp8_color.rs','let r=verified_tiff_simd::yuv32(y,u,v);','let r=verified_tiff_simd::yuv32(y,v,u);','vp8_color','rgb32'),
+('vp8-quant-cache','vp8_residual.rs','let scales=[q::scale(h,segment,0,false),','let scales=[q::scale(h,segment,0,true),','vp8_residual','decode'),
+('vp8-dc-groups','vp8_plane.rs','dc_value(c[at+1][0])','dc_value(c[at][0])','vp8_plane','prediction_dc_row'),
+('vp8-shape','vp8_residual.rs','m.shapes[i]=if n<=1','m.shapes[i]=if n<=2','vp8_residual','block'),
+('webp-alpha-packed','webp_green.rs','let code=out[source];let values=table[code as usize];','let code=out[source];let values=table[(code^1) as usize];','webp_green','palette_group4'),
+('webp-alpha-prefix','webp_alpha.rs','prefix_bytes16(a,seed)','prefix_bytes16(a,seed^1)','webp_alpha','horizontal16'),
+('vp8-direct-row-second','native_vp8.rs','crate::vp8_pairs::render(p,pw,ph,w,h,x,y,first,second);','crate::vp8_pairs::render(p,pw,ph,w,h,x,y,second,first);','native_vp8','render_pair'),
+('rgba4-opaque-alpha','native_rgba.rs','let at=4*i;let p=[raw[at],raw[at+1],raw[at+2],255u8];','let at=4*i;let p=[raw[at],raw[at+1],raw[at+2],raw[at+3]];','native_rgba','opaque_rgba_row','fn opaque_rgba_row('),
+('vp8-window-refill','vp8_window.rs','(word[6] as u64)<<8 | word[7] as u64','(word[6] as u64)<<8 | word[6] as u64','vp8_window','refill'),
+('vp8-window-shift','vp8_bool.rs','t.value=((t.value<<7)|look)>>(7-shift);','t.value=((t.value<<7)|look)>>(7-shift)^1;','vp8_bool','bit_mut'),
 ('webp-range-rank','webp_huffman.rs','let rank=((key>>shift)-(lo>>shift)) as usize;','let rank=(((key>>shift)-(lo>>shift)) as usize)^1;','webp_huffman','Huff::lookup'),
 ('webp-channel-window','webp_literal.rs','let look=((w>>j)&65535) as usize;','let look=(((w>>j)&65535) as usize)^1;','webp_literal','read'),
 ('webp-hash-shift','webp.rs','(mixed>>shift) as usize','(mixed>>(shift+1)) as usize','webp','hash'),
@@ -88,16 +114,75 @@ def mutated(change):
   marker='fn store(out:&mut [u8],at:usize,bytes:usize,le:bool,v:u64)\n    requires '
   assert source.count(marker)==1
   source=source.replace(marker, '#[verifier::spinoff_prover]\n'+marker+'bytes==1,at==0,v==1,')
+ if name in ['vp8-wide-color','vp8-packed-color']:
+  function='rgb32' if name=='vp8-wide-color' else 'rgb32_packed'
+  source=source.replace('pub(super) fn '+function+'(', '#[verifier::spinoff_prover]\n'+'pub(super) fn '+function+'(',1) if name=='vp8-wide-color' else source
+  at=source.index('\n    ensures',source.index('pub(super) fn '+function+'('))
+  source=source[:at]+'\n    requires forall|j:int|0<=j<32 ==> #[trigger] y@[j]==27u8 && u@[j]==128u8 && v@[j]==156u8,'+source[at:]
+ if name=='vp8-rgb-pair-second':
+  at=source.index('\n    requires',source.index('fn group32('))
+  source=source[:at]+'\n    requires p.len()==216,pw==36,ph==4,w==35,h==3,x==1,y==1,\n        forall|j:int|0<=j<216 ==> #[trigger] p@[j]==if j>=144{128u8}else if 72<=j<108{235u8}else{16u8},'+source[at:].replace('\n    requires','',1)
+ if name=='vp8-rgb-tail':
+  at=source.index('\n    requires',source.index('fn chroma_tail('))
+  source=source[:at]+'\n    requires p.len()==4,base==0,stride==2,height==2,w==4,h==3,x==1,y==1,\n        forall|j:int|0<=j<4 ==> #[trigger] p@[j]==if j%2==0{0u8}else{100u8},'+source[at:].replace('\n    requires','',1)
+ if name=='webp-predict-chain':
+  start=source.index('pub(super) fn predict12x4(')
+  at=source.index('\n    ensures',start)
+  source=source[:at]+'''\n    requires left==[10u8,0,0,0],tl==[0u8,0,0,0],
+        forall|j:int|0<=j<4 ==> #[trigger] p@[j]==[0u8,0,0,0] && top@[j]==[0u8,0,0,0],'''+source[at:]
+  marker='let r=[unpack(v[0]),unpack(v[1]),unpack(v[2]),unpack(v[3])];'
+  tail=source[start:];assert tail.count(marker)==1
+  source=source[:start]+tail.replace(marker,marker+'\n    assert(r[0][0]==10u8);')
+ if name=='webp-cache-run':
+  marker='pub(super) fn update(cache:&mut[Pixel;2048],values:&[Pixel])\n'
+  assert source.count(marker)==1
+  source=source.replace(marker,'#[verifier::spinoff_prover]\n#[verifier::loop_isolation(false)]\n'+marker+'    requires values.len()==2,values@[0]==[0u8,0,0,0],values@[1]==[1u8,0,0,0],\n')
+ if name=='webp-alpha-prefix':
+  marker='    requires 1<=w<=16384,total<=old(p).len(),i as int+16<=total,x==i%w,x+16<=w,'
+  assert source.count(marker)==1
+  source=source.replace(marker,'    requires w==16,total==16,i==0,x==0,old(p).len()==16,\n        forall|j:int|0<=j<16 ==> #[trigger] old(p)@[j]==0u8,\n        1<=w<=16384,total<=old(p).len(),i as int+16<=total,x==i%w,x+16<=w,')
+  marker='let values=verified_tiff_simd::prefix_bytes16(a,seed^1);'
+  assert source.count(marker)==1
+  source=source.replace(marker,marker+'\n    assert(values[0]==0u8);')
+ if name=='vp8-direct-row-second':
+  start=source.index('fn render_pair(');at=source.index('\n    requires',start)
+  source=source[:at]+'\n    requires p.len()==216,pw==36,ph==4,w==35,h==3,y==1,\n        forall|j:int|0<=j<216 ==> #[trigger] p@[j]==if j>=144{128u8}else if 72<=j<108{235u8}else{16u8},'+source[at:].replace('\n    requires','',1)
+  source=source.replace('fn render_pair(', '#[verifier::loop_isolation(false)]\nfn render_pair(',1)
+  start=source.index('fn render_pair(');tail=source[start:];assert tail.count('x+=32;')==1
+  source=source[:start]+tail.replace('x+=32;','assert(rows[1][0]==0u8);\n        x+=32;',1)
  return source
+
+def mutation_generator(code):
+ tree=ast.parse(code)
+ changes=ast.literal_eval(next(n.value for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='CHANGES' for t in n.targets)))
+ function=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='mutated')
+ scope={'ROOT':ROOT}
+ exec(compile(ast.Module(body=[function],type_ignores=[]),'<checkpoint mutation generator>','exec'),scope)
+ return changes,scope['mutated']
+
+def command_definition(code,name):
+ # Specialize only literal name tests, so changing flags for an unrelated
+ # mutation cannot invalidate byte-identical sources and commands.
+ class Names(ast.NodeTransformer):
+  def visit_If(self,node):
+   self.generic_visit(node);test=node.test
+   if isinstance(test,ast.Compare) and isinstance(test.left,ast.Name) and test.left.id=='name' and len(test.ops)==1:
+    try:value=ast.literal_eval(test.comparators[0])
+    except (ValueError,TypeError):return node
+    if isinstance(test.ops[0],ast.Eq):return node.body if name==value else node.orelse
+    if isinstance(test.ops[0],ast.In):return node.body if name in value else node.orelse
+   return node
+ function=next(n for n in ast.walk(ast.parse(code)) if isinstance(n,ast.FunctionDef) and n.name=='run')
+ return hashlib.sha256(ast.dump(Names().visit(function),include_attributes=False).encode()).hexdigest()
 
 def hashes():
  return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT/'src').glob('*.rs'))}
 
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--only',action='append',default=[]);parser.add_argument('--check-targets',action='store_true')
- parser.add_argument('--resume',action='store_true',default=os.environ.get('VTIFF_REJECT_RESUME')=='1');parser.add_argument('--jobs',type=int,default=int(os.environ.get('VTIFF_REJECT_JOBS','1')));args=parser.parse_args()
+ parser.add_argument('--resume',action='store_true',default=os.environ.get('VTIFF_REJECT_RESUME')=='1');parser.add_argument('--jobs',type=int,default=int(os.environ.get('VTIFF_REJECT_JOBS','1')));parser.add_argument('--previous-script',type=pathlib.Path,default=os.environ.get('VTIFF_REJECT_PREVIOUS_SCRIPT'),help='validate unchanged checkpoints after editing only the mutation harness');args=parser.parse_args()
  assert 1<=args.jobs<=4
- assert len(CHANGES)==59
+ assert len(CHANGES)==85
  selected=[c for c in CHANGES if not args.only or c[0] in args.only]
  assert len(selected)==len(args.only) if args.only else len(selected)==len(CHANGES)
  for c in selected:mutated(c)
@@ -106,19 +191,48 @@ def main():
  inputs={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in
   [ROOT/'toolchain-lock.json',pathlib.Path(__file__),ROOT/'scripts/verus-core.py',
    *sorted((ROOT/'trusted-float/src').glob('*.rs')),*sorted((ROOT/'trusted-simd/src').glob('*.rs'))]}
+ previous={}
  if args.resume and receipt.exists():
   saved=json.loads(receipt.read_text())
-  assert saved['core_sources_sha256']==initial and saved['inputs_sha256']==inputs,'Resume sources changed; rerun without --resume.'
+  assert saved['core_sources_sha256']==initial,'Resume production sources changed; rerun without --resume.'
+  previous=saved.get('checkpoint_generators',{})
+  current_code=pathlib.Path(__file__).read_text();script_name=str(pathlib.Path(__file__).relative_to(ROOT))
+  old_mutator=None;old_code=None
+  if saved['inputs_sha256']!=inputs:
+   assert args.previous_script,'Resume harness changed; supply --previous-script for exact per-case source/command validation, or rerun without --resume.'
+   old_code=args.previous_script.read_text();old_digest=hashlib.sha256(old_code.encode()).hexdigest()
+   assert old_digest==saved['inputs_sha256'][script_name],'Previous harness does not match its recorded hash.'
+   assert {n:h for n,h in saved['inputs_sha256'].items() if n!=script_name}=={n:h for n,h in inputs.items() if n!=script_name},'Resume toolchain or trusted inputs changed.'
+   old_changes,old_mutator=mutation_generator(old_code)
+   assert old_changes==CHANGES,'Mutation definitions changed; rerun without --resume.'
+   previous[old_digest]=dict(path=str(args.previous_script),sha256=old_digest,validation='Byte-identical generated source, unchanged core/trusted inputs, and identical per-case command definition.')
   for result in saved['results']:
-   log=ROOT/'target'/('reject-run-'+result['name']+'.log')
-   assert hashlib.sha256(log.read_bytes()).hexdigest()==result['log_sha256'],result['name']
-   if result['name'] in {c[0] for c in selected}:results.append(result)
+   name=result['name'];change=next(c for c in CHANGES if c[0]==name)
+   log=ROOT/'target'/('reject-run-'+name+'.log')
+   assert hashlib.sha256(log.read_bytes()).hexdigest()==result['log_sha256'],name
+   source=mutated(change)
+   if old_mutator is not None and (source!=old_mutator(change) or command_definition(old_code,name)!=command_definition(current_code,name)):
+    continue
+   path=ROOT/'target'/('reject-run-'+name)/change[1]
+   assert path.read_text()==source,(name,'checkpoint source no longer matches')
+   for file,digest in initial.items():
+    if pathlib.Path(file).name!=change[1]:
+     assert hashlib.sha256((path.parent/pathlib.Path(file).name).read_bytes()).hexdigest()==digest,(name,file)
+   result.setdefault('generator_sha256',saved['inputs_sha256'][script_name])
+   result['mutated_source_sha256']=hashlib.sha256(source.encode()).hexdigest()
+   result['command_definition_sha256']=command_definition(current_code,name)
+   if name in {c[0] for c in selected}:results.append(result)
  def save():
   assert initial==hashes(),'Sources changed during the rejection run; rerun on the final source.'
+  assert all(hashlib.sha256((ROOT/n).read_bytes()).hexdigest()==h for n,h in inputs.items()),'Harness or tool inputs changed during the run.'
   ordered=sorted(results,key=lambda r:next(i for i,c in enumerate(CHANGES) if c[0]==r['name']))
+  for record in ordered:
+   record.setdefault('generator_sha256',inputs[str(pathlib.Path(__file__).relative_to(ROOT))])
+   record['mutated_source_sha256']=hashlib.sha256(mutated(next(c for c in CHANGES if c[0]==record['name'])).encode()).hexdigest()
+   record['command_definition_sha256']=command_definition(pathlib.Path(__file__).read_text(),record['name'])
   temp=receipt.with_suffix('.tmp')
   with temp.open('w') as out:
-   out.write(json.dumps({'core_sources_sha256':initial,'inputs_sha256':inputs,'results':ordered,'complete':len(ordered)==len(CHANGES)},indent=2)+'\n');out.flush();os.fsync(out.fileno())
+   out.write(json.dumps({'core_sources_sha256':initial,'inputs_sha256':inputs,'results':ordered,'checkpoint_generators':previous,'complete':len(ordered)==len(CHANGES)},indent=2)+'\n');out.flush();os.fsync(out.fileno())
   temp.replace(receipt)
   fd=os.open(receipt.parent,os.O_RDONLY)
   try:os.fsync(fd)
@@ -128,7 +242,7 @@ def main():
   shutil.copytree(ROOT/'src',dest,dirs_exist_ok=True);(dest/file).write_text(mutated(c))
   log=ROOT/'target'/('reject-run-'+name+'.log')
   command=[os.environ['VERUS'],'--crate-type','lib','--triggers-mode','silent','--rlimit','100']
-  if name=='lzw-tail-reject':
+  if name in ['lzw-tail-reject','webp-predict-chain','webp-cache-run','webp-alpha-prefix','vp8-direct-row-second']:
    # One failed acceptance postcondition proves the mutation was rejected.
    # Searching the same loop for a second error can exhaust the solver.
    command += ['--multiple-errors', '0']
@@ -142,7 +256,7 @@ def main():
   # These mutations break explicit equivalence-lemma premises before the
   # enclosing postcondition. They are solver-checked semantic obligations.
   if name in ['webp-lookahead','jpeg-equal-buffer']:reasons+=['requires not satisfied']
-  if name in ['jpeg-prefix-length','jpeg-equal-buffer','webp-lookahead','webp-channel-window']:reasons+=['precondition not satisfied']
+  if name in ['jpeg-prefix-length','jpeg-equal-buffer','webp-lookahead','webp-channel-window','vp8-filter-input','vp8-filter-second-half','vp8-uv-second-half','vp8-rgb-pair-second']:reasons+=['precondition not satisfied']
   if name=='lzw-tail-reject':
    assert 'postcondition not satisfied' in report and 'r.is_ok()==lzw_valid' in report,report
   assert result.returncode!=0 and not re.search(r'resource limit(?:\s+\(rlimit\))?\s+exceeded',report,re.I) and any(reason in report for reason in reasons),(name,report)

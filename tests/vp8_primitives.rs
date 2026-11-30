@@ -12,6 +12,7 @@ fn bit_divisor(n:usize)->u8{1u8<<n}
 #[path="../src/vp8_filter_kernel.rs"] mod vp8_filter_kernel;
 #[path="../src/vp8_filter_write.rs"] mod vp8_filter_write;
 #[path="../src/vp8_filter_lanes.rs"] mod vp8_filter_lanes;
+#[path="../src/vp8_filter_bytes.rs"] mod vp8_filter_bytes;
 #[test]
 fn upstream_arithmetic_and_transforms(){
  let mut state=0x73352ba10623995du64;
@@ -144,4 +145,85 @@ fn arithmetic_window_stops_at_the_partition_end() {
         }
     }
     assert!(vp8_bool::bit(&[255, 0], vp8_bool::start(0, 2), 128).is_err());
+}
+
+#[test]
+fn saturating_filter_matches_wide_kernel() {
+    let mut seed=0x7563701aab84de29u64;
+    for case in 0..100000 {
+        let mut next=||{seed^=seed<<13;seed^=seed>>7;seed^=seed<<17;seed as u8};
+        let base=next();
+        let taps:[[u8;8];8]=std::array::from_fn(|_|std::array::from_fn(|_|if case%2==0{next()}else{base.saturating_add(next()%16)}));
+        let limit=if case%16==0{254}else{next()%255};let inner=next();let threshold=next();
+        for simple in [false,true] {for edge in [false,true] {
+            let actual=vp8_filter_bytes::rows(taps,simple,edge,limit,inner,threshold);
+            for lane in 0..8 {
+                let input=std::array::from_fn(|k|taps[k][lane]);
+                let expected=vp8_filter_kernel::filter(&input,simple,edge,limit,inner,threshold);
+                for k in 0..8 {assert_eq!(actual[k][lane],expected[k],"case {case} lane {lane} tap {k}");}
+            }
+        }}
+    }
+}
+
+#[test]
+fn sixteen_position_filter_keeps_scatter_and_frame() {
+    let mut state=0xbb63917428def5d7u64;
+    for case in 0..1024 {
+        let mut next=||{state^=state<<13;state^=state>>7;state^=state<<17;state as u8};
+        let base=next();
+        let before:Vec<u8>=(0..768).map(|_|if case%2==0{next()}else{base.saturating_add(next()%16)}).collect();
+        let limit=next()%255;let inner=next();let threshold=next();
+        for (stride,pitch) in [(1usize,32usize),(32,1)] {
+            for simple in [false,true] {for edge in [false,true] {
+                let mut actual=before.clone();let mut expected=before.clone();
+                vp8_filter_lanes::run16(&mut actual,3,stride,pitch,simple,edge,limit,inner,threshold);
+                for lane in 0..16 {
+                    vp8_filter_write::filter(&mut expected,3+lane*pitch,stride,simple,edge,limit,inner,threshold);
+                }
+                assert_eq!(actual,expected,"case {case} stride {stride} simple {simple} edge {edge}");
+            }}
+        }
+    }
+}
+
+#[test]
+fn paired_chroma_filters_match_original_wide_kernel() {
+    let mut state=0xa1786b2c93f301d5u64;
+    for case in 0..20000 {
+        let mut next=||{state^=state<<13;state^=state>>7;state^=state<<17;state as u8};
+        let vertical=case%2==0;let delta=23;let base=3;
+        let (stride,pitch)=if vertical{(1,delta)}else{(delta,1)};
+        let mut u=std::array::from_fn::<_,200,_>(|_|next());let mut v=std::array::from_fn::<_,200,_>(|_|next());
+        for plane in [&mut u,&mut v] {for lane in 0..8 {
+            let center=next()%240;
+            for tap in 0..8 {plane[base+lane*pitch+tap*stride]=match case%3{0=>next(),1=>center+next()%16,_=>center};}
+        }}
+        let simple=next()%2!=0;let edge=next()%2!=0;let limit=next()%255;let inner=next();let threshold=next();
+        let mut eu=u;let mut ev=v;
+        for p in [&mut eu,&mut ev] {for lane in 0..8 {vp8_filter_write::filter(p,base+lane*pitch,stride,simple,edge,limit,inner,threshold);}}
+        vp8_filter_lanes::run_pair(&mut u,&mut v,base,stride,pitch,simple,edge,limit,inner,threshold);
+        assert_eq!(u,eu,"U case {case}");assert_eq!(v,ev,"V case {case}");
+    }
+}
+
+#[test]
+fn rgb_output_matches_rgba_for_every_tail_length() {
+    use verified_tiff::{native_vp8 as vp8,Budget};
+    let mut state=0x18bf3d17a647e25bu64;
+    for w in 1..=100 {for h in [1,2,3,4,5,17] {
+        let info=vp8::storage(w,h).unwrap();
+        let yuv:Vec<u8>=(0..info.bytes).map(|_|{state^=state<<13;state^=state>>7;state^=state<<17;state as u8}).collect();
+        let n=w*h;let fee=1000*n;
+        let mut rgba=vec![[0xb7;4];n+7];let mut rgb=vec![0xa3;3*n+23];
+        let mut a=Budget{remaining:fee};let mut b=Budget{remaining:fee};
+        vp8::render_rgba(&yuv,w,h,&mut rgba,&mut a).unwrap();vp8::render_rgb(&yuv,w,h,&mut rgb,&mut b).unwrap();
+        assert_eq!((a.remaining,b.remaining),(0,0));
+        for i in 0..n {assert_eq!(&rgb[3*i..3*i+3],&rgba[i][..3],"width {w} height {h} pixel {i}");}
+        assert_eq!(&rgb[3*n..],&[0xa3;23]);assert_eq!(&rgba[n..],&[[0xb7;4];7]);
+        let mut limited=vec![0xc4;3*n+1];let mut budget=Budget{remaining:fee-1};
+        assert!(vp8::render_rgb(&yuv,w,h,&mut limited,&mut budget).is_err());assert!(limited.iter().all(|x|*x==0xc4));assert_eq!(budget.remaining,fee-1);
+        let mut short=vec![0x9d;3*n-1];let mut budget=Budget{remaining:fee};
+        assert!(vp8::render_rgb(&yuv,w,h,&mut short,&mut budget).is_err());assert!(short.iter().all(|x|*x==0x9d));assert_eq!(budget.remaining,fee);
+    }}
 }

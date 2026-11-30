@@ -1,0 +1,7 @@
+{
+  "count": 18,
+  "pairs_per_case": 12,
+  "batch_ms": 300,
+  "geomean_paired_ratio": 0.7548170058297098,
+  "max_paired_ratio": 0.9972972973861398
+}

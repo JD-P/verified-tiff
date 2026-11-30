@@ -263,7 +263,7 @@ The hardware trust boundary is unchanged. Run full verification, native/C LERC
 matrices and sanitizers, and exact before/after comparisons before claiming gains.
 
 SSE2 is explicitly authorized by the user (2026-10-15). Read docs/webp-simd.md.
-Eleven fixed-size integer operations and CPU dispatch live in trusted-simd, with
+Twenty-nine fixed-size integer operations and CPU dispatch live in trusted-simd, with
 reviewed source hashes. Intrinsic bodies are trusted, not proved. Preserve the
 scalar fallback, forced-scalar tests, exact wide transform models, full-crate
 proof and all prior gates plus the SIMD semantic/precondition gates. No codec
@@ -305,7 +305,7 @@ WebP lookup's equality to the original rank model, short-code and bit-cursor
 refinements, Deflate byte transitions and two-unit streaming charge, recorded
 LZW phrase positions and exact copy frames, JPEG capture/ending/atomic-output
 contracts, and span placement's equality to one-pixel crop mapping. Keep all
-51 run gates and earlier retargeted gates. Adapter changes require exact
+run gates and earlier retargeted gates. Adapter changes require exact
 before/after bytes including JPEG, allocation accounting and C sanitizer checks.
 This implementation uses exact-length LZW copies; do not introduce speculative
 writes beyond a phrase or `needed` without new explicit framing proofs.
@@ -317,3 +317,17 @@ bytes for a late-row read and a multirow crop, and checks that a failed read
 can be retried. Partial scanlines preserve their size-dependent work reservations and stop after
 the requested output. Preserve the corrupt-trailer, callback, tight-allocation
 and resumed multi-strip budget tests described in docs/reader-features.md.
+
+
+The eighteen-path WebP parity work is documented in docs/webp-parity.md. Preserve
+all 85 run gates and every earlier gate, in-place arithmetic/coefficient state
+refinements, boolean context models, paired chroma filtering, packed RGB and
+replicated-tail sampling, exact alpha/cache order and suffixes. The zeroed YUV
+entry point has an explicit initialization precondition; the ordinary entry
+point keeps its unconditional initialization and acceptance contract. Adapter
+allocations must establish that precondition while retaining tracked limits and
+failure-atomic publication. The SIMD boundary has 29 numerical operations plus
+availability; SSSE3 and AVX2 are optional and runtime guarded. Keep actual
+Pentium III, SSE2-without-AVX2 Core 2, AArch64 and forced-scalar checks distinct.
+Record fresh whole-crate verification and all negative gates at rlimit 100,
+both C suites/sanitizers and exact all-workload outputs including JPEG.

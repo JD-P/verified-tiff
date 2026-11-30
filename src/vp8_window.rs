@@ -43,9 +43,10 @@ pub(super) fn refill(s:&[u8],at:usize,end:usize) -> (v:u64)
     ensures v==word(s@,at as int,end as int),
 {
     if end-at<8 {return tail(s,at,end);}
-    (s[at] as u64)<<56 | (s[at+1] as u64)<<48 | (s[at+2] as u64)<<40 |
-    (s[at+3] as u64)<<32 | (s[at+4] as u64)<<24 | (s[at+5] as u64)<<16 |
-    (s[at+6] as u64)<<8 | s[at+7] as u64
+    let (_,rest)=s.split_at(at);let (word,_)=rest.split_at(8);
+    (word[0] as u64)<<56 | (word[1] as u64)<<48 | (word[2] as u64)<<40 |
+    (word[3] as u64)<<32 | (word[4] as u64)<<24 | (word[5] as u64)<<16 |
+    (word[6] as u64)<<8 | word[7] as u64
 }
 
 proof fn packed_bit(a:u8,b:u8,c:u8,d:u8,e:u8,f:u8,g:u8,h:u8,j:u64)

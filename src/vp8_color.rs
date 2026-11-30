@@ -65,18 +65,25 @@ pub(super) fn pixel(p:&[u8],pw:usize,ph:usize,w:usize,h:usize,k:usize) -> (r:[u8
     let yy=at(p,0,pw,ph,x,y);
     let u=interpolate(p,ylen,pw/2,ph/2,w,h,x,y);let v=interpolate(p,ylen+clen,pw/2,ph/2,w,h,x,y);rgb(yy,u,v)
 }
-fn rgb4(y:[u8;4],u:[u8;4],v:[u8;4]) -> (r:[[u8;4];4])
-    ensures forall|j:int|0<=j<4 ==> #[trigger] r@[j]==color(y@[j],u@[j],v@[j]),
+
+#[inline(always)]
+#[verifier::spinoff_prover]
+pub(super) fn pixel_xy(p:&[u8],pw:usize,ph:usize,w:usize,h:usize,x:usize,y:usize) -> (r:[u8;4])
+    requires 1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,x<w,y<h,
+        pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),
+    ensures r==sample(p@,pw,ph,w,h,(y*w+x) as usize),
 {
-    use verified_tiff_simd::{mul_shift8,add,sub,pack_shift6};
-    let yy=mul_shift8(y,19077);let vr=mul_shift8(v,26149);
-    let ug=mul_shift8(u,6419);let vg=mul_shift8(v,13320);let ub=mul_shift8(u,33050);
-    let red=pack_shift6(sub(add(yy,vr),[14234;4]));
-    let green=pack_shift6(add(sub(sub(yy,ug),vg),[8708;4]));
-    let blue=pack_shift6(sub(add(yy,ub),[17685;4]));
-    [[red[0],green[0],blue[0],255],[red[1],green[1],blue[1],255],
-     [red[2],green[2],blue[2],255],[red[3],green[3],blue[3],255]]
+    assert(0<=y as int*w+x<268435456) by(nonlinear_arith)
+        requires 1<=w<=16383,1<=h<=16383,x<w,y<h;
+    proof {vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(y as int*w+x,w as int,y as int,x as int);}
+    assert(pw*ph<=268435456) by(nonlinear_arith) requires pw<=16384,ph<=16384;
+    assert((pw/2)*(ph/2)<=67108864) by(nonlinear_arith) requires pw<=16384,ph<=16384;
+    let ylen=pw*ph;let clen=(pw/2)*(ph/2);
+    assert(ylen+2*clen<=p.len()) by(nonlinear_arith) requires ylen==pw*ph,clen==(pw/2)*(ph/2),pw*ph+2*(pw/2)*(ph/2)<=p.len();
+    let yy=at(p,0,pw,ph,x,y);
+    let u=interpolate(p,ylen,pw/2,ph/2,w,h,x,y);let v=interpolate(p,ylen+clen,pw/2,ph/2,w,h,x,y);rgb(yy,u,v)
 }
+
 // Each chroma column contributes the same vertical sum to adjacent pixels.
 // Keep the full precision until the single rounding step in each output lane.
 #[inline(always)]
@@ -90,6 +97,86 @@ fn column(p:&[u8],base:usize,stride:usize,height:usize,x:usize,top:usize,bottom:
     wy*a+(4-wy)*b
 }
 
+
+
+
+
+
+
+
+proof fn bilinear(wx:int,wy:int,a:int,b:int,c:int,d:int)
+    requires wx==1 || wx==3,wy==1 || wy==3,
+    ensures wx*(wy*a+(4-wy)*c)+(4-wx)*(wy*b+(4-wy)*d)==
+        wx*wy*a+(4-wx)*wy*b+wx*(4-wy)*c+(4-wx)*(4-wy)*d,
+{
+    if wx==1 {
+        if wy==1 {
+            assert(wx*(wy*a+(4-wy)*c)+(4-wx)*(wy*b+(4-wy)*d)==
+                wx*wy*a+(4-wx)*wy*b+wx*(4-wy)*c+(4-wx)*(4-wy)*d)
+                by(nonlinear_arith) requires wx==1,wy==1;
+        }else{
+            assert(wx*(wy*a+(4-wy)*c)+(4-wx)*(wy*b+(4-wy)*d)==
+                wx*wy*a+(4-wx)*wy*b+wx*(4-wy)*c+(4-wx)*(4-wy)*d)
+                by(nonlinear_arith) requires wx==1,wy==3;
+        }
+    }else{
+        if wy==1 {
+            assert(wx*(wy*a+(4-wy)*c)+(4-wx)*(wy*b+(4-wy)*d)==
+                wx*wy*a+(4-wx)*wy*b+wx*(4-wy)*c+(4-wx)*(4-wy)*d)
+                by(nonlinear_arith) requires wx==3,wy==1;
+        }else{
+            assert(wx*(wy*a+(4-wy)*c)+(4-wx)*(wy*b+(4-wy)*d)==
+                wx*wy*a+(4-wx)*wy*b+wx*(4-wy)*c+(4-wx)*(4-wy)*d)
+                by(nonlinear_arith) requires wx==3,wy==3;
+        }
+    }
+}
+proof fn clipping(v:int)
+    ensures clipped(v)==verified_tiff_simd::clipped(v/64),
+{
+    if v<0 {}else if v>=16384 {}else{}
+}
+#[inline(always)]
+pub(super) fn rgb8(y:[u8;8],u:[u8;8],v:[u8;8]) -> (r:[[u8;4];8])
+    ensures forall|j:int|0<=j<8 ==> #[trigger] r@[j]==color(y@[j],u@[j],v@[j]),
+{
+    let r=verified_tiff_simd::yuv8(y,u,v);
+    assert forall|j:int|0<=j<8 implies #[trigger] r@[j]==color(y@[j],u@[j],v@[j]) by {
+        let yy=y@[j] as int*19077/256;
+        clipping(yy+v@[j] as int*26149/256-14234);
+        clipping(yy-u@[j] as int*6419/256-v@[j] as int*13320/256+8708);
+        clipping(yy+u@[j] as int*33050/256-17685);
+        assert(r@[j]@ =~= color(y@[j],u@[j],v@[j])@);
+    }
+    r
+}
+#[inline(always)]
+pub(super) fn rgb32(y:[u8;32],u:[u8;32],v:[u8;32]) -> (r:[[u8;4];32])
+    ensures forall|j:int|0<=j<32 ==> #[trigger] r@[j]==color(y@[j],u@[j],v@[j]),
+{
+    let r=verified_tiff_simd::yuv32(y,u,v);
+    assert forall|j:int|0<=j<32 implies #[trigger] r@[j]==color(y@[j],u@[j],v@[j]) by {
+        let yy=y@[j] as int*19077/256;
+        clipping(yy+v@[j] as int*26149/256-14234);
+        clipping(yy-u@[j] as int*6419/256-v@[j] as int*13320/256+8708);
+        clipping(yy+u@[j] as int*33050/256-17685);
+        assert(r@[j]@ =~= color(y@[j],u@[j],v@[j])@);
+    }
+    r
+}
+#[inline(always)]
+#[verifier::spinoff_prover]
+pub(super) fn rgb32_packed(y:[u8;32],u:[u8;32],v:[u8;32]) -> (r:[u8;96])
+    ensures forall|j:int|0<=j<96 ==> #[trigger] r@[j]==color(y@[j/3],u@[j/3],v@[j/3])@[j%3],
+{
+    let r=verified_tiff_simd::yuv32_rgb(y,u,v);
+    assert forall|j:int|0<=j<96 implies #[trigger] r@[j]==color(y@[j/3],u@[j/3],v@[j/3])@[j%3] by {
+        let k=j/3;let yy=y@[k] as int*19077/256;
+        clipping(yy+v@[k] as int*26149/256-14234);clipping(yy-u@[k] as int*6419/256-v@[k] as int*13320/256+8708);clipping(yy+u@[k] as int*33050/256-17685);
+        assert(verified_tiff_simd::yuv_pixel(y@[k],u@[k],v@[k])@ =~= color(y@[k],u@[k],v@[k])@);
+    }
+    r
+}
 #[inline(always)]
 fn chroma4(p:&[u8],base:usize,stride:usize,height:usize,w:usize,h:usize,x:usize,y:usize) -> (r:[u8;4])
     requires 1<=w<=16383,1<=h<=16383,x%2==0,x as int+4<=w,y<h,
@@ -138,37 +225,91 @@ fn chroma4(p:&[u8],base:usize,stride:usize,height:usize,w:usize,h:usize,x:usize,
                     requires wx==3,lo==c,hi==d;
             }
         }
-        assert(wx*lo+(4-wx)*hi==wx*wy*aa+(4-wx)*wy*bb+wx*(4-wy)*cc+(4-wx)*(4-wy)*dd)
-            by(nonlinear_arith) requires lo==wy*aa+(4-wy)*cc,hi==wy*bb+(4-wy)*dd;
+        bilinear(wx,wy as int,aa,bb,cc,dd);
     }
     lanes
 }
 
+
+
+spec fn weighted(p:Seq<u8>,base:usize,stride:usize,top:usize,bottom:usize,col:usize,odd:bool,j:int) -> int {
+    let lo=col as int+(j+1)/2;let hi=lo+1;
+    let wx=if j%2==0{1int}else{3int};let wy=if odd{3int}else{1int};
+    (wx*wy*p[base+top*stride+lo]+(4-wx)*wy*p[base+top*stride+hi]+
+        wx*(4-wy)*p[base+bottom*stride+lo]+(4-wx)*(4-wy)*p[base+bottom*stride+hi]+8)/16
+}
 #[inline(always)]
-pub(super) fn pixels4(p:&[u8],pw:usize,ph:usize,w:usize,h:usize,k:usize,x:usize,y:usize) -> (r:[[u8;4];4])
+fn interior8(p:&[u8],base:usize,stride:usize,height:usize,top:usize,bottom:usize,center:usize,odd:bool) -> (r:[u8;8])
+    requires top<height,bottom<height,center>0,center+7<stride,base as int+stride as int*height<=p.len(),
+    ensures forall|j:int|0<=j<8 ==> #[trigger] r@[j] as int==weighted(p@,base,stride,top,bottom,(center-1) as usize,odd,j),
+{
+    assert(base+top*stride+center-1+8<=p.len() && base+bottom*stride+center-1+8<=p.len()) by(nonlinear_arith)
+        requires top<height,bottom<height,center>0,center+7<stride,base+stride*height<=p.len(),stride>0;
+    let t=base+top*stride+center-1;let b=base+bottom*stride+center-1;
+    let mut upper=[0u8;8];let mut lower=[0u8;8];
+    let (_,tail)=p.split_at(t);let (line,_)=tail.split_at(8);upper.copy_from_slice(line);
+    let (_,tail)=p.split_at(b);let (line,_)=tail.split_at(8);lower.copy_from_slice(line);
+    let r=verified_tiff_simd::upsample8(upper,lower,odd);
+    assert forall|j:int|0<=j<8 implies #[trigger] r@[j] as int==weighted(p@,base,stride,top,bottom,(center-1) as usize,odd,j) by {
+        assert(upper@[(j+1)/2]==p@[base+top*stride+center-1+(j+1)/2]);
+        assert(upper@[(j+1)/2+1]==p@[base+top*stride+center+(j+1)/2]);
+        assert(lower@[(j+1)/2]==p@[base+bottom*stride+center-1+(j+1)/2]);
+        assert(lower@[(j+1)/2+1]==p@[base+bottom*stride+center+(j+1)/2]);
+    }
+    r
+}
+#[inline(always)]
+#[verifier::spinoff_prover]
+fn chroma8(p:&[u8],base:usize,stride:usize,height:usize,w:usize,h:usize,x:usize,y:usize) -> (r:[u8;8])
+    requires 1<=w<=16383,1<=h<=16383,x%2==0,x as int+8<=w,y<h,
+        (w+1)/2<=stride,(h+1)/2<=height,base as int+stride as int*height<=p.len(),
+    ensures forall|j:int| 0<=j<8 ==> #[trigger] r@[j]==chroma(p@,base,stride,w,h,(x+j) as usize,y),
+{
+    let center=x/2;
+    if center>0 && x+8<w && center+7<stride {
+        let top=if y==0{0}else{(y-1)/2};
+        let bottom=((y+1)/2).min((h-1)/2);
+        let r=interior8(p,base,stride,height,top,bottom,center,y%2!=0);
+        assert forall|j:int|0<=j<8 implies #[trigger] r@[j]==chroma(p@,base,stride,w,h,(x+j) as usize,y) by {
+            let xx=x as int+j;
+            assert((xx-1)/2==center-1+(j+1)/2);
+            assert((xx+1)/2==center+(j+1)/2);
+            assert((xx+1)/2<=(w-1)/2);
+            assert((xx%2==0)==(j%2==0));
+        }
+        return r;
+    }
+    let a=chroma4(p,base,stride,height,w,h,x,y);
+    let b=chroma4(p,base,stride,height,w,h,x+4,y);
+    let r=[a[0],a[1],a[2],a[3],b[0],b[1],b[2],b[3]];
+    assert forall|j:int|0<=j<8 implies #[trigger] r@[j]==chroma(p@,base,stride,w,h,(x+j) as usize,y) by {
+        if j<4 {assert(r@[j]==a@[j]);}else{assert(r@[j]==b@[j-4]);}
+    }
+    r
+}
+#[inline(always)]
+pub(super) fn pixels8(p:&[u8],pw:usize,ph:usize,w:usize,h:usize,k:usize,x:usize,y:usize) -> (r:[[u8;4];8])
     requires 1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,
-        k as int==w as int*y+x,x%2==0,x as int+4<=w,y<h,pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),
-    ensures forall|j:int|0<=j<4 ==> #[trigger] r@[j]==sample(p@,pw,ph,w,h,(k+j) as usize),
+        k as int==w as int*y+x,x%2==0,x as int+8<=w,y<h,pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),
+    ensures forall|j:int|0<=j<8 ==> #[trigger] r@[j]==sample(p@,pw,ph,w,h,(k+j) as usize),
 {
     assert(pw*ph<=268435456) by(nonlinear_arith) requires pw<=16384,ph<=16384;
     assert((pw/2)*(ph/2)<=67108864) by(nonlinear_arith) requires pw<=16384,ph<=16384;
     let ylen=pw*ph;let clen=(pw/2)*(ph/2);
     assert(ylen+2*clen<=p.len()) by(nonlinear_arith) requires ylen==pw*ph,clen==(pw/2)*(ph/2),pw*ph+2*(pw/2)*(ph/2)<=p.len();
-    let yy=[at(p,0,pw,ph,x,y),at(p,0,pw,ph,x+1,y),at(p,0,pw,ph,x+2,y),at(p,0,pw,ph,x+3,y)];
-    let u=chroma4(p,ylen,pw/2,ph/2,w,h,x,y);
-    let v=chroma4(p,ylen+clen,pw/2,ph/2,w,h,x,y);
-    let r=rgb4(yy,u,v);
-    assert forall|j:int|0<=j<4 implies #[trigger] r@[j]==sample(p@,pw,ph,w,h,(k+j) as usize) by {
-        assert(k as int+j<w as int*h) by(nonlinear_arith) requires k==w*y+x,y<h,x+4<=w,0<=j<4,w>0;
+    assert(y*pw+x+8<=p.len()) by(nonlinear_arith) requires y<h,h<=ph,x+8<=w,w<=pw,pw*ph<=p.len();
+    let mut yy=[0u8;8];let (head,_)=p.split_at(y*pw+x+8);let (_,line)=head.split_at(y*pw+x);yy.copy_from_slice(line);
+    let u=chroma8(p,ylen,pw/2,ph/2,w,h,x,y);
+    let v=chroma8(p,ylen+clen,pw/2,ph/2,w,h,x,y);
+    let r=rgb8(yy,u,v);
+    assert forall|j:int|0<=j<8 implies #[trigger] r@[j]==sample(p@,pw,ph,w,h,(k+j) as usize) by {
+        assert(k as int+j<w as int*h) by(nonlinear_arith) requires k==w*y+x,y<h,x+8<=w,0<=j<8,w>0;
         assert(w as int*h<=268435456) by(nonlinear_arith) requires w<=16383,h<=16383;
-        assert(y as int*pw+x+j<p.len()) by(nonlinear_arith) requires y<h,h<=ph,x+4<=w,w<=pw,0<=j<4,pw*ph<=p.len();
-        assert(k as int+j==y as int*w+(x as int+j)) by(nonlinear_arith) requires k==w*y+x;
+        assert(y as int*pw+x+j<p.len()) by(nonlinear_arith) requires y<h,h<=ph,x+8<=w,w<=pw,0<=j<8,pw*ph<=p.len();
+        assert(k as int+j==y as int*w+(x as int+j));
         vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(k as int+j,w as int,y as int,x as int+j);
-        assert(((k+j) as usize)/w==y && ((k+j) as usize)%w==x+j);
-        assert(r@[j]==color(yy@[j],u@[j],v@[j]));
-        assert(yy@[j]==p@[y*pw+x+j]) by {if j==0 {} else if j==1 {} else if j==2 {} else {}};
-        assert(u@[j]==chroma(p@,ylen,(pw/2) as usize,w,h,(x+j) as usize,y));
-        assert(v@[j]==chroma(p@,(ylen+clen) as usize,(pw/2) as usize,w,h,(x+j) as usize,y));
+        assert(yy@[j]==p@[y*pw+x+j]);
+        assert(r@[j]@ =~= color(yy@[j],u@[j],v@[j])@);
     }
     r
 }

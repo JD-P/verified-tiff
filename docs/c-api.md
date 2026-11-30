@@ -1,5 +1,12 @@
 # Partial libtiff C compatibility interface
 
+The [WebP parity pass](webp-parity.md) keeps the public ABI and failure-atomic
+staging while adding packed RGB output and zeroed workspace allocation.
+The adapter's zeroed allocator establishes the explicit initialization
+precondition of `native_vp8::decode_yuv_zeroed`; this composition remains outside
+the whole-core proof. Allocation accounting and work reservations remain in force.
+
+
 The [C shim hardening and coverage report](c-shim-hardening.md) records the current boundary tests, failure injection, fixes and 100% measured C function/line/branch coverage. This is test coverage, not a C proof.
 
 

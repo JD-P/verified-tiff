@@ -37,6 +37,7 @@ proof fn painted_step(p:Seq<u8>,w:usize,h:usize,x:usize,y:usize,pred:Seq<u8>,del
     }
     assert(paint_values(p,w,x,y,pred,delta,k).update(at,pr::clipped(pred[k as int] as int+delta[k as int] as int)) =~= paint_values(p,w,x,y,pred,delta,(k+1) as usize));
 }
+#[inline(always)]
 fn write(p:&mut[u8],w:usize,h:usize,x:usize,y:usize,pred:&[u8;16],delta:&[i32;16])
     requires ed::geometry(old(p)@,w,h,x,y,4),forall|j:int|0<=j<16 ==> -1250000<=#[trigger] delta@[j]<=1250000,
     ensures final(p).len()==old(p).len(),final(p)@==paint_values(old(p)@,w,x,y,pred@,delta@,16),
@@ -44,38 +45,45 @@ fn write(p:&mut[u8],w:usize,h:usize,x:usize,y:usize,pred:&[u8;16],delta:&[i32;16
     let ghost before=p@;let mut k=0usize;
     proof{reveal(paint_values);assert(p@ =~= paint_values(before,w,x,y,pred@,delta@,0));}
     while k<16
-        invariant k<=16,ed::geometry(p@,w,h,x,y,4),ed::geometry(before,w,h,x,y,4),p@==paint_values(before,w,x,y,pred@,delta@,k),before==old(p)@,
+        invariant k<=16,k%4==0,ed::geometry(p@,w,h,x,y,4),ed::geometry(before,w,h,x,y,4),
+            p@==paint_values(before,w,x,y,pred@,delta@,k),before==old(p)@,
             forall|j:int|0<=j<16 ==> -1250000<=#[trigger] delta@[j]<=1250000,
         decreases 16-k,
     {
-        let xx=x+k%4;let yy=y+k/4;
-        assert(yy*w+xx<p.len()) by(nonlinear_arith) requires yy<h,xx<w,w>0,p.len()==w*h;
-        assert(yy*w+xx<=268435455) by(nonlinear_arith) requires yy<h,xx<w,w<=16384,h<=16384;
-        let at=yy*w+xx;let v=pr::clip(pred[k] as i32+delta[k]);
-        proof{painted_step(before,w,h,x,y,pred@,delta@,k);}
-        p[at]=v;k=k+1;
+        assert((y+k/4)*w+x<=268435455) by(nonlinear_arith)
+            requires y+k/4<h,x<w,w<=16384,h<=16384;
+        let at=(y+k/4)*w+x;
+        assert(at+4<=p.len()) by(nonlinear_arith) requires at==(y+k/4)*w+x,y+k/4<h,x+4<=w,w>0,p.len()==w*h;
+        let a=[pred[k] as i32,pred[k+1] as i32,pred[k+2] as i32,pred[k+3] as i32];
+        let b=[delta[k],delta[k+1],delta[k+2],delta[k+3]];
+        let sum=verified_tiff_simd::add(a,b);
+        let v=verified_tiff_simd::pack_clipped(sum);
+        let ghost previous=p@;
+        proof {
+            painted_step(before,w,h,x,y,pred@,delta@,k);
+            painted_step(before,w,h,x,y,pred@,delta@,(k+1) as usize);
+            painted_step(before,w,h,x,y,pred@,delta@,(k+2) as usize);
+            painted_step(before,w,h,x,y,pred@,delta@,(k+3) as usize);
+        }
+        let (_,tail)=p.split_at_mut(at);let (row,_)=tail.split_at_mut(4);
+        row.copy_from_slice(&v);
+        assert(p@ =~= previous.update(at as int,v[0]).update(at as int+1,v[1]).update(at as int+2,v[2]).update(at as int+3,v[3]));
+        assert(p@==paint_values(before,w,x,y,pred@,delta@,(k+4) as usize));
+        k+=4;
     }
 }
-pub(super) fn block(p:&mut[u8],w:usize,h:usize,x:usize,y:usize,small:bool,mode:usize,e:&[u8;33],dc:u8,ox:usize,oy:usize,c:&[i32;16])
+#[inline(always)]
+pub(super) fn block(p:&mut[u8],w:usize,h:usize,x:usize,y:usize,small:bool,mode:usize,e:&[u8;33],dc:u8,ox:usize,oy:usize,c:&[i32;16],kind:u8)
     requires ed::geometry(old(p)@,w,h,x,y,4),ox<=12,oy<=12,
         small ==> mode<10 && x%4==0 && y%4==0 && w%16==0,!small ==> mode<4,
-        forall|j:int|0<=j<16 ==> -32768<=#[trigger] c@[j]<=32767,
+        forall|j:int|0<=j<16 ==> -32768<=#[trigger] c@[j]<=32767,kind<=2,
+        kind<=1 ==> forall|k:int|1<=k<16 ==> #[trigger] c@[k]==0,
     ensures final(p).len()==old(p).len(),final(p)@==paint(old(p)@,w,x,y,predictions(old(p)@,w,x,y,small,mode,e@,dc,ox,oy),c@,16),
 {
     let se=if small{ed::small(p,w,h,x,y)}else{[0u8;13]};
-    let mut pred=[0u8;16];let mut k=0usize;
     let ghost expected=predictions(p@,w,x,y,small,mode,e@,dc,ox,oy);
-    while k<16
-        invariant k<=16,ox<=12,oy<=12,small ==> mode<10,!small ==> mode<4,
-            expected==predictions(p@,w,x,y,small,mode,e@,dc,ox,oy),
-            small ==> forall|j:int|0<=j<13 ==> #[trigger] se@[j]==ed::little(p@,w,x,y,j as usize),
-            forall|j:int|0<=j<k ==> #[trigger] pred@[j]==expected[j],
-        decreases 16-k,
-    {
-        if small{assert(se@ =~= Seq::new(13,|j:int|ed::little(p@,w,x,y,j as usize)));}
-        pred[k]=if small{pr::predict4(&se,mode,k)}else{pr::predict(e,mode,ox+k%4,oy+k/4,dc)};k=k+1;
-    }
-    assert(pred@ =~= expected);let delta=tx::transform(c,false);
+    let pred=if small {pr::block4(&se,mode)}else{pr::large4(e,mode,ox,oy,dc)};
+    assert(pred@ =~= expected);let delta=tx::transform_kind(c,kind);
     assert(delta@ =~= Seq::new(16,|j:int|tx::sample(c@,j,false)));
     write(p,w,h,x,y,&pred,&delta);
 }

@@ -26,7 +26,7 @@ pub(super) fn decode(s:&[u8],r:ar::Reader,p:&[u8],tree:&[i16],root:usize) -> (ou
         decreases fuel,
     {
         reveal_with_fuel(walk,1);if node>=p.len() || fuel==0{return Err(Error::Invalid);}
-        let (b,after)=ar::bit(s,t,p[node])?;t=after;
+        let b=ar::bit_mut(s,&mut t,p[node])?;
         let child=tree[2*node+if b{1}else{0}];
         if child<=0{if child< -255{return Err(Error::Invalid);}return Ok(((-child) as u8,t));}
         node=child as usize;fuel=fuel-1;
@@ -51,7 +51,7 @@ pub(super) fn extra(s:&[u8],r:ar::Reader,p:&[u8]) -> (out:Result<(u32,ar::Reader
         decreases p.len()-i,
     {
         reveal_with_fuel(suffix,1);if i==p.len(){return Ok((v,t));}
-        let (b,after)=ar::bit(s,t,p[i])?;t=after;
+        let b=ar::bit_mut(s,&mut t,p[i])?;
         proof{crate::zstd_bits::power_step(i as int);}
         v=2*v+if b{1}else{0};i=i+1;
     }

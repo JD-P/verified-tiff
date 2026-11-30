@@ -37,8 +37,11 @@ pub(super) fn filter(w:usize,h:usize,filters:&[Filter],yp:&mut[u8],up:&mut[u8],v
         assert(y<h/16) by(nonlinear_arith) requires i==width*y+x,0<=x<width,i<width*(h/16),width>0;
         let f=filters[i];
         plane::filter(yp,w,h,x*16,y*16,16,false,f,batched);
-        plane::filter(up,w/2,h/2,x*8,y*8,8,true,f,batched);
-        plane::filter(vp,w/2,h/2,x*8,y*8,8,true,f,batched);i=i+1;
+        if batched {plane::filter_pair(up,vp,w/2,h/2,x*8,y*8,f);}else{
+            plane::filter(up,w/2,h/2,x*8,y*8,8,true,f,false);
+            plane::filter(vp,w/2,h/2,x*8,y*8,8,true,f,false);
+        }
+        i+=1;
     }
 }
 }

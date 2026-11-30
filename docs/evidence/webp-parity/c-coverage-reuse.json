@@ -1,0 +1,38 @@
+{
+  "scope": "C-only function, line and branch coverage; Rust evidence is fresh and separate.",
+  "evidence": "docs/evidence/full-image-reader-x86/summary.json",
+  "evidence_sha256": "61189fcbd11c89f00c0a340791fa4e5afb973ebb9cdcc1a612685e0929f0adfc",
+  "record_commit": "1a58ad8b1359410aa4178968e3918b833817355c",
+  "coverage": {
+    "lines": [
+      1363,
+      1363
+    ],
+    "functions": [
+      243,
+      243
+    ],
+    "branches": [
+      1465,
+      1465
+    ]
+  },
+  "identical_c_compile_inputs_sha256": {
+    "compat/tiff_compat.c": "c3007e9aa5c5b75a833bb72dfe717f4ab294bd9ba5a510a5dd3fac0bd15331fb",
+    "compat/bridge.h": "d020df424cf0d688ce52b01bd59f3197ffbcbca65097bf46f59be6609b5ff98c",
+    "compat/color_api.inc": "7f41965740d76a8b58bcb9a5438d0faa962882a32a843c64ed54cbab874d2dc0",
+    "compat/field_schemas.inc": "6c620456c8996867dbb7a1e3831e1ca816f4d28b0def37d7b58cb969d9f4d5dd",
+    "compat/fields.inc": "f9fb1e48aa6e439f854d6dc9028b4b28348f1f9f973b3b78748f042ad06f0aea",
+    "compat/generate_fields.py": "c623255ffb54fcff2fffdfcfc459870305a8ce34110cfea1f97b5f4915d8c430",
+    "compat/generate_stubs.py": "1252e1b3f3f541258ee3fb0adbfc54883c7127598bed61ec674c7d0bb77efbc6",
+    "compat/include/tiff.h": "ff8668357867cefdb31d7807a441fea04422bcff929303be09e16d99c7528fa6",
+    "compat/include/tiffconf.h": "657217fb9e8e3f396373481da9c5065f474ea15e92fed87efedf4494b4325179",
+    "compat/include/tiffio.h": "a277ca92dd3962012db24d1c38df68565e045290be43f0a84ad0edbfc8051ee1",
+    "compat/include/tiffvers.h": "504b746b8ddbad7b3f16ede22700372e7e42a7ea31d0fdf1be60001e75aa62bb",
+    "compat/include/verified_tiff.h": "31d342516dd2b486dcf492116c7ce681b9dd40a8cb5e55d7560eaad3b643ba9c",
+    "compat/logluv_api.inc": "52816f8eb517236bedcade02ef9b09237ce574aef7fee05bc7c6564ce25a05ce",
+    "compat/reader_api.inc": "d6ca0db5ab5977ca7e81f4c6125aebc2393d406dd1dbd217791bdfc96659b837",
+    "compat/uv_table.inc": "b3a324afe7de5407b5d3a64d053c2ffdffc3f60a6a90c6f7911568d096a78373",
+    "compat/writer.inc": "eb2c5e2a846690c1b7df13a09c954a841d71a8bb12f847647a694b7ae7bbbbfc"
+  }
+}

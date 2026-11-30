@@ -377,7 +377,7 @@ multiply-add or host floating-point conversion is introduced into the core.
 
 The current [hardware FP pass](native-float.md) keeps those numerical models
 and uses five explicitly trusted scalar primitives for finite LERC arithmetic.
-WebP also uses the eleven trusted integer lane operations and CPU dispatch in
+WebP also uses the 29 trusted integer lane operations and CPU dispatch in
 [the SSE2 boundary](webp-simd.md), with the original scalar fallback.
 Decoder acceptance, sample contracts and resource limits remain unchanged.
 

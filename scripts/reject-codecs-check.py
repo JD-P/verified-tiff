@@ -9,7 +9,7 @@ changes={
  'webp-predictor':('webp_predict.rs','clip(l as i32+t as i32-tl as i32)','clip(l as i32+t as i32+tl as i32)','webp_predict','predict_one','postcondition not satisfied'),
  'webp-palette':('webp_inverse.rs','(out[source][1] as usize/(bit_divisor(shift) as usize))%modulus','(out[source][0] as usize/(bit_divisor(shift) as usize))%modulus','webp_inverse','index','postcondition not satisfied'),
  'webp-cross-color':('webp_predict.rs','let d=color_delta(m[2],p[1]);','let d=color_delta(m[0],p[1]);','webp_predict','inverse_color','postcondition not satisfied'),
- 'vp8-bool':('vp8_bool.rs','let take=t.value>=split;','let take=t.value>split;','vp8_bool','bit','postcondition not satisfied'),
+ 'vp8-bool':('vp8_bool.rs','let take=t.value>=split;','let take=t.value>split;','vp8_bool','bit_mut','assertion failed'),
  'vp8-color':('vp8_color.rs','clip(yy+u as i32*33050/256-17685),255]','clip(yy+u as i32*33050/256-17685),254]','vp8_color','rgb','postcondition not satisfied'),
  'webp-alpha':('webp_alpha.rs','else if x==0{p[i-w]}','else if x==0{0}','webp_alpha','predict','postcondition not satisfied'),
 }

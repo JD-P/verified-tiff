@@ -83,6 +83,57 @@ pub(super) open spec fn finish(s:Seq<u8>,c:Config,g:Seq<GroupModel>,meta:Seq<Pix
         }
     }
 }
+
+pub(super) open spec fn repeated(v:wp::State,p:Pixel,cb:usize,n:nat) -> wp::State {
+    wp::State {pixels:v.pixels+Seq::new(n,|i:int|p),left:(v.left-n) as usize,
+        cache:if n>0 && cb>0{v.cache.update(wp::bucket(p,cb as int),p)}else{v.cache},..v}
+}
+pub(super) proof fn constant_run(s:Seq<u8>,c:Config,g:Seq<GroupModel>,meta:Seq<Pixel>,total:int,v:wp::State,p:Pixel,n:nat,fuel:nat)
+    requires g.len()>0,v.dist==1,0<v.pixels.len(),v.pixels.last()==p,
+        n<=v.left<=total-v.pixels.len(),n<=fuel,v.pixels.len()+fuel==total,
+    ensures finish(s,c,g,meta,0,total,v,fuel)==finish(s,c,g,meta,0,total,repeated(v,p,c.cache,n),(fuel-n) as nat),
+    decreases n,
+{
+    if n==0 {assert(repeated(v,p,c.cache,0)==v) by {
+        assert(v.pixels+Seq::<Pixel>::empty() =~= v.pixels);
+    }}else{
+        reveal_with_fuel(finish,1);reveal(wp::step);
+        let next=repeated(v,p,c.cache,1);
+        assert(next.pixels =~= v.pixels.push(p));
+        assert(wp::step(s,c,g[0],total,v)==Some(next));
+        constant_run(s,c,g,meta,total,next,p,(n-1) as nat,(fuel-1) as nat);
+        assert(repeated(next,p,c.cache,(n-1) as nat)==repeated(v,p,c.cache,n)) by {
+            assert(repeated(next,p,c.cache,(n-1) as nat).pixels =~= repeated(v,p,c.cache,n).pixels);
+            if n>1 && c.cache>0 {assert(next.cache.update(wp::bucket(p,c.cache as int),p)==next.cache);}
+        }
+    }
+}
+
+spec fn copied(v:wp::State,values:Seq<Pixel>,n:nat) -> wp::State {
+    wp::State {pixels:v.pixels+values.take(n as int),left:(v.left-n) as usize,
+        cache:crate::webp_cache::applied(v.cache,values,n),..v}
+}
+proof fn copied_run(s:Seq<u8>,c:Config,g:Seq<GroupModel>,meta:Seq<Pixel>,total:int,v:wp::State,values:Seq<Pixel>,n:nat,fuel:nat)
+    requires g.len()>0,c.cache==1,v.cache.len()==2048,0<v.dist<=v.pixels.len(),
+        n<=values.len()<=v.left<=total-v.pixels.len(),values.len()<=v.dist,n<=fuel,v.pixels.len()+fuel==total,
+        forall|j:int|0<=j<values.len() ==> #[trigger] values[j]==v.pixels[v.pixels.len()-v.dist+j],
+    ensures finish(s,c,g,meta,0,total,v,fuel)==finish(s,c,g,meta,0,total,copied(v,values,n),(fuel-n) as nat),
+    decreases n,
+{
+    if n==0 {
+        crate::webp_cache::empty(v.cache,values);
+        assert(values.take(0) =~= Seq::<Pixel>::empty());
+        assert(copied(v,values,0)==v);
+    }else{
+        copied_run(s,c,g,meta,total,v,values,(n-1) as nat,fuel);
+        let before=copied(v,values,(n-1) as nat);
+        reveal_with_fuel(finish,1);reveal(wp::step);
+        crate::webp_cache::append(v.cache,values,(n-1) as nat);
+        assert(before.pixels[before.pixels.len()-v.dist]==values[n-1]);
+        assert(values.take(n as int) =~= values.take(n as int-1).push(values[n-1]));
+        assert(wp::step(s,c,g[0],total,before)==Some(copied(v,values,n)));
+    }
+}
 pub(super) fn decode(s:&[u8],c:Config,g:&[Group],meta:&[Pixel],meta_bits:usize,out:&mut[Pixel]) -> (r:Result<Bits,Error>)
     requires c.valid(s@),meta_bits<=9,old(out).len()>=c.w as int*c.h,forall|i:int|0<=i<g.len() ==> g@[i].valid(),
     ensures final(out).len()==old(out).len(),
@@ -108,6 +159,94 @@ pub(super) fn decode(s:&[u8],c:Config,g:&[Group],meta:&[Pixel],meta_bits:usize,o
             goal==finish(s@,c,groups(g@),meta@,meta_bits,total as int,cur.model(out@),(total-cur.pos) as nat),
         decreases total-cur.pos,
     {
+        if meta_bits==0 && g.len()>0 && cur.left>0 && cur.dist>1 && cur.dist<=cur.pos && cur.left<=total-cur.pos {
+            let start=cur.pos;let left=cur.left;let dist=cur.dist;let n=left.min(dist);
+            let ghost previous=out@;let ghost state=cur.model(out@);
+            let (prefix,tail)=out.split_at_mut(start);
+            let (span,_)=tail.split_at_mut(n);
+            let (_,source)=prefix.split_at(start-dist);let (source,_)=source.split_at(n);
+            span.copy_from_slice(source);
+            assert(out@.take(start as int) =~= previous.take(start as int));
+            if c.cache==1 {
+                let (_,suffix)=out.split_at(start);let (values,_)=suffix.split_at(n);
+                let ghost copied_values=values@;
+                assert forall|j:int|0<=j<n implies #[trigger] copied_values[j]==state.pixels[state.pixels.len()-dist+j] by {};
+                proof{copied_run(s@,c,groups(g@),meta@,total as int,state,copied_values,n as nat,(total-start) as nat);}
+                let ghost cache_before=cur.cache@;
+                assert(cache_before==state.cache);
+                crate::webp_cache::update(&mut cur.cache,values);
+                assert(cur.cache@==crate::webp_cache::applied(state.cache,copied_values,n as nat));
+                assert(copied_values.take(n as int) =~= copied_values);
+                cur.pos+=n;cur.left-=n;
+                assert(out@.take(cur.pos as int) =~= state.pixels+copied_values);
+                assert(cur.model(out@)==copied(state,copied_values,n as nat));
+                continue;
+            }
+
+            let mut i=0usize;
+            while i<n
+                invariant i<=n,start+n<=total,0<n<=dist<=start,cur.pos==start+i,cur.left==left-i,cur.dist==dist,left<=total-start,n<=left,
+                    c.valid(s@),meta_bits==0,g.len()>0,cur.valid(s@,out@,total),
+                    cur.bits.end==c.bits.end,cur.bits.pos()>=c.bits.pos(),out.len()==old(out).len(),
+                    forall|j:int|0<=j<n ==> #[trigger] out@[start+j]==out@[start-dist+j],
+                    forall|j:int|total<=j<out.len() ==> out@[j]==old(out)@[j],
+                    goal==finish(s@,c,groups(g@),meta@,meta_bits,total as int,wp::initial(c.bits.pos()),total as nat),
+                    goal==finish(s@,c,groups(g@),meta@,0,total as int,cur.model(out@),(total-cur.pos) as nat),
+                decreases n-i,
+            {
+                reveal_with_fuel(finish,1);reveal(wp::step);
+                let ghost state=cur.model(out@);
+                let value=out[cur.pos];
+                assert(value==out@[cur.pos-dist]);
+                if c.cache>0 {cur.cache[wp::hash(value,c.cache)]=value;}
+                cur.pos+=1;cur.left-=1;i+=1;
+                assert(out@.take(cur.pos as int) =~= state.pixels.push(value));
+                assert(wp::step(s@,c,g@[0].model(),total as int,state)==Some(cur.model(out@)));
+            }
+            continue;
+        }
+        if meta_bits==0 && g.len()>0 && cur.left>0 && cur.dist==1 && cur.pos>0 && cur.left<=total-cur.pos {
+            let n=cur.left;let start=cur.pos;let value=out[start-1];
+            let ghost previous=cur.model(out@);
+            proof {constant_run(s@,c,groups(g@),meta@,total as int,previous,value,n as nat,(total-start) as nat);}
+            let (_,rest)=out.split_at_mut(start);
+            let (span,_)=rest.split_at_mut(n);
+            let mut i=0usize;
+            while i<span.len()
+                invariant span.len()==n,i<=n,forall|j:int|0<=j<i ==> #[trigger] span@[j]==value,
+                decreases n-i,
+            {span[i]=value;i+=1;}
+            if c.cache>0 {cur.cache[wp::hash(value,c.cache)]=value;}
+            cur.pos+=n;cur.left=0;
+            assert(out@.take(cur.pos as int) =~= previous.pixels+Seq::new(n as nat,|i:int|value));
+            assert(cur.model(out@)==repeated(previous,value,c.cache,n as nat));
+            continue;
+        }
+        if meta_bits==0 && g.len()>0 && cur.left>0 {
+            let start=cur.pos;let left=cur.left;
+            while cur.left>0
+                invariant c.valid(s@),g.len()>0,meta_bits==0,total==c.w as int*c.h,
+                    start<=cur.pos<=total,cur.pos+cur.left==start+left,left>0,
+                    cur.valid(s@,out@,total),cur.bits.end==c.bits.end,cur.bits.pos()>=c.bits.pos(),
+                    goal==finish(s@,c,groups(g@),meta@,meta_bits,total as int,wp::initial(c.bits.pos()),total as nat),
+                    out.len()==old(out).len(),forall|i:int|total<=i<out.len() ==> out@[i]==old(out)@[i],
+                    goal==finish(s@,c,groups(g@),meta@,0,total as int,cur.model(out@),(total-cur.pos) as nat),
+                decreases cur.left,
+            {
+                if cur.dist==0 || cur.dist>cur.pos || cur.left>total-cur.pos {
+                    reveal_with_fuel(finish,1);reveal(wp::step);return Err(Error::Invalid);
+                }
+                reveal_with_fuel(finish,1);reveal(wp::step);
+                let ghost previous=cur.model(out@);
+                let value=out[cur.pos-cur.dist];
+                out[cur.pos]=value;
+                if c.cache>0 {cur.cache[wp::hash(value,c.cache)]=value;}
+                cur.left-=1;cur.pos+=1;
+                assert(out@.take(cur.pos as int) =~= previous.pixels.push(value));
+                assert(wp::step(s@,c,g@[0].model(),total as int,previous)==Some(cur.model(out@)));
+            }
+            continue;
+        }
         reveal_with_fuel(finish,1);let group=select(c,meta,meta_bits,cur.pos)?;
         if group>=g.len(){return Err(Error::Invalid);}
         cur.advance(s,c,&g[group],total,out)?;

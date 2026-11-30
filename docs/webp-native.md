@@ -1,24 +1,21 @@
 # Native static WebP for TIFF
 
-VP8 transforms and color conversion use the existing SSE2 dispatch and eleven
-trusted integer operations. VP8 deblocking checks eight positions along one
-edge together on the accelerated path. It computes the edge geometry and
-threshold once and skips a batch when both center pairs agree at every
-position. For an active edge it loads eight contiguous bytes from each of
-eight rows. It transposes vertical edges so each tap occupies eight lanes,
-then calculates the VP8 masks, adjustments, shifts and clamps across those
-lanes. The x86-64 release emits packed SSE2 instructions for that arithmetic.
-The dispatcher selects the original per-position filter on CPUs without SSE2.
-Both implementations prove the same ordered result, including where horizontal
-and vertical edges intersect. [Batched filter](../src/vp8_filter_lanes.rs) ·
-[SSE2 dispatch](webp-simd.md)
+The current [parity pass](webp-parity.md) targets eighteen native, RGBA and
+cropped reads. Sixteen-position filters, paired chroma, packed RGB output,
+bounded match spans and direct alpha transforms retain exact stream acceptance,
+pixels, work reservations and suffixes. Opaque RGB can render directly without
+an RGBA image pass. The ordinary scalar filter remains the fallback when SSE2
+is absent. Optional SSSE3 and AVX2 kernels are guarded separately.
 
-The ordinary i586 release also ran under an emulated Pentium III. CPUID and
-the production dispatcher both reported SSE2 absent. All 140 VP8 images and
-242 VP8L cases matched libwebp. The Linux LP64 public C reader ran on an
-emulated AArch64 Cortex-A53 and matched pinned libtiff on all 24 native,
-RGBA and cropped comparisons. [Pentium III run](evidence/webp-filter-alpha/pentium3.log)
- · [AArch64 public reads](evidence/webp-filter-alpha/aarch64.json)
+The numerical boundary now has 29 fixed-size integer operations plus CPU
+dispatch. These primitive bodies are trusted, not proved. The core proves their
+composition with original scalar models, bounds and output frames.
+[Exact boundary](webp-simd.md) · [Current evidence](evidence/webp-parity/validation.json)
+
+Earlier Pentium III/AArch64 results are preserved in
+[evidence/webp-filter-alpha](evidence/webp-filter-alpha/summary.json).
+The current pass records fresh Pentium III, Core 2 without AVX2, forced-scalar,
+and AArch64 execution separately.
 
 Compression 50001 in the C reader supports both lossless VP8L and lossy VP8,
 with opaque or alpha-bearing RGB/RGBA output. This replaces the C reader's

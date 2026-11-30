@@ -90,6 +90,28 @@ pub fn decode_yuv(s:&[u8],w:usize,h:usize,pixels:&mut[u8],columns:&mut[Context],
         forall|i:int|shape(w,h).bytes<=i<old(pixels).len() ==> final(pixels)@[i]==old(pixels)@[i],
         forall|i:int|shape(w,h).columns<=i<old(columns).len() ==> final(columns)@[i]==old(columns)@[i],
         forall|i:int|shape(w,h).blocks<=i<old(filters).len() ==> final(filters)@[i]==old(filters)@[i],
+{decode_yuv_impl::<false>(s,w,h,pixels,columns,filters,budget)}
+/// Same decode contract for an already zero-initialized scratch prefix.
+/// The caller must satisfy the explicit zero-initialization precondition.
+pub fn decode_yuv_zeroed(s:&[u8],w:usize,h:usize,pixels:&mut[u8],columns:&mut[Context],filters:&mut[Filter],budget:&mut Budget) -> (res:Result<Info,Error>)
+    requires forall|i:int|0<=i<old(pixels).len() && i<shape(w,h).bytes ==> #[trigger] old(pixels)@[i]==0,
+    ensures final(pixels).len()==old(pixels).len(),final(columns).len()==old(columns).len(),final(filters).len()==old(filters).len(),final(budget).remaining<=old(budget).remaining,
+        res.is_ok()==(dimensions(w,h) && old(pixels).len()>=shape(w,h).bytes && old(columns).len()>=shape(w,h).columns && old(filters).len()>=shape(w,h).blocks &&
+            decoded(s@,w,h).is_some() && cost(s.len() as int,w,h)<=old(budget).remaining),
+        res.is_ok() ==> res.unwrap()==shape(w,h) && final(pixels)@.take(shape(w,h).bytes as int)==decoded(s@,w,h).unwrap() && final(budget).remaining as int+cost(s.len() as int,w,h)==old(budget).remaining,
+        forall|i:int|shape(w,h).bytes<=i<old(pixels).len() ==> final(pixels)@[i]==old(pixels)@[i],
+        forall|i:int|shape(w,h).columns<=i<old(columns).len() ==> final(columns)@[i]==old(columns)@[i],
+        forall|i:int|shape(w,h).blocks<=i<old(filters).len() ==> final(filters)@[i]==old(filters)@[i],
+{decode_yuv_impl::<true>(s,w,h,pixels,columns,filters,budget)}
+fn decode_yuv_impl<const ZEROED:bool>(s:&[u8],w:usize,h:usize,pixels:&mut[u8],columns:&mut[Context],filters:&mut[Filter],budget:&mut Budget) -> (res:Result<Info,Error>)
+    requires !ZEROED || forall|i:int|0<=i<old(pixels).len() && i<shape(w,h).bytes ==> #[trigger] old(pixels)@[i]==0,
+    ensures final(pixels).len()==old(pixels).len(),final(columns).len()==old(columns).len(),final(filters).len()==old(filters).len(),final(budget).remaining<=old(budget).remaining,
+        res.is_ok()==(dimensions(w,h) && old(pixels).len()>=shape(w,h).bytes && old(columns).len()>=shape(w,h).columns && old(filters).len()>=shape(w,h).blocks &&
+            decoded(s@,w,h).is_some() && cost(s.len() as int,w,h)<=old(budget).remaining),
+        res.is_ok() ==> res.unwrap()==shape(w,h) && final(pixels)@.take(shape(w,h).bytes as int)==decoded(s@,w,h).unwrap() && final(budget).remaining as int+cost(s.len() as int,w,h)==old(budget).remaining,
+        forall|i:int|shape(w,h).bytes<=i<old(pixels).len() ==> final(pixels)@[i]==old(pixels)@[i],
+        forall|i:int|shape(w,h).columns<=i<old(columns).len() ==> final(columns)@[i]==old(columns)@[i],
+        forall|i:int|shape(w,h).blocks<=i<old(filters).len() ==> final(filters)@[i]==old(filters)@[i],
 {
     reveal(decoded);let info=storage(w,h)?;
     if pixels.len()<info.bytes || columns.len()<info.columns || filters.len()<info.blocks{return Err(Error::OutputTooSmall);}
@@ -97,7 +119,8 @@ pub fn decode_yuv(s:&[u8],w:usize,h:usize,pixels:&mut[u8],columns:&mut[Context],
     let r=riff::inspect(s,w,h)?;if r.kind!=2{return Err(Error::Unsupported);}
     let f=frame::parse(s,r.at,r.end)?;
     let (area,_)=pixels.split_at_mut(info.bytes);let (cols,_)=columns.split_at_mut(info.columns);let (fs,_)=filters.split_at_mut(info.blocks);
-    zero(area);initialize_columns(cols);initialize_filters(fs);
+    if !ZEROED {zero(area);}
+    initialize_columns(cols);initialize_filters(fs);
     let (yp,uv)=area.split_at_mut(info.y_len);let (up,vp)=uv.split_at_mut(info.chroma_len);
     let left=Context::empty();assert(left.modes@ =~= image::empty_context().modes);assert(left.nz@ =~= image::empty_context().nz);
     let st=image::State {reader:f.reader,parts:f.parts,left};
@@ -118,16 +141,16 @@ fn render_row(p:&[u8],pw:usize,ph:usize,w:usize,h:usize,y:usize,row:&mut[[u8;4]]
     assert(y*w+w<=268435456) by(nonlinear_arith) requires y<h<=16383,w<=16383;
     let base=y*w;
     let mut x=0usize;
-    while lanes && w-x>=4
+    while lanes && w-x>=8
         invariant x<=w,x%2==0,row.len()==w,base as int==y as int*w,base as int+w<=268435456,
             1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,
             y<h,pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),
             forall|j:int| 0<=j<x ==> #[trigger] row@[j]==crate::vp8_color::sample(p@,pw,ph,w,h,(base+j) as usize),
         decreases w-x,
     {
-        assert(base as int+x==w as int*y+x) by(nonlinear_arith) requires base==y*w;
-        let batch=crate::vp8_color::pixels4(p,pw,ph,w,h,base+x,x,y);
-        row[x]=batch[0];row[x+1]=batch[1];row[x+2]=batch[2];row[x+3]=batch[3];x=x+4;
+        let batch=crate::vp8_color::pixels8(p,pw,ph,w,h,base+x,x,y);
+        let (_,tail)=row.split_at_mut(x);let (span,_)=tail.split_at_mut(8);
+        span.copy_from_slice(&batch);x+=8;
     }
     while x<w
         invariant x<=w,row.len()==w,base as int==y as int*w,base as int+w<=268435456,
@@ -137,8 +160,103 @@ fn render_row(p:&[u8],pw:usize,ph:usize,w:usize,h:usize,y:usize,row:&mut[[u8;4]]
         decreases w-x,
     {
         assert(base as int+x<w as int*h) by(nonlinear_arith) requires base==y*w,y<h,x<w,w>0;
-        row[x]=crate::vp8_color::pixel(p,pw,ph,w,h,base+x);x=x+1;
+        row[x]=crate::vp8_color::pixel_xy(p,pw,ph,w,h,x,y);x=x+1;
     }
+}
+proof fn position(w:usize,h:usize,y:usize,x:usize)
+    requires 1<=w<=16383,1<=h<=16383,y<h,x<w,
+    ensures 0<=y as int*w+x<w as int*h<=268435456,0<=y as int*w<=268435456,
+{
+    assert(0<=y as int*w+x<w as int*h<=268435456) by(nonlinear_arith)
+        requires 1<=w<=16383,1<=h<=16383,y<h,x<w;
+}
+#[inline(always)]
+#[verifier::spinoff_prover]
+fn render_pair_tail(p:&[u8],pw:usize,ph:usize,w:usize,h:usize,y:usize,start:usize,rows:&mut[[u8;4]])
+    requires 1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,
+        y%2==1,y as int+1<h,old(rows).len()==2*w,pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),
+        1<=start<=w,start%2==1,(y+2)*w<=268435456,
+        forall|j:int|0<=j<start ==> #[trigger] old(rows)@[j]==crate::vp8_color::sample(p@,pw,ph,w,h,(y*w+j) as usize),
+        forall|j:int|0<=j<start ==> #[trigger] old(rows)@[w+j]==crate::vp8_color::sample(p@,pw,ph,w,h,((y+1)*w+j) as usize),
+    ensures final(rows).len()==2*w,
+        forall|j:int|0<=j<w ==> #[trigger] final(rows)@[j]==crate::vp8_color::sample(p@,pw,ph,w,h,(y*w+j) as usize),
+        forall|j:int|0<=j<w ==> #[trigger] final(rows)@[w+j]==crate::vp8_color::sample(p@,pw,ph,w,h,((y+1)*w+j) as usize),
+{
+    let mut x=start;
+    assert((y+2)*w<=268435456) by(nonlinear_arith) requires y+2<=h,h<=16383,w<=16383;
+    if x<w {
+        proof {position(w,h,y,x);position(w,h,(y+1) as usize,x);}
+        rows[x]=crate::vp8_color::pixel_xy(p,pw,ph,w,h,x,y);
+        rows[w+x]=crate::vp8_color::pixel_xy(p,pw,ph,w,h,x,y+1);
+        x+=1;
+    }
+    while w-x>=8
+        invariant 1<=x<=w,x==w || x%2==0,rows.len()==2*w,y%2==1,y+1<h,
+            1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,
+            pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),(y+2)*w<=268435456,
+            forall|j:int|0<=j<x ==> #[trigger] rows@[j]==crate::vp8_color::sample(p@,pw,ph,w,h,(y*w+j) as usize),
+            forall|j:int|0<=j<x ==> #[trigger] rows@[w+j]==crate::vp8_color::sample(p@,pw,ph,w,h,((y+1)*w+j) as usize),
+        decreases w-x,
+    {
+        proof {position(w,h,y,x);position(w,h,(y+1) as usize,x);}
+        let a=crate::vp8_color::pixels8(p,pw,ph,w,h,y*w+x,x,y);
+        let b=crate::vp8_color::pixels8(p,pw,ph,w,h,(y+1)*w+x,x,y+1);
+        let (_,tail)=rows.split_at_mut(x);let (line,_)=tail.split_at_mut(8);line.copy_from_slice(&a);
+        let (_,tail)=rows.split_at_mut(w+x);let (line,_)=tail.split_at_mut(8);line.copy_from_slice(&b);
+        assert forall|j:int|x<=j<x+8 implies #[trigger] rows@[j]==crate::vp8_color::sample(p@,pw,ph,w,h,(y*w+j) as usize) by {
+            assert(rows@[j]==a@[j-x]);
+        }
+        assert forall|j:int|x<=j<x+8 implies #[trigger] rows@[w+j]==crate::vp8_color::sample(p@,pw,ph,w,h,((y+1)*w+j) as usize) by {
+            assert(rows@[w+j]==b@[j-x]);
+        }
+        x+=8;
+    }
+    while x<w
+        invariant 1<=x<=w,rows.len()==2*w,y%2==1,y+1<h,
+            1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,
+            pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),(y+2)*w<=268435456,
+            forall|j:int|0<=j<x ==> #[trigger] rows@[j]==crate::vp8_color::sample(p@,pw,ph,w,h,(y*w+j) as usize),
+            forall|j:int|0<=j<x ==> #[trigger] rows@[w+j]==crate::vp8_color::sample(p@,pw,ph,w,h,((y+1)*w+j) as usize),
+        decreases w-x,
+    {
+        assert((y+1)*w+x<w*h) by(nonlinear_arith) requires y+1<h,x<w,w>0;
+        assert(y*w+x<w*h) by(nonlinear_arith) requires y<h,x<w,w>0;
+        proof {position(w,h,y,x);position(w,h,(y+1) as usize,x);}
+        rows[x]=crate::vp8_color::pixel_xy(p,pw,ph,w,h,x,y);
+        rows[w+x]=crate::vp8_color::pixel_xy(p,pw,ph,w,h,x,y+1);
+        x+=1;
+    }
+}
+#[inline(always)]
+#[verifier::spinoff_prover]
+fn render_pair(p:&[u8],pw:usize,ph:usize,w:usize,h:usize,y:usize,rows:&mut[[u8;4]])
+    requires 1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,
+        y%2==1,y as int+1<h,old(rows).len()==2*w,pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),
+    ensures final(rows).len()==2*w,forall|x:int|0<=x<w ==> #[trigger] final(rows)@[x]==crate::vp8_color::sample(p@,pw,ph,w,h,(y*w+x) as usize),
+        forall|x:int|0<=x<w ==> #[trigger] final(rows)@[w+x]==crate::vp8_color::sample(p@,pw,ph,w,h,((y+1)*w+x) as usize),
+{
+    assert((y+2)*w<=268435456) by(nonlinear_arith) requires y+2<=h,h<=16383,w<=16383;
+    proof {position(w,h,y,0);position(w,h,(y+1) as usize,0);}
+    rows[0]=crate::vp8_color::pixel_xy(p,pw,ph,w,h,0,y);
+    rows[w]=crate::vp8_color::pixel_xy(p,pw,ph,w,h,0,y+1);
+    let mut x=1usize;
+    while w-x>32
+        invariant 1<=x<=w,x%2==1,rows.len()==2*w,y%2==1,y+1<h,
+            1<=w<=16383,1<=h<=16383,w<=pw<=16384,h<=ph<=16384,pw%2==0,ph%2==0,
+            pw as int*ph+2*(pw/2)*(ph/2)<=p.len(),(y+2)*w<=268435456,
+            forall|j:int|0<=j<x ==> #[trigger] rows@[j]==crate::vp8_color::sample(p@,pw,ph,w,h,(y*w+j) as usize),
+            forall|j:int|0<=j<x ==> #[trigger] rows@[w+j]==crate::vp8_color::sample(p@,pw,ph,w,h,((y+1)*w+j) as usize),
+        decreases w-x,
+    {
+        {
+            let (top,bottom)=rows.split_at_mut(w);
+            let (_,tail)=top.split_at_mut(x);let (first,_)=tail.split_at_mut(32);
+            let (_,tail)=bottom.split_at_mut(x);let (second,_)=tail.split_at_mut(32);
+            crate::vp8_pairs::render(p,pw,ph,w,h,x,y,first,second);
+        }
+        x+=32;
+    }
+    render_pair_tail(p,pw,ph,w,h,y,x,rows);
 }
 /// Crops padded YUV planes and uses centered bilinear chroma reconstruction.
 /// Alpha is initialized to 255; a separate ALPH plane may subsequently replace it.
@@ -160,7 +278,7 @@ pub fn render_rgba(p:&[u8],w:usize,h:usize,out:&mut[[u8;4]],budget:&mut Budget) 
     let mut y=0usize;
     let mut base=0usize;
     while y<h
-        invariant y<=h,base as int==y as int*w,base<=n,n==w*h,dimensions(w,h),
+        invariant y<=h,base as int==y as int*w,base<=n,n==w*h,n<=268435456,dimensions(w,h),
             info==shape(w,h),w<=info.width<=16384,h<=info.height<=16384,info.width%16==0,info.height%16==0,
             info.bytes==info.width as int*info.height+2*(info.width/2)*(info.height/2),p.len()>=info.bytes,out.len()==old(out).len(),out.len()>=n,
             budget.remaining as int+1000*w*h==old(budget).remaining,
@@ -169,15 +287,61 @@ pub fn render_rgba(p:&[u8],w:usize,h:usize,out:&mut[[u8;4]],budget:&mut Budget) 
         decreases h-y,
     {
         assert(base as int+w<=n) by(nonlinear_arith) requires base==y*w,y<h,n==w*h,w>0;
-        let row=&mut out[base..base+w];
-        render_row(p,info.width,info.height,w,h,y,row,lanes);
-        assert forall|j:int| base<=j<base+w implies #[trigger] row@[j-base]==rgba_sample(p@,w,h,j as usize) by {
-            assert(y*w+(j-base)==j);
+        if lanes && y%2==1 && y+1<h && w>=34 {
+            assert(base+2*w<=n) by(nonlinear_arith) requires base==y*w,y+2<=h,n==w*h,w>0;
+            let rows=&mut out[base..base+2*w];
+            render_pair(p,info.width,info.height,w,h,y,rows);
+            assert forall|j:int|base<=j<base+2*w implies #[trigger] rows@[j-base]==rgba_sample(p@,w,h,j as usize) by {
+                assert(j<base+2*w && base+2*w<=n && n<=268435456);
+                if j<base+w {
+                    assert(0<=j-base<w);
+                    assert(y*w+(j-base)==j);
+                    assert(rows@[j-base]==crate::vp8_color::sample(p@,info.width,info.height,w,h,j as usize));
+                }else{
+                    assert(0<=j-base-w<w);
+                    assert((y+1)*w+(j-base-w)==j) by(nonlinear_arith) requires base==y*w;
+                    assert(rows@[w+(j-base-w)]==crate::vp8_color::sample(p@,info.width,info.height,w,h,j as usize));
+                }
+            }
+            assert(base+2*w==(y as int+2)*w) by(nonlinear_arith) requires base==y*w;
+            base+=2*w;y+=2;
+        }else{
+            let row=&mut out[base..base+w];
+            render_row(p,info.width,info.height,w,h,y,row,lanes);
+            assert forall|j:int| base<=j<base+w implies #[trigger] row@[j-base]==rgba_sample(p@,w,h,j as usize) by {
+                assert(y*w+(j-base)==j);
+            }
+            assert(base as int+w==(y as int+1)*w) by(nonlinear_arith) requires base==y*w;
+            base=base+w;y=y+1;
         }
-        assert(base as int+w==(y as int+1)*w) by(nonlinear_arith) requires base==y*w;
-        base=base+w;y=y+1;
     }
     assert(base==n) by(nonlinear_arith) requires y==h,base==y*w,n==w*h;
+    Ok(())
+}
+
+/// Render the same centered chroma samples directly to packed RGB bytes.
+#[verifier::spinoff_prover]
+pub fn render_rgb(p:&[u8],w:usize,h:usize,out:&mut[u8],budget:&mut Budget) -> (res:Result<(),Error>)
+    ensures final(out).len()==old(out).len(),final(budget).remaining<=old(budget).remaining,
+        res.is_ok()==(dimensions(w,h) && p.len()>=shape(w,h).bytes && old(out).len()>=3*w as int*h && 1000*w*h<=old(budget).remaining),
+        res.is_ok() ==> final(budget).remaining as int+1000*w*h==old(budget).remaining,
+        res.is_ok() ==> forall|j:int|0<=j<3*w as int*h ==> #[trigger] final(out)@[j]==rgba_sample(p@,w,h,(j/3) as usize)@[j%3],
+        forall|j:int|3*w*h<=j<old(out).len() ==> #[trigger] final(out)@[j]==old(out)@[j],
+{
+    reveal(rgba_sample);let info=storage(w,h)?;
+    assert(w*h<=268435456) by(nonlinear_arith) requires w<=16383,h<=16383;
+    let n=w*h;let bytes=3*n;
+    assert(bytes==3*w as int*h) by(nonlinear_arith) requires n==w*h,bytes==3*n;
+    if p.len()<info.bytes || out.len()<bytes{return Err(Error::OutputTooSmall);}
+    assert(n*1000==1000*w*h) by(nonlinear_arith) requires n==w*h;
+    let fee=mul(n,1000)?;spend(budget,fee)?;
+    assert(info.bytes==info.width as int*info.height+2*(info.width/2)*(info.height/2)) by(nonlinear_arith) requires info.bytes==info.y_len+2*info.chroma_len,info.y_len==info.width as int*info.height,info.chroma_len==(info.width/2)*(info.height/2);
+    crate::vp8_rgb::render(p,info.width,info.height,w,h,out);
+    reveal(crate::vp8_rgb::component);
+    assert forall|j:int|0<=j<3*n implies #[trigger] out@[j]==rgba_sample(p@,w,h,(j/3) as usize)@[j%3] by {
+        quotient_remainder(j,3);
+        assert(out@[3*(j/3)+j%3]==crate::vp8_color::sample(p@,info.width,info.height,w,h,(j/3) as usize)@[j%3]);
+    }
     Ok(())
 }
 

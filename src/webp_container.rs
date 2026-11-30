@@ -55,6 +55,7 @@ pub(super) struct GroupModel {pub g:wh::HModel,pub r:wh::HModel,pub b:wh::HModel
 pub struct Group {pub(super) g:wh::Huff,pub(super) r:wh::Huff,pub(super) b:wh::Huff,pub(super) a:wh::Huff,pub(super) d:wh::Huff}
 impl Group {
     /// Fixed-size workspace. The decoder overwrites it before reading tables.
+    #[inline(always)]
     pub fn empty() -> Self {
         let h=wh::Huff {lens:Ghost(Seq::new(2328,|i:int|0u8)),counts:[0usize;16],offsets:[0u16;16],limits:[0u16;16],symbols:[0u16;2328],short:[0u16;256]};
         Self {g:h,r:h,b:h,a:h,d:h}

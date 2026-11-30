@@ -1,0 +1,17 @@
+{
+  "count": 18,
+  "rounds": 9,
+  "batch_ms": 200,
+  "geomean_ms": {
+    "before": 4.768654861450233,
+    "after": 1.2220267101203046,
+    "reference": 1.598585425718826
+  },
+  "before_over_c": 2.983046626554813,
+  "after_over_c": 0.7644425443018182,
+  "speedup": 3.9022509262344798,
+  "max_after_over_c": 1.0219852050180385,
+  "raw_sha256": "1badb719443325847425978bd5e40c03ee8fcf00f45a94e07c001274437a204a",
+  "before_library_sha256": "0706ce7af5fe0f74eb9f7c9bef8bd4c7716514efdf2610e59fe8761074445389",
+  "after_library_sha256": "76d3fd9f64c83974b3cbdd3625ab4f310e8ee46f62db12ced98b6abf5d94f08a"
+}

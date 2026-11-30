@@ -187,4 +187,22 @@ pub(super) fn transform(c:&[i32;16],walsh:bool) -> (out:[i32;16])
     }
     out
 }
+#[inline(always)]
+pub(super) fn transform_kind(c:&[i32;16],kind:u8) -> (out:[i32;16])
+    requires kind<=2,forall|k:int|0<=k<16 ==> -32768<=#[trigger] c@[k]<=32767,
+        kind<=1 ==> forall|k:int|1<=k<16 ==> #[trigger] c@[k]==0,
+    ensures forall|k:int|0<=k<16 ==> #[trigger] out@[k]==sample(c@,k,false) && -1250000<=out@[k]<=1250000,
+{
+    if kind<=1 {
+        let v=div8(c[0] as i64+4) as i32;let out=[v;16];
+        assert forall|k:int|0<=k<16 implies out@[k]==sample(c@,k,false) by {
+            assert(c@[1]==0&&c@[2]==0&&c@[3]==0);
+            assert(c@[4]==0&&c@[5]==0&&c@[6]==0&&c@[7]==0);
+            assert(c@[8]==0&&c@[9]==0&&c@[10]==0&&c@[11]==0);
+            assert(c@[12]==0&&c@[13]==0&&c@[14]==0&&c@[15]==0);
+        }
+        out
+    }else if verified_tiff_simd::available(){vector_transform(c,false)}else{transform(c,false)}
+}
+
 }

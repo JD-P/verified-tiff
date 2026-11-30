@@ -115,7 +115,9 @@ impl Handle{
         if matches!(self.meta.photo,5|8)||self.ycbcr_raw(){return self.rgba_color(x,y,w,h,orientation);}
         let mut budget=self.read_budget();
         if !(1..=8).contains(&orientation) || w==0 || h==0{return Err((INVALID,"invalid RGBA dimensions/orientation"));}
-        let mut result=Buf::zeros(product(product(w,h)?,4)?,self.limits.max_output,&self.source.mem)?;
+        let bytes=product(product(w,h)?,4)?;
+        let mut result=if self.meta.compression==50001{Buf::zeroed_bytes(bytes,self.limits.max_output,&self.source.mem)?}
+            else{Buf::zeros(bytes,self.limits.max_output,&self.source.mem)?};
         let m=&self.meta;let width=m.width;let height=m.height;let bw=m.bw;let bh=m.bh;let bits=m.bits;
         let channels=m.ch;let planar=m.planar;let photo=m.photo;let source_orientation=m.orientation;
         let base=if photo==2||photo==6{3}else{1};
@@ -143,9 +145,19 @@ impl Handle{
             for plane in 0..if planar==2{channels}else{1}{
                 let segment=geometry::segment(across,(height-1)/bh+1,if planar==2{channels}else{1},bx,by,plane).map_err(err)?;let needed=product(row,self.meta.segment_rows(segment)?)?;
                 let complete=left==bx*bw&&rr==width.min((bx+1)*bw)&&top==by*bh&&bb==height.min((by+1)*bh);
-                let staged=self.rgba_rows(segment,needed,row,top-by*bh,bb-top,complete,&mut budget)?;
-                let cached=if staged.is_none()&&self.rgba_cached_segment(segment,needed,complete)?{self.segment(segment,&mut budget)?;self.cache.take()}else{None};
+                let webp=self.rgba_webp_segment(segment,&mut budget)?;
+                let staged=if webp.is_none(){self.rgba_rows(segment,needed,row,top-by*bh,bb-top,complete,&mut budget)?}else{None};
+                let cached=if webp.is_none()&&staged.is_none()&&self.rgba_cached_segment(segment,needed,complete)?{self.segment(segment,&mut budget)?;self.cache.take()}else{None};
                 for yy in top..bb{
+                    if let Some((data,opaque))=&webp {
+                        let (dest,_)=geometry::crop_span(w,h,right-x,bottom-y,left-x,yy-y,rr-left,fx,fy).map_err(err)?;
+                        let start=((yy-by*bh)*bw+left-bx*bw)*4;let n=rr-left;
+                        if *opaque && !fx && cfg!(target_endian="little") {
+                            // The VP8 renderer has already produced alpha 255.
+                            result[dest..dest+n*4].copy_from_slice(&data[start..start+n*4]);
+                        }else{rgba_row(&data[start..],n,4,8,true,false,None,fx,&mut result[dest..dest+n*4])?;}
+                        continue;
+                    }
                     let at=(yy-by*bh)*row;
                     let owned=if staged.is_none()&&cached.is_none(){Some(self.native_range(segment,at,row,self.meta.tiled && yy+1==bb,&mut budget)?)}else{None};
                     let data=if let Some(d)=&staged {
@@ -179,7 +191,14 @@ impl Handle{
                     }
                     pack(&mut result[dest..dest+4],rgba);
                 }}
-                if cached.is_some(){self.cache=cached;}
+                if let Some((mut bytes,_))=webp {
+                    // Only the final segment remains cached after this read.
+                    // Earlier RGBA workspaces have already served every row.
+                    if by==(bottom-1)/bh && bx==(right-1)/bw {
+                        Self::compact_webp_rgb(&mut bytes);self.cache=Some((segment,bytes));
+                    }
+                }
+                else if cached.is_some(){self.cache=cached;}
             }
         }}
         if !fast && base==3 && alpha.is_some_and(|(_,kind)|kind==2){
@@ -353,6 +372,7 @@ fn rgba_row(raw:&[u8],n:usize,ch:usize,bits:usize,rgb:bool,invert:bool,alpha:Opt
     let r=match (bits,ch,rgb,invert,a,reverse){
         (8,3,true,false,3,false)=>row(raw,n,3,false,true,false,3,false,le,false,out),
         (8,4,true,false,3,false)=>row(raw,n,4,false,true,false,3,premul,le,false,out),
+        (8,4,true,false,4,false)=>row(raw,n,4,false,true,false,4,false,le,false,out),
         (8,1,false,false,1,false)=>row(raw,n,1,false,false,false,1,false,le,false,out),
         (8,1,false,true,1,false)=>row(raw,n,1,false,false,true,1,false,le,false,out),
         (16,3,true,false,3,false)=>row(raw,n,3,true,true,false,3,false,le,false,out),

@@ -60,6 +60,18 @@ class WebPCompatibility(unittest.TestCase):
    run=subprocess.run([str(OUT/'dump-libtiff'),str(source),'native',str(ref),'0','1'],capture_output=True);self.assertEqual(run.returncode,0,run.stderr);self.assertEqual(out.read_bytes(),ref.read_bytes())
    run=subprocess.run([str(OUT/'dump'),str(source),'rgba',str(out),'0','1'],capture_output=True);self.assertEqual(run.returncode,0,run.stderr)
    run=subprocess.run([str(OUT/'dump-libtiff'),str(source),'rgba',str(ref),'0','1'],capture_output=True);self.assertEqual(run.returncode,0,run.stderr);self.assertEqual(out.read_bytes(),ref.read_bytes())
+  else:
+   # TIFF RGB ignores encoded WebP transparency. Check that its direct RGBA
+   # presentation keeps decoded colors and publishes opaque alpha.
+   w,h,bw,bh,_,decoded=scene;expected_rgba=bytearray(w*h*4);across=(w+bw-1)//bw
+   for k,segment in enumerate(decoded):
+    bx=k%across;by=k//across
+    for yy in range(min(bh,h-by*bh)):
+     for xx in range(min(bw,w-bx*bw)):
+      p=(yy*bw+xx)*4;r,g,b=segment[p:p+3];at=((by*bh+yy)*w+bx*bw+xx)*4
+      expected_rgba[at:at+4]=struct.pack('=I',r|(g<<8)|(b<<16)|0xff000000)
+   run=subprocess.run([str(OUT/'dump'),str(source),'rgba',str(out),'0','1'],capture_output=True)
+   self.assertEqual(run.returncode,0,run.stderr);self.assertEqual(out.read_bytes(),expected_rgba)
   return blob
  def test_tiff_matrix(self):
   with tempfile.TemporaryDirectory() as td:

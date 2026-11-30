@@ -1,5 +1,30 @@
 # Proof ledger
 
+## Eighteen-path WebP parity
+
+The current whole-crate run verifies 2,394 obligations with zero errors at
+resource limit 100. All 217 deliberately broken cases are rejected, including
+85 run-optimization checks and 26 new mutations. Four correct implementations
+also pass with the same concrete test assertions used to expose their broken
+versions. Checkpoint reuse validates identical generated sources and proof
+commands; solver-limit failures do not count as semantic rejections.
+
+Arithmetic-reader and coefficient updates refine the
+original state transitions in place. Paired chroma filtering preserves both
+planes and the original edge order. Packed RGB output, including every partial
+vector, equals the original RGBA model's three color components and preserves
+the destination suffix. The zero-initialized YUV entry point states its scratch
+precondition explicitly; the original entry point retains unconditional
+initialization. Conservative work charges and exact stream acceptance remain
+part of these contracts.
+
+The SIMD boundary contains 29 trusted numerical operations and an availability
+query. The proof composes their stated contracts; it does not verify their
+intrinsic bodies. Runtime feature guards retain scalar, SSE2 and optional AVX2
+implementations. [Implementation and boundary](webp-parity.md) ·
+[Whole-crate proof](evidence/webp-parity/verification-summary.json) ·
+[Validation and negative gates](evidence/webp-parity/validation.json)
+
 ## Buffered WebP entropy decoding
 
 The VP8 proof establishes equality of the bulk range shift with zero through

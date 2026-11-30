@@ -40,3 +40,7 @@ members = ["compat", "trusted-float", "trusted-simd"]
 # Upstream vstd is a standalone package inside the local Verus tool checkout.
 exclude = [".tools/verus-native-source/source/vstd"]
 resolver = "2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

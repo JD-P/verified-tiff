@@ -30,6 +30,7 @@ pub(super) open spec fn mode_stage(s:Seq<u8>,h:Seq<i32>,r:ar::Reader,top:Context
         }
     }
 }
+#[inline(always)]
 fn read_modes(s:&[u8],h:&[i32;1096],r:ar::Reader,top:Context,left:Context) -> (res:Result<ModeData,Error>)
     requires r.valid(s@),top.valid(),left.valid(),
     ensures res.is_ok()==mode_stage(s@,h@,r,top.model(),left.model()).is_some(),
@@ -45,6 +46,12 @@ fn read_modes(s:&[u8],h:&[i32;1096],r:ar::Reader,top:Context,left:Context) -> (r
 pub(super) struct Block {pub modes:ModeData,pub residual:residual::Residual,pub top:Context,pub left:Context,pub filter:Filter}
 pub(super) struct BlockModel {pub modes:ModeModel,pub residual:residual::Model,pub top:ContextModel,pub left:ContextModel,pub filter:Filter}
 impl Block {
+    #[inline(always)]
+    pub(super) fn empty() -> Self {
+        let reader=ar::start(0,0);
+        Self {modes:ModeData {prefix:modes::Prefix {segment:0,skip:false,small:false},reader,modes:[0u8;16],chroma:0},
+            residual:residual::start(reader,[0u8;9],[0u8;9]),top:Context::empty(),left:Context::empty(),filter:Filter::empty()}
+    }
     pub(super) open spec fn model(self) -> BlockModel {BlockModel {modes:self.modes.model(),residual:self.residual.model(),top:self.top.model(),left:self.left.model(),filter:self.filter}}
     pub(super) open spec fn valid(self,s:Seq<u8>) -> bool {self.modes.reader.valid(s) && self.residual.valid(s) && self.top.valid() && self.left.valid() && self.modes.chroma<4 && self.filter.limit<=189 &&
         (forall|i:int|0<=i<16 ==> #[trigger] self.modes.modes@[i]<10 && (!self.modes.prefix.small ==> self.modes.modes@[i]<4))}
@@ -58,17 +65,19 @@ pub(super) open spec fn decoded(s:Seq<u8>,h:Seq<i32>,r:ar::Reader,token:ar::Read
             filter:filter::strength(h,m.prefix.segment as usize,m.prefix.small,d.unwrap().empty)})}
     }
 }
-pub(super) fn decode(s:&[u8],h:&[i32;1096],r:ar::Reader,token:ar::Reader,top:Context,left:Context) -> (res:Result<Block,Error>)
+#[inline(always)]
+pub(super) fn decode(s:&[u8],h:&[i32;1096],r:ar::Reader,token:ar::Reader,top:Context,left:Context,b:&mut Block) -> (res:Result<(),Error>)
     requires r.valid(s@),token.valid(s@),top.valid(),left.valid(),forall|i:int|0<=i<1096 ==> -255<=#[trigger] h@[i]<=255,
     ensures res.is_ok()==decoded(s@,h@,r,token,top.model(),left.model()).is_some(),
-        res.is_ok() ==> res.unwrap().model()==decoded(s@,h@,r,token,top.model(),left.model()).unwrap() && res.unwrap().valid(s@),
+        res.is_ok() ==> final(b).model()==decoded(s@,h@,r,token,top.model(),left.model()).unwrap() && final(b).valid(s@),
 {
     let m=read_modes(s,h,r,top,left)?;
-    let d=residual::decode(s,h,m.prefix.segment as usize,m.prefix.small,m.prefix.skip,token,top.nz,left.nz)?;
-    let top=Context {modes:[m.modes[12],m.modes[13],m.modes[14],m.modes[15]],nz:d.top};
-    let left=Context {modes:[m.modes[3],m.modes[7],m.modes[11],m.modes[15]],nz:d.left};
+    residual::decode(s,h,m.prefix.segment as usize,m.prefix.small,m.prefix.skip,token,top.nz,left.nz,&mut b.residual)?;
+    let d=&b.residual;
+    let top=Context {modes:[m.modes[12],m.modes[13],m.modes[14],m.modes[15]],nz:residual::bytes(d.top)};
+    let left=Context {modes:[m.modes[3],m.modes[7],m.modes[11],m.modes[15]],nz:residual::bytes(d.left)};
     assert(top.modes@ =~= Seq::new(4,|i:int|m.modes@[12+i]));assert(left.modes@ =~= Seq::new(4,|i:int|m.modes@[3+4*i]));
     let f=filter::prepare(h,m.prefix.segment as usize,m.prefix.small,d.empty);
-    Ok(Block {modes:m,residual:d,top,left,filter:f})
+    b.modes=m;b.top=top;b.left=left;b.filter=f;Ok(())
 }
 }

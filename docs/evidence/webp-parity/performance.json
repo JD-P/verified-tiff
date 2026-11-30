@@ -1,0 +1,279 @@
+{
+  "raw_sha256": "714b9e058ae91d317c3d38870655fc00f022fbc84638f6a4ef90575690b4bbf0",
+  "groups": {
+    "main": {
+      "count": 95,
+      "geomean_ms": {
+        "before": 3.357377557004665,
+        "after": 2.4586469707977128,
+        "reference": 1.9692546330550262
+      },
+      "before_over_c": 1.70489763012321,
+      "after_over_c": 1.2485165349000409,
+      "speedup": 1.3655386872867548
+    },
+    "webp": {
+      "count": 24,
+      "geomean_ms": {
+        "before": 6.788400043639984,
+        "after": 2.3978615253273046,
+        "reference": 2.748787092212936
+      },
+      "before_over_c": 2.469598341345135,
+      "after_over_c": 0.8723343950938318,
+      "speedup": 2.8310225473563895
+    },
+    "targeted": {
+      "count": 18,
+      "geomean_ms": {
+        "before": 4.902122539763101,
+        "after": 1.2436152366806146,
+        "reference": 1.5920959387474605
+      },
+      "before_over_c": 3.079037148740997,
+      "after_over_c": 0.7811182771177698,
+      "speedup": 3.9418321641407044
+    },
+    "other_main": {
+      "count": 71,
+      "geomean_ms": {
+        "before": 2.6463192814996876,
+        "after": 2.4795407029758714,
+        "reference": 1.7593090520221324
+      },
+      "before_over_c": 1.5041810183708397,
+      "after_over_c": 1.4093832462954203,
+      "speedup": 1.0672618837527665
+    },
+    "all": {
+      "count": 116,
+      "geomean_ms": {
+        "before": 1.8050704331043788,
+        "after": 1.3893970872144745,
+        "reference": 1.4701103982444106
+      },
+      "before_over_c": 1.2278468578005937,
+      "after_over_c": 0.9450971089475165,
+      "speedup": 1.299175339947822
+    }
+  },
+  "byte_equal_before_after": 116,
+  "webp_byte_equal_c": 24,
+  "targeted": [
+    {
+      "name": "webp-lossless",
+      "mode": "native",
+      "ms": {
+        "before": 14.2226477,
+        "after": 3.9065019700000003,
+        "reference": 3.97079893
+      },
+      "after_over_c": 0.9838075507892817,
+      "speedup": 3.6407629662605796
+    },
+    {
+      "name": "webp-lossless",
+      "mode": "rgba",
+      "ms": {
+        "before": 17.346656199999998,
+        "after": 5.1173043499999995,
+        "reference": 5.6262828
+      },
+      "after_over_c": 0.909535572936362,
+      "speedup": 3.3898035007435117
+    },
+    {
+      "name": "webp-lossless",
+      "mode": "crop",
+      "ms": {
+        "before": 1.7872798,
+        "after": 0.373467691,
+        "reference": 0.638565366
+      },
+      "after_over_c": 0.5848542856926569,
+      "speedup": 4.785634321443887
+    },
+    {
+      "name": "webp-lossy",
+      "mode": "native",
+      "ms": {
+        "before": 24.388555,
+        "after": 6.30067483,
+        "reference": 9.13689564
+      },
+      "after_over_c": 0.6895859467209587,
+      "speedup": 3.8707845838792476
+    },
+    {
+      "name": "webp-lossy",
+      "mode": "rgba",
+      "ms": {
+        "before": 26.4242272,
+        "after": 7.975131,
+        "reference": 9.293088599999999
+      },
+      "after_over_c": 0.8581787329564469,
+      "speedup": 3.3133282951715777
+    },
+    {
+      "name": "webp-lossy",
+      "mode": "crop",
+      "ms": {
+        "before": 2.64841946,
+        "after": 0.745451274,
+        "reference": 1.35879025
+      },
+      "after_over_c": 0.5486139409669741,
+      "speedup": 3.5527734036711833
+    },
+    {
+      "name": "webp-lossy-opaque",
+      "mode": "native",
+      "ms": {
+        "before": 20.400879399999997,
+        "after": 4.47362511,
+        "reference": 4.47846879
+      },
+      "after_over_c": 0.9989184517684225,
+      "speedup": 4.560256815976249
+    },
+    {
+      "name": "webp-lossy-opaque",
+      "mode": "rgba",
+      "ms": {
+        "before": 20.8956065,
+        "after": 5.41827158,
+        "reference": 5.24831604
+      },
+      "after_over_c": 1.0323828707541018,
+      "speedup": 3.856507779552829
+    },
+    {
+      "name": "webp-lossy-opaque",
+      "mode": "crop",
+      "ms": {
+        "before": 2.77026018,
+        "after": 0.6041984300000001,
+        "reference": 0.5606450080000001
+      },
+      "after_over_c": 1.0776844908605696,
+      "speedup": 4.585017177221066
+    },
+    {
+      "name": "webp-lossy-odd",
+      "mode": "native",
+      "ms": {
+        "before": 1.7687793500000002,
+        "after": 0.533116236,
+        "reference": 0.58007453
+      },
+      "after_over_c": 0.9190478264922268,
+      "speedup": 3.3178118214355043
+    },
+    {
+      "name": "webp-lossy-odd",
+      "mode": "rgba",
+      "ms": {
+        "before": 1.87675403,
+        "after": 0.532785441,
+        "reference": 0.645177346
+      },
+      "after_over_c": 0.8257968825210426,
+      "speedup": 3.522532497279707
+    },
+    {
+      "name": "webp-lossy-odd",
+      "mode": "crop",
+      "ms": {
+        "before": 1.7051360500000001,
+        "after": 0.534466416,
+        "reference": 0.730491842
+      },
+      "after_over_c": 0.731652819744974,
+      "speedup": 3.190352095013581
+    },
+    {
+      "name": "webp-lossless-opaque",
+      "mode": "native",
+      "ms": {
+        "before": 14.575092699999999,
+        "after": 3.4137017000000003,
+        "reference": 3.72671887
+      },
+      "after_over_c": 0.916007302691979,
+      "speedup": 4.269585916074623
+    },
+    {
+      "name": "webp-lossless-opaque",
+      "mode": "rgba",
+      "ms": {
+        "before": 20.9987646,
+        "after": 3.87265044,
+        "reference": 4.502407
+      },
+      "after_over_c": 0.8601289132679476,
+      "speedup": 5.422323787116712
+    },
+    {
+      "name": "webp-lossless-opaque",
+      "mode": "crop",
+      "ms": {
+        "before": 1.8123095200000001,
+        "after": 0.38539696100000004,
+        "reference": 0.591593186
+      },
+      "after_over_c": 0.651456051422472,
+      "speedup": 4.70244891214905
+    },
+    {
+      "name": "webp-lossless-odd",
+      "mode": "native",
+      "ms": {
+        "before": 0.9402462149999999,
+        "after": 0.19388576000000002,
+        "reference": 0.260680931
+      },
+      "after_over_c": 0.7437665626566295,
+      "speedup": 4.849485671356163
+    },
+    {
+      "name": "webp-lossless-odd",
+      "mode": "rgba",
+      "ms": {
+        "before": 1.07388583,
+        "after": 0.366405555,
+        "reference": 0.511539708
+      },
+      "after_over_c": 0.7162797907371835,
+      "speedup": 2.93086667313218
+    },
+    {
+      "name": "webp-lossless-odd",
+      "mode": "crop",
+      "ms": {
+        "before": 0.948526356,
+        "after": 0.224945542,
+        "reference": 0.550340298
+      },
+      "after_over_c": 0.4087389980662474,
+      "speedup": 4.2166932830347
+    }
+  ],
+  "max_target_ratio": 1.0776844908605696,
+  "libraries_sha256": {
+    "before": "0706ce7af5fe0f74eb9f7c9bef8bd4c7716514efdf2610e59fe8761074445389",
+    "after": "76d3fd9f64c83974b3cbdd3625ab4f310e8ee46f62db12ced98b6abf5d94f08a"
+  },
+  "binaries_sha256": {
+    "before": "337f1990e6c4250f2055e6371362ecd9b273f0813f484fc3337ccbdebf0051b2",
+    "after": "58656a22994f81be5494e2424c03b9917fb7d6a23e341b24084a99792e2b7d37",
+    "reference": "1b833ad8a7e7d48f6082d399c5dffd128db5f051cb876b3ac1c1dc6a6bb41ffe",
+    "before_defaults": "89320f95412bf3727811243d5ebbe84630737fd5063460ad9c4825f8ba582a5a",
+    "after_defaults": "f0c83dfdaf34c4f6fefbdc38216b2dd350e9b630b928eb17983bd841db1ed7da",
+    "reference_defaults": "0e798fc739d48b27eeb770ce9d51056e0bb03983b12d4881e38ee27ff5ff3043"
+  },
+  "rounds": 7,
+  "batch_ms": 100,
+  "cpu": 2,
+  "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+}

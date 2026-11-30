@@ -12,10 +12,28 @@
     "clamp_add_sub",
     "signed_product_shift5",
     "wrap_bytes",
-    "add_bytes16"
+    "add_bytes16",
+    "add_second_byte",
+    "clamp_add_sub_chain",
+    "yuv8",
+    "pack_clipped",
+    "upsample8",
+    "pack_clipped8",
+    "transpose8",
+    "compact_rgb16",
+    "premultiply4",
+    "upsample_pair32",
+    "clamp_add_sub16",
+    "byte_chain16",
+    "add_quads16",
+    "prefix_bytes16",
+    "edge16",
+    "yuv32",
+    "compact_rgb64",
+    "yuv32_rgb"
   ],
   "files": {
-    "trusted-simd/src/lib.rs": "fe43b0591fb70a1b2eaa9821829b01b74d002d5030acb3ea7efc5588cb5af3d7",
-    "trusted-simd/src/cpu.rs": "43a7f2eceb63f1f48e6d7f6350d8dac515ab6ec7b53607837d061505b7e965d3"
+    "trusted-simd/src/lib.rs": "58bf9544ba70db5affec834f4fcb9528c065683befdceb75fd1edd519f5bd211",
+    "trusted-simd/src/cpu.rs": "38fafa21b07c4a4fa59cfcae027b8cec309f9b173f0b2f04a6df23f32acbc70e"
   }
 }

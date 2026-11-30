@@ -17,6 +17,7 @@ pub(super) open spec fn factor(h:Seq<i32>,seg:usize,plane:usize,ac:bool) -> u16 
         else{(2*DC_QUANT[clipped(q+h[33],127)]) as u16}}
     else{if ac{AC_QUANT[clipped(q+h[36],127)]}else{DC_QUANT[clipped(q+h[35],117)]}}
 }
+#[inline(always)]
 pub(super) fn scale(h:&[i32;1096],seg:usize,plane:usize,ac:bool) -> (r:u16)
     requires seg<4,plane<3,forall|i:int|0<=i<1096 ==> -255<=#[trigger] h@[i]<=255,
     ensures r==factor(h@,seg,plane,ac),

@@ -1,0 +1,191 @@
+{
+  "default_sha256": "fd307946c40bc0b9b5f7896bd87b58c4a16cec597fa865d7ec22d778707d0606",
+  "benchmark_sha256": "76d3fd9f64c83974b3cbdd3625ab4f310e8ee46f62db12ced98b6abf5d94f08a",
+  "matching_allocated_sections": {
+    ".gnu.hash": {
+      "address": 664,
+      "size": 1900,
+      "type": 1879048182,
+      "flags": 2,
+      "sha256": "8a9e260c5e01611890abf4ce88003cb065ed1e71e6d40e40b2caca9814161289"
+    },
+    ".dynsym": {
+      "address": 2568,
+      "size": 6672,
+      "type": 11,
+      "flags": 2,
+      "sha256": "2a9ba940db18a356096f34081970f14fb04b8888cc331e7b316d80a1c3a0c3c0"
+    },
+    ".dynstr": {
+      "address": 9240,
+      "size": 4630,
+      "type": 3,
+      "flags": 2,
+      "sha256": "83a63c1e85531a052de7c46eaa630a5acbad22772bb9896877225a9bb7510500"
+    },
+    ".gnu.version": {
+      "address": 13870,
+      "size": 556,
+      "type": 1879048191,
+      "flags": 2,
+      "sha256": "4c1f9b0fbccaea198308ab08d636c33f534e62bdbe40397e33f2fa0e842793f3"
+    },
+    ".gnu.version_d": {
+      "address": 14432,
+      "size": 308,
+      "type": 1879048189,
+      "flags": 2,
+      "sha256": "c756afb8973f0464314d405c0803dd52835391c4a2981d5586ce51cee750dad0"
+    },
+    ".gnu.version_r": {
+      "address": 14744,
+      "size": 288,
+      "type": 1879048190,
+      "flags": 2,
+      "sha256": "e7bc80dd1098c566a5da1049faf9024e9b790eff1b2ae9a4c6122944a8b85ecc"
+    },
+    ".rela.dyn": {
+      "address": 15032,
+      "size": 40992,
+      "type": 4,
+      "flags": 2,
+      "sha256": "f286a4eda31212ea6013f93a4811ea3882ca38dacd16d1fa69036c4ed61a463e"
+    },
+    ".rela.plt": {
+      "address": 56024,
+      "size": 1320,
+      "type": 4,
+      "flags": 66,
+      "sha256": "5d56724c913ed86b6cd9f261f9bab04bb54f71d10beaec945bce962c4f2f1ee8"
+    },
+    ".init": {
+      "address": 57344,
+      "size": 23,
+      "type": 1,
+      "flags": 6,
+      "sha256": "053a398b76e28f969f6c6b15f4a60441803c21e261d58b4668c5e22f09bd086d"
+    },
+    ".plt": {
+      "address": 57376,
+      "size": 896,
+      "type": 1,
+      "flags": 6,
+      "sha256": "f6250be8bed88b3c58aea5c008bb5b5d13f3a88af3a974873d4a1cc7f13e2591"
+    },
+    ".plt.got": {
+      "address": 58272,
+      "size": 104,
+      "type": 1,
+      "flags": 6,
+      "sha256": "fa044e9e6adbfff403f13ab1103ad469197c8b83aa6d463c475ca48db6802132"
+    },
+    ".text": {
+      "address": 58432,
+      "size": 918696,
+      "type": 1,
+      "flags": 6,
+      "sha256": "7ccddb117bcfa001896bf388bd9723c90b733bb9f66f70a8be9a846a9fbdbc26"
+    },
+    ".fini": {
+      "address": 977128,
+      "size": 9,
+      "type": 1,
+      "flags": 6,
+      "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7"
+    },
+    ".rodata": {
+      "address": 978944,
+      "size": 56248,
+      "type": 1,
+      "flags": 2,
+      "sha256": "cfb4432b2665303dfa159ed77112935a45b5fc193aafda14c4a4ad3cc38afd45"
+    },
+    ".eh_frame_hdr": {
+      "address": 1035192,
+      "size": 8652,
+      "type": 1,
+      "flags": 2,
+      "sha256": "c9a9a9cc222ba30389be3268482e5f263e534ff9c02b9ebcdcaec088ba4180d0"
+    },
+    ".eh_frame": {
+      "address": 1043848,
+      "size": 58128,
+      "type": 1,
+      "flags": 2,
+      "sha256": "2931cd5b608b925458378d01c1a3163e148ecafdbec70266f9be136e44fcaa34"
+    },
+    ".gcc_except_table": {
+      "address": 1101976,
+      "size": 7032,
+      "type": 1,
+      "flags": 2,
+      "sha256": "861120efdda2257802c3e374ccbd70b3b0b960059e093ee306bcd196c52839e9"
+    },
+    ".tdata": {
+      "address": 1111128,
+      "size": 48,
+      "type": 1,
+      "flags": 1027,
+      "sha256": "4ff95a576265b1a76cb263fe9e7f9be4261e59f4e1395c3733577adb3e4efb07"
+    },
+    ".tbss": {
+      "address": 1111176,
+      "size": 824,
+      "type": 8,
+      "flags": 1027,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    ".init_array": {
+      "address": 1111176,
+      "size": 16,
+      "type": 14,
+      "flags": 2097155,
+      "sha256": "e28af4afdd346a87f131758515e233e2759edba5fe84b4655c8f1c3302a6418b"
+    },
+    ".fini_array": {
+      "address": 1111192,
+      "size": 8,
+      "type": 15,
+      "flags": 3,
+      "sha256": "c0cbb0c349aa22914048411b9fb028ec869f64246fa0ac11602591816b54ae37"
+    },
+    ".data.rel.ro": {
+      "address": 1111200,
+      "size": 44864,
+      "type": 1,
+      "flags": 3,
+      "sha256": "470df4571e928bc533130028587c98b1bb8040c5e5b1e733498ae75390ce00c8"
+    },
+    ".dynamic": {
+      "address": 1156064,
+      "size": 576,
+      "type": 6,
+      "flags": 3,
+      "sha256": "54d7387fe9b26dfafa95be80f39274e445f93a641cc14fd9e1abd3269013fdee"
+    },
+    ".got": {
+      "address": 1156640,
+      "size": 2528,
+      "type": 1,
+      "flags": 3,
+      "sha256": "fafc1b557a7ed14703fa54bdd03b9116d5cc179f7f758847487479924d259d9d"
+    },
+    ".data": {
+      "address": 1159168,
+      "size": 2448,
+      "type": 1,
+      "flags": 3,
+      "sha256": "c0dc670d8c527d047ec7bf9e4b6405e12daba537c1feeee9f88b979dcbc51f30"
+    },
+    ".bss": {
+      "address": 1161616,
+      "size": 144,
+      "type": 8,
+      "flags": 3,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "excluded_difference": [
+    ".note.gnu.build-id"
+  ]
+}

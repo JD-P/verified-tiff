@@ -22,6 +22,7 @@ let base=Field {kind:0,n:0,prob:128,default:0};
     else if i==1095{Field {kind:if d[1094]!=0{2}else{0},n:8,..base}}
     else{base}
 }
+#[inline(always)]
 fn plan(i:usize,d:&[i32;1096]) -> (f:Field)
     requires i<1096,
     ensures f==descriptor(i,d@),f.valid(),

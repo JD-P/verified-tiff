@@ -1,32 +1,29 @@
 # WebP SSE2 integer kernels
 
-The subsequent WebP deblocking and transparency changes retain this CPU
-dispatch and scalar fallback. [Native WebP](webp-native.md)
+The current [WebP parity pass](webp-parity.md) uses fixed-size VP8/VP8L
+numerical kernels, paired 32-pixel color conversion, direct packed RGB output,
+and sixteen-position filtering. Eight U positions and eight V positions share
+one batch. Decoder bounds, coordinates, filtering order, entropy decisions,
+work charges, and suffix frames remain in the verified core.
 
 The user explicitly authorized a trusted SSE2 interface on 2026-10-15.
-The decoder selects VP8L prediction and color kernels once per row/tile span,
-uses SSE2 predictor 12 and four-pixel cross-color/subtract-green transforms,
-and uses four-lane VP8 inverse transforms and four-pixel YUV-to-RGBA conversion. Each butterfly intermediate is computed once per lane group;
-adjacent color pixels share row geometry. DC-only transforms retain the
-existing shortcut. Chroma interpolation and all parsing remain verified core
-code. The scalar transform and pixel functions remain the fallback.
-
-SSE2 is baseline on x86-64. On 32-bit x86, runtime feature detection guards the
-instructions. Other architectures select scalar code. The `force-scalar`
-Cargo feature selects the old core paths even on x86-64, for regression tests.
-This feature changes only dispatch in the trusted dependency; both branches
-of the same decoder implementation are checked by Verus. ARM/32-bit x86
-execution is not established by forced-scalar testing on x86-64.
+SSE2 is baseline on x86-64; 32-bit x86 checks it at runtime. Optional SSSE3
+packing and AVX2 color conversion have separate runtime checks. Other
+architectures select scalar implementations. There are no global native-CPU
+flags. The `force-scalar` Cargo feature selects scalar dispatch even on x86-64.
+Both sides of decoder dispatch are checked by Verus, relative to the imported
+numerical contracts. Forced-scalar testing does not establish ARM or old-x86
+execution; those are tested separately.
 
 The later [PinePhone run](arm.md#pinephone-execution-evidence) executes the
 existing scalar implementation on actual aarch64/musl hardware. Its dispatch
 test explicitly rejects SSE2 availability there. The primitive oracle retains
 upstream's C DSP for wide-coefficient comparisons; full-image libwebp oracles
-keep native dispatch. The decoder and audited SIMD boundary sources are unchanged.
+keep native dispatch. That earlier hardware run used the sources recorded in its own evidence; current source hashes and emulated execution are recorded with the parity pass.
 
 ## Trusted operations
 
-`trusted-simd/src/lib.rs` declares eleven fixed-size integer operation contracts
+`trusted-simd/src/lib.rs` declares 29 fixed-size integer operation contracts
 and an availability query. Their bodies, including architecture detection and
 the unsafe intrinsics in `cpu.rs`, are **trusted, not proved**. All operands
 and results are fixed arrays passed by value. No caller pointers, slices,
@@ -43,6 +40,19 @@ lengths, allocation, entropy parsing, or codec dispatch enter this boundary.
 | `clamp_add_sub` | Four independent widened byte additions/subtractions, clipped to 0–255. |
 | `signed_product_shift5` | Four signed-byte products with floor division by 32. |
 | `wrap_bytes` | Four i32 values reduced modulo 256 and packed to bytes. |
+| `add_second_byte` | Add each pixel's green component to red and blue modulo 256. |
+| `clamp_add_sub_chain` | Four sequential clipped predictor-12 steps. |
+| `yuv8`, `yuv32`, `yuv32_rgb` | Exact fixed-point BT.601 conversion to RGBA or packed RGB. |
+| `pack_clipped`, `pack_clipped8` | Clip widened signed values to byte components. |
+| `upsample8`, `upsample_pair32` | Centered bilinear chroma with the original single rounding step. |
+| `transpose8` | Transpose an 8 × 8 byte matrix. |
+| `compact_rgb16`, `compact_rgb64` | Project RGB channels from fixed RGBA groups. |
+| `premultiply4` | Four RGB/alpha products with nearest division by 255. |
+| `clamp_add_sub16` | Sixteen independent clipped byte additions/subtractions. |
+| `byte_chain16` | Sixteen sequential byte predictor steps with wrapped residuals. |
+| `add_quads16` | Add one bounded DC adjustment to each group of four pixels and clip. |
+| `prefix_bytes16` | Wrapped inclusive byte prefix sum with an initial seed. |
+| `edge16` | Sixteen independent VP8 edge filters, each with eight taps, for limit < 255. |
 
 SSE2's unsigned 32-bit multiply handles two even lanes at a time. The signed
 product helper subtracts `constant * 2^32` for negative lanes, applies the
@@ -56,8 +66,7 @@ do not depend on the floating-point rounding environment.
 Registers are constructed through same-size value transmutations or four-byte
 register moves. No SIMD memory access extends beyond a caller's logical
 buffer. Safe core code gathers and stores values after proving image, row and
-output bounds. VP8 output groups cannot cross a row; short rows and one-to-three-pixel
-tails use the scalar conversion. Image geometry, clipped reads, alpha merge,
+output bounds. VP8 output groups cannot cross a row; short rows retain scalar conversion. Packed RGB tails replicate only valid edge samples in fixed scratch and copy only requested pixels. Image geometry, clipped reads, alpha merge,
 stream acceptance, checksums, work quotas, and suffix contracts are unchanged.
 
 ## Proof and testing boundary
@@ -70,7 +79,7 @@ in decoder sources. `trusted-simd/audit.json` pins every boundary source file.
 The Rust compiler, intrinsic lowering, CPU semantics, and dispatch implementation
 are trusted. Differential tests do not prove those implementations.
 
-Fifteen added negative gates corrupt a butterfly, transpose, rounding lane,
+The original fifteen SIMD/span negative gates corrupt a butterfly, transpose, rounding lane,
 color coefficient, channel order, source position, row-tail guard, primitive
 range precondition, tile-span end, predictor carry, batch store, green or
 cross-color lane, predictor formula, or short tail. Every earlier negative gate remains required. The color-coefficient and channel-order

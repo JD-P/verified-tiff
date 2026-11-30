@@ -25,7 +25,7 @@ fn header_end(s:&[u8],at:usize,end:usize) -> (r:Result<usize,Error>)
     if end-at<10{return Err(Error::Truncated);}let n=read24(s,at)/32;
     if n>end-at-10{return Err(Error::Truncated);}Ok(at+10+n)
 }
-pub(super) open spec fn reader(at:int,end:usize) -> ar::Reader {ar::Reader {pos:(8*at) as usize,end,range:255,value:0,ready:false,base:0,window:0}}
+pub(super) open spec fn reader(at:int,end:usize) -> ar::Reader {ar::Reader {pos:(8*at) as usize,end,range:255,value:0,ready:false,base:Ghost(0usize),skip:0,window:0}}
 pub(super) open spec fn count(h:Seq<i32>) -> usize {if h[30]==0{1usize}else if h[30]==1{2usize}else if h[30]==2{4usize}else{8usize}}
 #[verifier::opaque]
 pub(super) open spec fn partitions(s:Seq<u8>,at:usize,end:usize,total:usize,i:usize,p:usize,parts:Seq<ar::Reader>,fuel:nat) -> Option<Seq<ar::Reader>> decreases fuel {
