@@ -72,6 +72,7 @@ pub(super) open spec fn run(s:Seq<u8>,b:Bits,black:bool,limit:usize,total:usize,
         }
     }
 }
+#[inline(always)]
 pub(super) fn length(s:&[u8],b:Bits,black:bool,limit:usize) -> (r:Result<(usize,Bits),Error>)
     requires b.valid(s@),limit<=65536,
     ensures r.is_ok()==run(s@,b,black,limit,0,1026).is_some(),

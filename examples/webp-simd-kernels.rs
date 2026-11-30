@@ -5,6 +5,7 @@ use vstd::prelude::*;
 fn bit_divisor(n:usize)->u8{1u8<<n}
 #[path="../src/zstd_bits.rs"] mod zstd_bits;
 #[path="../src/lerc_word.rs"] mod lerc_word;
+#[path="../src/vp8_window.rs"] mod vp8_window;
 #[path="../src/vp8_bool.rs"] mod vp8_bool;
 #[path="../src/vp8_tree.rs"] mod vp8_tree;
 #[path="../src/vp8_coeff.rs"] mod vp8_coeff;

@@ -1,5 +1,30 @@
 # Proof ledger
 
+## Buffered WebP entropy decoding
+
+The VP8 proof establishes equality of the bulk range shift with zero through
+seven individual normalization steps, including the first unavailable bit.
+It proves that each lookahead digit is the corresponding input bit and the
+cached window belongs to the current partition. The coefficient decoder
+refines the original probability tree for every path. [Normalization proof](../src/vp8_bool.rs) · [Coefficient proof](../src/vp8_coeff.rs)
+
+The VP8L proof relates the selected canonical interval and symbol rank to
+the bitwise Huffman model. Sharing a word across four channel tables preserves
+each symbol, the final bit position and acceptance at the segment end.
+Singletons consume zero bits. The core uses the existing work and allocation
+contracts. [Huffman proof](../src/webp_code_ranges.rs) · [Literal proof](../src/webp_literal.rs)
+
+Verus verified 2,139 obligations across the whole core with zero errors and
+rejected all 191 deliberately broken cases. Four new checks change a byte in
+the VP8 refill, one bit of the normalized arithmetic value, the rank of a long
+VP8L symbol, and the bits passed to a literal channel. [Whole-crate proof and source hashes](evidence/webp-entropy/verification-summary.json) · [Diagnostics for the four new checks](evidence/webp-entropy/entropy-mutations.log.gz) · [Complete verification log](evidence/webp-entropy/proof-gate.log.gz)
+
+The ordinary i586 build ran with SSE2 absent on an emulated Pentium III and
+matched libwebp on 140 lossy images and 242 lossless cases. The ordinary
+AArch64 public reader matched libtiff on all 24 WebP reads. The native suite
+also compared the VP8 arithmetic state to a one-bit reader at partition ends
+and exercised four 15-bit literal channels across a word boundary. [Runtime checks](evidence/webp-entropy/runtime.log.gz) · [AArch64 outputs](evidence/webp-entropy/aarch64.json) · [Validation summary](evidence/webp-entropy/validation.json)
+
 ## WebP deblocking and transparency
 
 The accelerated VP8 filter proves that a skipped eight-position batch leaves

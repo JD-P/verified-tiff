@@ -25,10 +25,14 @@ CHANGES=[
 ('webp-plan-budget','native_webp.rs','let fee=prepare_cost(self.input.len(),w,h)?;spend(budget,fee)?;','let fee=prepare_cost(self.input.len(),w,h)?;spend(budget,0)?;','native_webp','LosslessPlan::decode'),
 ('webp-order','huffman_prefix.rs','symbols[slot] = i as u16;','symbols[slot] = 0;','huffman_prefix','order'),
 ('webp-unused-count','webp_huffman.rs','counts[0]=counts[0]+2328-alphabet;','counts[0]=counts[0];','webp_huffman','Huff::build'),
-('webp-lookahead','webp_huffman.rs','let bit=(look>>(n-1))&1;','let bit=(look>>(n-1))&0;','webp_huffman','Huff::read_window'),
+('webp-lookahead','webp_huffman.rs','let key=ranges::key(look);','let key=ranges::key(look)^1;','webp_huffman','Huff::lookup'),
+('vp8-window-refill','vp8_window.rs','(s[at+6] as u64)<<8 | s[at+7] as u64','(s[at+6] as u64)<<8 | s[at+6] as u64','vp8_window','refill'),
+('vp8-window-shift','vp8_bool.rs','t.value=((t.value<<7)|look)>>(7-shift);','t.value=((t.value<<7)|look)>>(7-shift)^1;','vp8_bool','bit'),
+('webp-range-rank','webp_huffman.rs','let rank=((key>>shift)-(lo>>shift)) as usize;','let rank=(((key>>shift)-(lo>>shift)) as usize)^1;','webp_huffman','Huff::lookup'),
+('webp-channel-window','webp_literal.rs','let look=((w>>j)&65535) as usize;','let look=(((w>>j)&65535) as usize)^1;','webp_literal','read'),
 ('webp-hash-shift','webp.rs','(mixed>>shift) as usize','(mixed>>(shift+1)) as usize','webp','hash'),
-('webp-prefix-length','webp_huffman.rs','let length=(entry/4096) as usize;','let length=(entry/4096) as usize+1;','webp_huffman','Huff::read_window'),
-('webp-prefix-symbol','webp_huffman.rs','let found=(entry%4096) as usize;','let found=(entry%4096) as usize+1;','webp_huffman','Huff::read_window'),
+('webp-prefix-length','webp_huffman.rs','let length=(entry/4096) as usize;','let length=(entry/4096) as usize+1;','webp_huffman','Huff::lookup'),
+('webp-prefix-symbol','webp_huffman.rs','let found=(entry%4096) as usize;','let found=(entry%4096) as usize+1;','webp_huffman','Huff::lookup'),
 ('rgba-last-byte','native_rgba.rs','dest[d+3]=if le {a} else {r};','dest[d+3]=0;','native_rgba','row'),
 ('rgba-exact-fit','native_rgba.rs','if n>raw.len()/stride||n>out.len()/4','if n>=raw.len()/stride||n>out.len()/4','native_rgba','row'),
 ('span-mirror','adapter_geometry.rs','let p=if fx {n-1-i} else {i};','let p=if fx {i} else {i};','adapter_geometry','span_pixel'),
@@ -93,7 +97,7 @@ def main():
  parser=argparse.ArgumentParser();parser.add_argument('--only',action='append',default=[]);parser.add_argument('--check-targets',action='store_true')
  parser.add_argument('--resume',action='store_true',default=os.environ.get('VTIFF_REJECT_RESUME')=='1');parser.add_argument('--jobs',type=int,default=int(os.environ.get('VTIFF_REJECT_JOBS','1')));args=parser.parse_args()
  assert 1<=args.jobs<=4
- assert len(CHANGES)==55
+ assert len(CHANGES)==59
  selected=[c for c in CHANGES if not args.only or c[0] in args.only]
  assert len(selected)==len(args.only) if args.only else len(selected)==len(CHANGES)
  for c in selected:mutated(c)
@@ -138,7 +142,7 @@ def main():
   # These mutations break explicit equivalence-lemma premises before the
   # enclosing postcondition. They are solver-checked semantic obligations.
   if name in ['webp-lookahead','jpeg-equal-buffer']:reasons+=['requires not satisfied']
-  if name in ['jpeg-prefix-length','jpeg-equal-buffer']:reasons+=['precondition not satisfied']
+  if name in ['jpeg-prefix-length','jpeg-equal-buffer','webp-lookahead','webp-channel-window']:reasons+=['precondition not satisfied']
   if name=='lzw-tail-reject':
    assert 'postcondition not satisfied' in report and 'r.is_ok()==lzw_valid' in report,report
   assert result.returncode!=0 and not re.search(r'resource limit(?:\s+\(rlimit\))?\s+exceeded',report,re.I) and any(reason in report for reason in reasons),(name,report)

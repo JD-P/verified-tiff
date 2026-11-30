@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 mod vp8_bool;
+mod vp8_window;
 mod vp8_tables;
 mod vp8_fields;
 mod vp8_header;
@@ -86,6 +87,8 @@ mod webp_spans;
 mod webp_prepare;
 pub mod native_webp;
 mod webp_huffman;
+mod webp_code_ranges;
+mod webp_literal;
 mod webp_header;
 mod webp_container;
 mod webp_token;

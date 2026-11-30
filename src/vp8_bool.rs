@@ -1,29 +1,34 @@
 //! VP8 binary arithmetic decoder. Range normalization is delayed until the
 //! next symbol, so the final decision does not request unused padding bits.
 use super::*;
+use crate::vp8_window as window;
 verus! {
 #[derive(Clone,Copy)]
-pub(super) struct Reader {pub pos:usize,pub end:usize,pub range:u32,pub value:u32,pub ready:bool}
+pub(super) struct Reader {pub pos:usize,pub end:usize,pub range:u32,pub value:u32,pub ready:bool,pub base:usize,pub window:u64}
 impl Reader {
     pub(super) open spec fn valid(self,s:Seq<u8>) -> bool {
         self.end<=s.len() && self.end<=usize::MAX/8 && self.pos<=self.end*8 &&
         1<=self.range<=255 && self.value<self.range &&
-        (!self.ready ==> self.range==255 && self.value==0 && self.pos%8==0)
+        (!self.ready ==> self.range==255 && self.value==0 && self.pos%8==0) &&
+        (self.ready ==> 8*self.base<=self.pos<8*self.base+56 && self.window==window::word(s,self.base as int,self.end as int))
     }
 }
 pub(super) fn start(at:usize,end:usize) -> (r:Reader)
     requires at<=end<=usize::MAX/8,
-    ensures r==(Reader {pos:(at*8) as usize,end,range:255,value:0,ready:false}),
-{Reader {pos:at*8,end,range:255,value:0,ready:false}}
+    ensures r==(Reader {pos:(at*8) as usize,end,range:255,value:0,ready:false,base:0,window:0}),
+{Reader {pos:at*8,end,range:255,value:0,ready:false,base:0,window:0}}
 pub(super) open spec fn load(s:Seq<u8>,r:Reader) -> Option<Reader> {
     if r.ready{Some(r)}else if r.pos/8>=r.end || s[(r.pos as int)/8]>=255{None}else{
-        Some(Reader {pos:(r.pos+8) as usize,value:s[(r.pos as int)/8] as u32,ready:true,..r})
+        Some(Reader {pos:(r.pos+8) as usize,value:s[(r.pos as int)/8] as u32,ready:true,base:(r.pos/8+1) as usize,
+            window:window::word(s,r.pos/8+1,r.end as int),..r})
     }
 }
 pub(super) open spec fn next(s:Seq<u8>,r:Reader) -> Option<Reader> {
     if r.pos>=r.end*8{None}else{
         Some(Reader {pos:(r.pos+1) as usize,range:(r.range*2) as u32,
-            value:(r.value*2+(s[(r.pos as int)/8] as int/power2(7-r.pos%8))%2) as u32,..r})
+            value:(r.value*2+(s[(r.pos as int)/8] as int/power2(7-r.pos%8))%2) as u32,
+            base:if r.pos+1>=8*r.base+56 {(r.base+7) as usize} else {r.base},
+            window:if r.pos+1>=8*r.base+56 {window::word(s,r.base+7,r.end as int)} else {r.window},..r})
     }
 }
 #[verifier::opaque]
@@ -42,6 +47,55 @@ pub(super) open spec fn symbol(s:Seq<u8>,r:Reader,p:u8) -> Option<(bool,Reader)>
         let n=normalize(s,l.unwrap(),7);if n.is_none(){None}else{Some(decision(n.unwrap(),p))}
     }
 }
+// The cache is auxiliary. The acceptance and bit decisions above are still
+// defined one input bit at a time, including the unpadded partition ending.
+spec fn advanced(s:Seq<u8>, r:Reader, look:u32, k:u32) -> Reader {
+    let crossed=r.pos+k>=8*r.base+56;
+    Reader {pos:(r.pos+k) as usize,range:r.range<<k,
+        value:((r.value<<7)|look)>>((7-k) as u32),
+        base:if crossed {(r.base+7) as usize} else {r.base},
+        window:if crossed {window::word(s,r.base+7,r.end as int)} else {r.window},..r}
+}
+
+proof fn bulk_normalizes(s:Seq<u8>,r:Reader,look:u32,n:u32,k:u32)
+    requires r.valid(s),r.ready,look==((r.window>>((57-(r.pos-8*r.base)) as u32)) as u32)&127,
+        k<=n<=7,128<=r.range<<n<=255,r.pos+k<=8*r.end,
+    ensures normalize(s,advanced(s,r,look,k),(7-k) as nat)==
+        if r.pos+n<=8*r.end {Some(advanced(s,r,look,n))} else {None},
+    decreases n-k,
+{
+    let t=advanced(s,r,look,k);
+    let range=r.range; let value=r.value; let current=t.value; let word=r.window;
+    assert(r.range<=255);
+    reveal_with_fuel(normalize,1);
+    if k<n {
+        assert(range<<k<128 && (range<<k)*2==range<<(k+1)) by(bit_vector)
+            requires 0<range<=255,k<n<=7,128<=range<<n<=255;
+        if t.pos<8*r.end {
+            let skip=(r.pos-8*r.base) as u32;
+            window::digit(s,r.base,r.end,skip,k);
+            assert(look<128) by(bit_vector) requires look==((word>>((57-skip) as u32)) as u32)&127;
+            assert(current*2+((look>>((6-k) as u32))&1)
+                ==((value<<7)|look)>>((7-(k+1)) as u32)) by(bit_vector)
+                requires value<255,look<128,k<7,current==((value<<7)|look)>>((7-k) as u32);
+            assert(next(s,t)==Some(advanced(s,r,look,(k+1) as u32)));
+            bulk_normalizes(s,r,look,n,(k+1) as u32);
+        }
+    }
+}
+
+#[inline(always)]
+fn shift_for(range:u32) -> (n:u32)
+    requires 1<=range<=255,
+    ensures n<=7,128<=range<<n<=255,
+{
+    let z=range.leading_zeros();
+    proof {vstd::std_specs::bits::axiom_u32_leading_zeros(range);}
+    assert(24<=z<=31 && 128<=range<<((z-24) as u32)<=255) by(bit_vector)
+        requires range>0,range<=255,z<32,(range>>((31-z) as u32))&1!=0,range>>((32-z) as u32)==0;
+    z-24
+}
+
 #[inline(always)]
 pub(super) fn bit(s:&[u8],r:Reader,p:u8) -> (res:Result<(bool,Reader),Error>)
     requires r.valid(s@),
@@ -51,24 +105,41 @@ pub(super) fn bit(s:&[u8],r:Reader,p:u8) -> (res:Result<(bool,Reader),Error>)
     let mut t=r;
     if !t.ready {
         if t.pos/8>=t.end || s[t.pos/8]>=255{return Err(Error::Truncated);}
-        t.value=s[t.pos/8] as u32;t.pos=t.pos+8;t.ready=true;
+        let at=t.pos/8;
+        proof {quotient_remainder(t.pos as int,8);}
+        t.value=s[at] as u32;
+        t.pos+=8;
+        t.ready=true;
+        t.base=at+1;
+        t.window=window::refill(s,t.base,t.end);
     }
-    let ghost loaded=t;let mut fuel=7usize;
-    while t.range<128
-        invariant t.valid(s@),t.ready,fuel<=7,
-            load(s@,r).is_some(),normalize(s@,loaded,7)==normalize(s@,t,fuel as nat),loaded==load(s@,r).unwrap(),
-        decreases fuel,
-    {
-        reveal_with_fuel(normalize,1);
-        if fuel==0{return Err(Error::Invalid);}
-        if t.pos>=t.end*8{return Err(Error::Truncated);}
-        let d=bit_divisor(7-t.pos%8);
-        let b=(s[t.pos/8]/d)%2;
-        let old_t=t;
-        t=Reader {pos:t.pos+1,range:t.range*2,value:t.value*2+b as u32,..t};
-        assert(t==next(s@,old_t).unwrap());fuel=fuel-1;
+    assert(Some(t)==load(s@,r) && t.valid(s@));
+    if t.range<128 {
+        let ghost loaded=t;
+        let shift=shift_for(t.range);
+        let skip=(t.pos-8*t.base) as u32;
+        let look=((t.window>>(57-skip)) as u32)&127;
+        let ghost value=t.value; let ghost word=t.window;
+        assert(look<128 && ((value<<7)|look)>>7==value) by(bit_vector)
+            requires value<255,look==((word>>((57-skip) as u32)) as u32)&127;
+        proof {bulk_normalizes(s@,t,look,shift,0);}
+        assert(advanced(s@,t,look,0)==t) by {let v=t.range;assert(v<<0==v) by(bit_vector);}
+        let next_pos=t.pos+shift as usize;
+        if next_pos>t.end*8 {return Err(Error::Truncated);}
+        if skip+shift>=56 {
+            t.base+=7;
+            t.window=window::refill(s,t.base,t.end);
+        }
+        t.pos=next_pos;
+        t.range=t.range<<shift;
+        t.value=((t.value<<7)|look)>>(7-shift);
+        assert(t==advanced(s@,loaded,look,shift));
+        let ghost range=loaded.range;
+        assert((((value<<7)|look)>>((7-shift) as u32)) < (range<<shift)) by(bit_vector)
+            requires value<range<=255,look<128,shift<=7;
+    } else {
+        proof {reveal_with_fuel(normalize,1);}
     }
-    reveal_with_fuel(normalize,1);
     assert((t.range-1)*p<=64770) by(nonlinear_arith) requires 1<=t.range<=255,p<=255;
     let split=1+((t.range-1)*p as u32)/256;
     assert(1<=split<t.range) by(nonlinear_arith) requires 128<=t.range<=255,p<=255,split==1+((t.range-1)*p)/256;

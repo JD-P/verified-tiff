@@ -84,7 +84,34 @@ pub(super) fn read_token(s:&[u8],bits:&mut Bits,h:&Group,w:usize,cb:usize,n:usiz
         r.is_ok() ==> (r.unwrap().kind==2 ==> r.unwrap().key<wc::cache_size(cb as int)),
         r.is_ok() ==> (r.unwrap().kind!=1 ==> r.unwrap().len==1),
 {
-    reveal(token);let c=h.g.read(s,bits)?;
+    reveal(token);
+    // A literal may use four different trees. Keep the input word and bit
+    // offset in registers until the token's length is known.
+    let c=if bits.end-bits.at>=8 {
+        let base=bits.at;
+        let word=crate::webp_literal::load(s,base);
+        let mut used=bits.bit as u32;
+        let ghost input=(s@,base,bits.end);
+        let green=crate::webp_literal::read(&h.g,word,&mut used,Ghost(input))?;
+        if green<256 {
+            let red=crate::webp_literal::read(&h.r,word,&mut used,Ghost(input))?;
+            if red>=256 {return Err(Error::Invalid);}
+            let blue=crate::webp_literal::read(&h.b,word,&mut used,Ghost(input))?;
+            if blue>=256 {return Err(Error::Invalid);}
+            let alpha=if used<48 {
+                let a=crate::webp_literal::read(&h.a,word,&mut used,Ghost(input))?;
+                crate::webp_literal::advance(bits,base,used,Ghost(s@));
+                a
+            } else {
+                crate::webp_literal::advance(bits,base,used,Ghost(s@));
+                h.a.read(s,bits)?
+            };
+            if alpha>=256 {return Err(Error::Invalid);}
+            return Ok(Token {kind:0,len:1,dist:0,key:0,rgba:[red as u8,green as u8,blue as u8,alpha as u8]});
+        }
+        crate::webp_literal::advance(bits,base,used,Ghost(s@));
+        green
+    } else {h.g.read(s,bits)?};
     if c<256 {
         let r=h.r.read(s,bits)?;if r>=256 {return Err(Error::Invalid);}
         let b=h.b.read(s,bits)?;if b>=256 {return Err(Error::Invalid);}

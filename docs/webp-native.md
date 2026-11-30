@@ -33,6 +33,72 @@ group-map storage. The C adapter can allocate the exact tables and then call
 adjacent luma samples share vertical chroma sums. Each output channel still
 rounds once at its original position. [Reader performance](one-pass-reader.md)
 
+## Buffered entropy decoding
+
+VP8 keeps an eight-byte lookahead window per arithmetic partition and advances
+the window by seven bytes. The overlap covers a normalization that crosses
+the refill boundary. The last refill reads only bytes in the partition.
+A single shift consumes between zero and seven bits. It occurs when the next
+decision needs those bits, preserving the final decision at an exact ending.
+Coefficient decoding reads the probabilities on its selected tree path. [Window and tail](../src/vp8_window.rs) · [Arithmetic state transitions](../src/vp8_bool.rs) · [Coefficient tree](../src/vp8_coeff.rs)
+
+VP8L resolves short codes through the existing eight-bit prefix table. Longer
+codes use sixteen endpoints in the 15-bit canonical code space. Four comparisons
+select the length, and the distance from the start of that interval gives the
+rank in the existing symbol array. Two 16-bit arrays hold the endpoints and
+symbol offsets within the previous offset storage on both 32-bit and 64-bit
+hosts. A single-symbol tree records its zero-bit result in the unused
+length-zero offset. [Table construction](../src/webp_huffman.rs) · [Canonical intervals](../src/webp_code_ranges.rs)
+
+With eight bytes available, a literal can use the same little-endian word for
+green, red, blue and alpha. When three unusually long codes exhaust the
+lookahead for alpha, that channel resumes at the exact consumed bit. Reads
+near the physical ending retain the bounded byte reader. The arithmetic and
+Huffman implementations use portable integer operations for every CPU. [Shared literal word](../src/webp_literal.rs) · [Token decoder](../src/webp_token.rs)
+
+The largest gains occurred on textured images. In this run a full textured
+lossless native read used 41% less time. Reading the center 128 × 128 pixels
+of that 1024 × 1024 image came within 0.04 ms of C. On the smooth lossless
+image, a full native read improved by 1%. The smooth
+lossy native read took 0.84 ms longer in the same run.
+
+| Public WebP read | Before (ms) | After (ms) | C libtiff (ms) |
+| --- | ---: | ---: | ---: |
+| Textured lossy, native | 102.67 | 82.17 | 50.92 |
+| Textured lossy, RGBA | 107.15 | 86.99 | 53.08 |
+| Textured lossless, native | 41.16 | 24.46 | 21.15 |
+| Textured lossless, RGBA | 43.64 | 26.84 | 24.03 |
+| Textured lossless, crop | 2.55 | 1.48 | 1.45 |
+| Smooth lossless, native | 14.40 | 14.20 | 3.89 |
+| Smooth lossy, native | 22.83 | 23.67 | 8.10 |
+
+Across 24 public WebP reads, geometric-mean time fell from 7.20 to 6.59 ms
+against 2.70 ms for C, an 8.4% reduction. Across all 95 main decode workloads,
+it fell from 3.36 to 3.28 ms against 1.94 ms for C. Each workload had equal
+weight. The 71 other reads moved 0.3% in aggregate. [All workload medians](evidence/webp-entropy/workloads.csv) · [Geometric means](evidence/webp-entropy/performance.json)
+
+The benchmark rebuilt the previous main revision `3ce0d4f` and compared it
+with this release and libtiff 4.7.1 with libwebp 1.6.0. It interleaved seven
+100 ms batches per workload on one Xeon Platinum 8370C core. Every operation
+opened a fresh in-memory TIFF handle. All 116 outputs matched the previous
+release byte for byte, and all 24 WebP outputs matched C. [Raw samples and output hashes](evidence/webp-entropy/release.json.gz) · [Benchmark harness](../benchmarks/full-image-gap.py)
+
+In twelve additional pairs, the same C executable alternated between the old
+and new libraries. Textured lossless native reads used 40% less time and
+textured lossy RGBA reads used 17% less time by median paired ratio. Smooth
+opaque lossy RGBA reads took 3.2% longer by that measure. [Paired samples](evidence/webp-entropy/paired.json)
+
+Five other reads had taken over 7% longer in the full run. In twelve paired
+repeats of each, the largest remaining increase was 4.5% on 16-bit grayscale
+Deflate scanlines. Their before and after medians were 6.00 and 6.24 ms. The
+four other paired changes ranged from 0.6% less time to 2.3% more. [Other paired samples](evidence/webp-entropy/non-webp-pairs.json)
+
+A separate five-build comparison isolated an LLVM inlining change on fax
+images. Without an explicit inline on the fax run-length helper, a native
+CCITT RLE read rose from 1.62 to 2.66 ms. With the inline it took 1.59 ms.
+Group 3 took 1.71, 2.71 and 1.65 ms respectively. The shipped build uses the
+usual release flags. [Run-length helper](../src/fax_bits.rs) · [Control samples](evidence/webp-entropy/fax-inline.json)
+
 ## Deblocking and transparency performance
 
 The 1024 × 1024 RGBA TIFF used in the original profile has 16 lossy strips,

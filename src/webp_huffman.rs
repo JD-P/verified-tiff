@@ -2,6 +2,7 @@
 use super::*;
 pub(super) use crate::deflate_bits::*;
 use crate::huffman_prefix as prefix;
+use crate::webp_code_ranges as ranges;
 verus! {
 pub(super) open spec fn space(l:Seq<u8>,n:nat) -> int decreases n {
     if n==0 {1} else {2*space(l,(n-1) as nat)-number(l,n as int,2328)}
@@ -17,7 +18,15 @@ pub(super) open spec fn huff(l:Seq<u8>) -> HModel {
     HModel {lens:l,counts:Seq::new(16,|i:int| number(l,i,2328) as usize)}
 }
 #[derive(Clone,Copy)]
-pub(super) struct Huff {pub lens:Ghost<Seq<u8>>,pub counts:[usize;16],pub offsets:[usize;16],pub symbols:[u16;2328],pub short:[u16;256]}
+pub(super) struct Huff {pub lens:Ghost<Seq<u8>>,pub counts:[usize;16],pub offsets:[u16;16],pub limits:[u16;16],pub symbols:[u16;2328],pub short:[u16;256]}
+// The rank is explicit so this uses the same stable bucket ordering as find.
+fn ordered_symbol(offsets:&[usize;16],symbols:&[u16;2328],len:usize,rank:usize,
+    Ghost(h):Ghost<HModel>,Ghost(counts):Ghost<Seq<usize>>) -> (v:u16)
+    requires prefix::ordered(h,counts,offsets@,symbols@),1<=len<=15,rank<counts[len as int],
+    ensures v<2328,v==ranked(h.lens,len as int,rank as int,0),
+{
+    symbols[offsets[len]+rank]
+}
 impl Huff {
     pub(super) open spec fn model(self) -> HModel {HModel {lens:self.lens@,counts:self.counts@}}
     pub(super) open spec fn valid(self) -> bool {
@@ -27,6 +36,10 @@ impl Huff {
         &&& forall|i:int,r:int| 1<=i<16 && 0<=r<self.counts@[i] ==>
             #[trigger] self.symbols@[self.offsets@[i] as int+r]==ranked(self.lens@,i,r,0)
             && self.symbols@[self.offsets@[i] as int+r]<2328
+        &&& if self.counts@[0]==2327 && self.counts@[1]==1 {
+            1<=self.offsets@[0]<=2328 && self.offsets@[0] as int==1+ranked(self.lens@,1,0,0)
+        } else {self.offsets@[0]==0}
+        &&& ranges::valid(self.limits@,self.counts@)
         &&& prefix::valid(self.model(), self.short@, 2328)
     }
     pub(super) fn build(lens:[u8;2328],strict:bool,alphabet:usize) -> (r:Result<Self,Error>)
@@ -54,9 +67,14 @@ impl Huff {
         assert forall|j:int|0<=j<16 implies counts@[j]==number(lens@,j,2328) by{prefix::zero_tail(lens@,j,alphabet as nat,2328);};
         assert forall|k:int|0<=k<2328 implies lens@[k]<=15 by{};
         let mut left=1usize;let mut n=1usize;
+        let mut limits=[0u16;16];
+        assert(0u32<<15u32==0) by(bit_vector);
         while n<=15
             invariant 1<=n<=16,left<=pow(n as int-1),left as int==space(lens@,(n-1) as nat),
                 eligible==tree_ok(lens@,strict),
+                limits@[0]==0,
+                limits@[n-1] as u32==(((pow(n as int-1)-left) as u32)<<((16-n) as u32)),
+                forall|j:int|1<=j<n ==> #[trigger] ranges::bucket(limits@,counts@,j),
                 forall|k:int| 0<=k<2328 ==> lens@[k]<=15,
                 forall|j:nat| 1<=j<n ==> #[trigger] space(lens@,j)>=0,
                 forall|j:int| 0<=j<16 ==> counts@[j]==number(lens@,j,2328),
@@ -65,9 +83,21 @@ impl Huff {
             proof {pow_bound(n as int);}
             assert(eligible ==> space(lens@,n as nat)>=0);
             assert(space(lens@,n as nat)==2*(left as int)-counts@[n as int]) by {reveal_with_fuel(space,1);}
+            let ghost used=(pow(n as int-1)-left) as u32;
             left=left*2;
             if counts[n]>left {return Err(Error::Invalid);}
-            left=left-counts[n];n=n+1;
+            left-=counts[n];
+            let shift=(15-n) as u32;
+            let capacity=1u32<<(n as u32);
+            proof {crate::bit_window::powers(n as u32);number_bound(lens@,n as int,2328);}
+            let occupied=capacity-left as u32;
+            assert(occupied==2*used+counts@[n as int]);
+            proof {ranges::endpoints(used,counts[n as int] as u32,shift);}
+            let ghost previous=limits@;
+            limits[n]=(occupied<<shift) as u16;
+            assert forall|j:int|1<=j<n implies #[trigger] ranges::bucket(limits@,counts@,j) by {assert(ranges::bucket(previous,counts@,j));};
+            assert(ranges::bucket(limits@,counts@,n as int));
+            n+=1;
         }
         // VP8L permits a single leaf, but no empty or incomplete multi-leaf tree.
         if left!=0 && (strict || !(counts[0]==2327 && counts[1]==1)) {return Err(Error::Invalid);}
@@ -76,7 +106,19 @@ impl Huff {
         let short = if counts[0] == 2327 && counts[1] == 1 { [0u16; 256] } else {
             prefix::build(&counts, &offsets, &symbols, Ghost(huff(lens@)))
         };
-        let out=Self {lens:Ghost(lens@),counts,offsets,symbols,short};
+        // The two compact arrays together fit in the former offset array,
+        // including on 32-bit targets.
+        let mut compact=[0u16;16];
+        let mut i=1usize;
+        while i<16
+            invariant 1<=i<=16,forall|j:int|1<=j<i ==> compact@[j]==offsets@[j],
+                forall|j:int|1<=j<16 ==> offsets@[j] as int+counts@[j]<=2328,
+            decreases 16-i,
+        {compact[i]=offsets[i] as u16;i+=1;}
+        if counts[0]==2327 && counts[1]==1 {
+            compact[0]=1+ordered_symbol(&offsets,&symbols,1,0,Ghost(huff(lens@)),Ghost(counts@));
+        } else {compact[0]=0;}
+        let out=Self {lens:Ghost(lens@),counts,offsets:compact,limits,symbols,short};
         assert(out.model()==huff(lens@)) by {assert(counts@==huff(lens@).counts);}
         Ok(out)
     }
@@ -91,7 +133,7 @@ impl Huff {
             proof {ranked_absent(self.lens@,len as int,rank as int,0);}
             return Err(Error::Invalid);
         }
-        Ok(self.symbols[self.offsets[len]+rank] as usize)
+        Ok(self.symbols[self.offsets[len] as usize+rank] as usize)
     }
 }
 
@@ -140,47 +182,56 @@ impl Huff {
         let at=bits.at;let skip=bits.bit;
         let look=crate::bit_window::read(s,at,skip,16,false);
         proof {crate::bit_window::model(s@,at as int,skip as u32,16,false);}
+        let (found,len)=self.lookup(look,Ghost((s@,at,skip,bits.end)))?;
+        let next=skip+len;
+        proof {quotient_remainder(next as int,8);}
+        bits.at=at+next/8;
+        bits.bit=next%8;
+        Ok(found)
+    }
+
+    #[inline(always)]
+    pub(super) fn lookup(&self,look:usize,Ghost(input):Ghost<(Seq<u8>,usize,usize,usize)>)
+        -> (r:Result<(usize,usize),Error>)
+        requires self.valid(),input.1 as int+3<=input.3<=input.0.len(),input.2<8,look<65536,
+            look as u32==crate::bit_window::extract(crate::bit_window::word(
+                input.0[input.1 as int],input.0[input.1+1],input.0[input.1+2],false),input.2 as u32,16,false),
+        ensures ({
+            let p=8*input.1+input.2;
+            let expected=symbol(input.0,p,input.3 as int,self.model(),1,0,0);
+            &&& r.is_ok()==expected.is_some()
+            &&& r.is_ok() ==> (r.unwrap().0 as int,p+r.unwrap().1)==expected.unwrap()
+                && 1<=r.unwrap().1<=15 && r.unwrap().0<2328
+        }),
+    {
+        let ghost (s,at,skip,end)=input;
         let index=look&255;proof{assert(index<256) by(bit_vector) requires index==look&255;}let entry=self.short[index];
         if entry!=0{
             let length=(entry/4096) as usize;let found=(entry%4096) as usize;
             proof{
                 assert(index<256) by(bit_vector) requires index==look&255;
                 assert(index as u32==(look as u32)&255) by(bit_vector) requires look<65536,index==look&255;
-                prefix::short_matches(s@,at,skip,bits.end,self.model(),index,1,0,0);
+                prefix::short_matches(s,at,skip,end,self.model(),index,1,0,0);
             }
-            let next=skip+length;proof{quotient_remainder(next as int,8);}
-            bits.at=at+next/8;bits.bit=next%8;return Ok(found);
+            return Ok((found,length));
         }
-        let mut n=1usize;let mut code=0usize;let mut first=0usize;
-        while n<=15
-            invariant 1<=n<=16,self.valid(),bits.valid(s@),*bits==*old(bits),at==bits.at,skip==bits.bit,bits.end-at>=3,
-                look<65536,look as int==field(s@,bits.pos(),16),
-                look as u32==crate::bit_window::extract(crate::bit_window::word(s@[at as int],s@[at as int+1],s@[at as int+2],false),skip as u32,16,false),
-                code<pow(n as int-1),first<=4656*(pow(n as int-1)-1),
-                symbol(s@,old(bits).pos(),old(bits).end as int,self.model(),1,0,0)
-                    ==symbol(s@,bits.pos()+n-1,bits.end as int,self.model(),n as nat,code as int,first as int),
-            decreases 16-n,
-        {
-            reveal_with_fuel(symbol,1);
-            let bit=(look>>(n-1))&1;
-            proof {
-                crate::bit_window::digit(s@,at as int,skip as u32,16,(n-1) as u32);
-                assert(bit as u32==((look as u32>>((n-1) as u32))&1)) by(bit_vector)
-                    requires look<65536,1<=n<=15,bit==((look>>((n-1) as usize))&1);
-                assert(bit<=1) by(bit_vector) requires bit==((look>>((n-1) as usize))&1);
-                pow_bound(n as int);number_bound(self.lens@,n as int,2328);
-            }
-            code=code*2+bit;let count=self.counts[n];
-            if code>=first && code-first<count {
-                let found=self.find(n,code-first)?;
-                let next=skip+n;
-                proof {quotient_remainder(next as int,8);}
-                bits.at=at+next/8;bits.bit=next%8;
-                return Ok(found);
-            }
-            first=(first+count)*2;n=n+1;
-        }
-        reveal_with_fuel(symbol,1);Err(Error::Invalid)
+        let key=ranges::key(look);
+        let len=ranges::length(&self.limits,key);
+        proof {ranges::matches(s,at,skip,end,self.model(),self.limits@,look as u32,len,1);}
+        assert(key>>15u32==0) by(bit_vector) requires key<32768;
+        let ghost first=self.limits@[0] as u32;
+        assert(first>>14u32==0) by(bit_vector) requires first==0;
+        assert((look as u32) as u16==look as u16) by(bit_vector) requires look<65536;
+        if len==16 {return Err(Error::Invalid);}
+        assert(ranges::bucket(self.limits@,self.counts@,len as int));
+        let shift=(15-len) as u32;
+        let lo=self.limits[len-1] as u32;
+        let ghost hi=self.limits[len as int] as u32;
+        assert(lo>>shift<=key>>shift && key>>shift<hi>>shift) by(bit_vector)
+            requires shift<15,lo<=key<hi,(hi>>shift)<<shift==hi;
+        let rank=((key>>shift)-(lo>>shift)) as usize;
+        let found=self.find(len,rank)?;
+        Ok((found,len))
     }
 
 }
@@ -200,7 +251,7 @@ impl Huff {
             r.is_ok() ==> r.unwrap()<2328,
     {
         reveal(decode);
-        if self.counts[0]==2327 && self.counts[1]==1 {self.find(1,0)} else {self.read_canonical(s,bits)}
+        if self.offsets[0]!=0 {Ok(self.offsets[0] as usize-1)} else {self.read_canonical(s,bits)}
     }
 }
 }

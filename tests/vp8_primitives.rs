@@ -1,6 +1,7 @@
 use verified_tiff::Error;
 use vstd::prelude::*;
 fn bit_divisor(n:usize)->u8{1u8<<n}
+#[path="../src/vp8_window.rs"] mod vp8_window;
 #[path="../src/zstd_bits.rs"] mod zstd_bits;
 #[path="../src/lerc_word.rs"] mod lerc_word;
 #[path="../src/vp8_bool.rs"] mod vp8_bool;
@@ -98,4 +99,49 @@ fn wide_transform_matches_previous_scalar() {
   let c=std::array::from_fn(|_|{seed^=seed<<13;seed^=seed>>7;seed^=seed<<17;seed as i16 as i32});
   for walsh in [false,true] {assert_eq!(vp8_transform::transform(&c,walsh),scalar_transform::transform(&c,walsh));}
  }
+}
+
+#[test]
+fn arithmetic_window_stops_at_the_partition_end() {
+    // Keep bytes on either side of every tested partition. Compare the
+    // delayed final decision and exact consumed position with a one-bit reader.
+    let data: Vec<u8> = (0..80).map(|i| ((i * 151 + 53) % 255) as u8).collect();
+    for start in 0..8 {
+        for len in 0..=32 {
+            let end = start + len;
+            let mut reader = vp8_bool::start(start, end);
+            let mut position = start * 8;
+            let mut range = 255u32;
+            let mut value = 0u32;
+            for step in 0..600 {
+                let probability = [0, 255, 128, 1, 254, 127, 173][step % 7];
+                let actual = vp8_bool::bit(&data, reader, probability);
+                if step == 0 {
+                    if start == end {
+                        assert!(actual.is_err());
+                        break;
+                    }
+                    value = u32::from(data[start]);
+                    position += 8;
+                }
+                while range < 128 && position < 8 * end {
+                    let bit = (data[position / 8] >> (7 - position % 8)) & 1;
+                    value = 2 * value + u32::from(bit);
+                    range *= 2;
+                    position += 1;
+                }
+                if range < 128 {
+                    assert!(actual.is_err(), "start={start} len={len} step={step}");
+                    break;
+                }
+                let split = 1 + ((range - 1) * u32::from(probability)) / 256;
+                let expected = value >= split;
+                if expected { value -= split; range -= split; } else { range = split; }
+                let (bit, next) = actual.unwrap();
+                assert_eq!((bit, next.pos, next.value, next.range), (expected, position, value, range));
+                reader = next;
+            }
+        }
+    }
+    assert!(vp8_bool::bit(&[255, 0], vp8_bool::start(0, 2), 128).is_err());
 }

@@ -1,5 +1,10 @@
 # Supported TIFF profile
 
+VP8 advances its eight-byte input window seven bytes per refill and checks the
+partition end before consuming entropy bits. VP8L shares a word across literal channels and
+uses a bounded canonical lookup for long codes. Both decode through the
+existing native and C entry points with the original work charges. [WebP entropy decoding](webp-native.md#buffered-entropy-decoding)
+
 Native lossy WebP can decode transparency into a byte plane and apply VP8
 deblocking across eight edge positions at once. The scalar fallback and the accelerated
 path produce the same stored pixels with the same conservative work charges. [Native WebP](webp-native.md)

@@ -60,18 +60,44 @@ fn dequant(s:&[u8],r:ar::Reader,token:u8,q:u16) -> (out:Result<(i32,ar::Reader),
 pub(super) open spec fn probabilities(h:Seq<i32>,kind:usize,n:usize,ctx:usize) -> Seq<u8> {
     Seq::new(11,|j:int|h[38+((kind*8+BANDS[n as int])*3+ctx)*11+j] as u8)
 }
-fn probs(h:&[i32;1096],kind:usize,n:usize,ctx:usize) -> (p:[u8;11])
-    requires kind<4,n<16,ctx<3,
-    ensures p@==probabilities(h@,kind,n,ctx),
+#[inline(always)]
+fn branch(s:&[u8],r:&mut ar::Reader,p:u8) -> (v:Result<bool,Error>)
+    requires old(r).valid(s@),
+    ensures v.is_ok()==ar::symbol(s@,*old(r),p).is_some(),
+        v.is_ok() ==> (v.unwrap(),*final(r))==ar::symbol(s@,*old(r),p).unwrap() && final(r).valid(s@),
 {
-    let b=BANDS[n];assert(b<8);let at=38+((kind*8+b)*3+ctx)*11;
-    let mut p=[0u8;11];let mut j=0usize;
-    while j<11
-        invariant j<=11,at==38+((kind*8+b)*3+ctx)*11,b==BANDS[n as int],kind<4,b<8,ctx<3,
-            forall|k:int|0<=k<j ==> #[trigger] p@[k]==h@[at+k] as u8,
-        decreases 11-j,
-    {p[j]=h[at+j] as u8;j=j+1;}
-    assert(p@ =~= probabilities(h@,kind,n,ctx));p
+    let (bit,next)=ar::bit(s,*r,p)?;
+    *r=next;
+    Ok(bit)
+}
+
+// This fixed VP8 tree indexes only the probabilities on the selected path.
+// A zero coefficient skips its successor's end-of-block decision.
+#[inline(always)]
+fn token(s:&[u8],r:ar::Reader,h:&[i32;1096],kind:usize,n:usize,ctx:usize,zero:bool)
+    -> (out:Result<(u8,ar::Reader),Error>)
+    requires r.valid(s@),kind<4,n<16,ctx<3,
+    ensures out.is_ok()==tr::walk(s@,r,probabilities(h@,kind,n,ctx),TREE@,if zero {1} else {0},32).is_some(),
+        out.is_ok() ==> out.unwrap()==tr::walk(s@,r,probabilities(h@,kind,n,ctx),TREE@,if zero {1} else {0},32).unwrap()
+            && out.unwrap().1.valid(s@),
+{
+    let band=BANDS[n];
+    assert(band<8);
+    let at=38+((kind*8+band)*3+ctx)*11;
+    let mut t=r;
+    proof {reveal_with_fuel(tr::walk,8);}
+    let value=if !zero && !branch(s,&mut t,h[at] as u8)? {0}
+        else if !branch(s,&mut t,h[at+1] as u8)? {1}
+        else if !branch(s,&mut t,h[at+2] as u8)? {2}
+        else if !branch(s,&mut t,h[at+3] as u8)? {
+            if !branch(s,&mut t,h[at+4] as u8)? {3}
+            else if !branch(s,&mut t,h[at+5] as u8)? {4} else {5}
+        } else if !branch(s,&mut t,h[at+6] as u8)? {
+            if !branch(s,&mut t,h[at+7] as u8)? {6} else {7}
+        } else if !branch(s,&mut t,h[at+8] as u8)? {
+            if !branch(s,&mut t,h[at+9] as u8)? {8} else {9}
+        } else if !branch(s,&mut t,h[at+10] as u8)? {10} else {11};
+    Ok((value,t))
 }
 #[derive(Clone,Copy)]
 pub(super) struct State {pub reader:ar::Reader,pub n:usize,pub ctx:usize,pub zero:bool,pub done:bool}
@@ -116,8 +142,7 @@ pub(super) fn decode(s:&[u8],r:ar::Reader,h:&[i32;1096],kind:usize,ctx:usize,fir
         reveal_with_fuel(finish,1);
         if st.n==16 || st.done{return Ok((st.n,st.reader));}
         if fuel==0{return Err(Error::Invalid);}
-        let p=probs(h,kind,st.n,st.ctx);
-        let (token,reader)=tr::decode(s,st.reader,&p,&TREE,if st.zero{1}else{0})?;
+        let (token,reader)=token(s,st.reader,h,kind,st.n,st.ctx,st.zero)?;
         let ghost before=out@;let prev=st;
         if token==0{st=State {reader,done:true,..st};}
         else if token==1{st=State {reader,n:st.n+1,ctx:0,zero:true,..st};}

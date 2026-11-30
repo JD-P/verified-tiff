@@ -1,0 +1,71 @@
+{
+  "baseline": "3ce0d4f0668b97a3e18b20303641d202d8b4b212",
+  "reference": "libtiff 4.7.1 with libwebp 1.6.0",
+  "platform": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "whole_crate_verified": 2139,
+  "verification_errors": 0,
+  "rejected_mutations": 191,
+  "all_proof_gate_chunks": 27,
+  "trusted_boundaries_match_baseline": true,
+  "new_negative_checks": [
+    "vp8-window-refill",
+    "vp8-window-shift",
+    "webp-range-rank",
+    "webp-channel-window"
+  ],
+  "runtime_checks": [
+    "python3 scripts/upstream.py",
+    "bash scripts/test.sh",
+    "bash scripts/test-compat.sh",
+    "VTIFF_SANITIZE=1 bash scripts/test-compat.sh",
+    "bash scripts/fuzz-smoke.sh 20000",
+    "bash scripts/test-webp-simd-scalar.sh",
+    "ordinary i586-unknown-linux-musl Rust and aarch64-unknown-linux-musl C API under QEMU"
+  ],
+  "byte_equal_to_baseline": 116,
+  "x86_64_webp_reads_matching_c": 24,
+  "aarch64_webp_reads_matching_c": 24,
+  "pentium_iii": {
+    "architecture": "i586-unknown-linux-musl",
+    "cpu": "QEMU Pentium III",
+    "sse2_detected": false,
+    "sse2_dispatched": false,
+    "lossy_images": 140,
+    "encoded_lossless_images": 192,
+    "explicit_lossless_streams": 50,
+    "ordinary_release_sha256": {
+      "vp8-native": "0c099f030bde99ba181ab1c2332f060166e96fe8d70722f89e1da67a556c6b46",
+      "webp-native": "83be6fbfc901b14283fc41f5d2d1685770721026cc209c04edc5dfd71b86deab"
+    }
+  },
+  "aarch64": {
+    "architecture": "aarch64-unknown-linux-musl",
+    "cpu": "QEMU Cortex-A53",
+    "ordinary_reader_sha256": "f414bda4992221a57588573eb46c0f2800b9ea6dab5b5c49ca98445386aa7a26"
+  },
+  "emulators": {
+    "i586": "qemu-i386 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+    "aarch64": "qemu-aarch64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)"
+  },
+  "test_and_benchmark_sha256": {
+    "tests/vp8_primitives.rs": "244cd1460197911ae7518b51436e2fe4307135a4debe79c5676b6d848152f21e",
+    "tests/webp.py": "bfca3b6b589d1ed670cd5c639bb44b27600f05e96900e7447f4e7ab0892e3fb0",
+    "scripts/reject-run-optimization.py": "08a5388c38cced946c571d9bd48d25cb38b8e44ee165f4f246f5d89278f2472f",
+    "benchmarks/full-image-gap.py": "82a66b9e1fee092441c1d7a1717ae42de47cfdf3f29122d6359debb10bdb9551",
+    "benchmarks/reader.c": "40826303b3eadc6a5bad612a4f6893fef9e875bf026f917cdbdd49629013d652"
+  },
+  "evidence_sha256": {
+    "aarch64.json": "d0069195af257a2ea24fdad3f52262ae6ec3a0882e3a6a16e019aa79265a061d",
+    "entropy-mutations.log.gz": "c4a885a1897d6dd642847eaf3f508e05059bb542f9b294ca4ade41b8c8cec54e",
+    "fax-inline.json": "6ae073428dbdd8b4e668b343dfa12905f09b0d420727e8e48eb2d1933556771b",
+    "non-webp-pairs.json": "62eb78d07d3f10b2be3e7179ea400ca8666586a8568d72a92ca58e84c7991d8a",
+    "paired.json": "457a73aba17229af37631cbbe8be031c6cff036dd821c0c249bab8cd054d2f8e",
+    "performance.json": "f35db324d741180c4888d56a8b856b61d2074a803845edf1e2e47a1630685e7e",
+    "proof-gate.log.gz": "8439ebf8e9353f65d7f2d1efa607f20fa22a8d85c59a48b6f7b63e337e11dbe9",
+    "proof-receipt.json.gz": "fa171b643c22c9110a0ab037997239a132dc61645aeb67ef910e77854f797163",
+    "release.json.gz": "7f20404fe46cb78b18c277d33dd54f66495d2250269659326b5fb56595f6fa8c",
+    "runtime.log.gz": "9dd2b4920598b31a45104b9449d6d44c17075cf83d56c4f722a0b5636d25196a",
+    "verification-summary.json": "83d6aacd1b82a144081e67e573ff44b3264e4a6fe5f89690ddd46328b0f3a059",
+    "workloads.csv": "15d2322a2104247702da397abe9145ccf1667b6acc06d708c89b33b7990c7d9a"
+  }
+}

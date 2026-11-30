@@ -132,6 +132,34 @@ class WebpTests(unittest.TestCase):
         for g in [0,14,15,9]:bits.code(*codes[g])
         b=riff(b'\x2f'+struct.pack('<I',3)+bits.data())
         self.segment(b,4,1,b''.join(bytes([19,g,23,255]) for g in [0,14,15,9]))
+    def test_channel_codes_cross_word_and_partition_boundaries(self):
+        # All four literal channels use a complete tree with every length up
+        # to 15. Repeated 60-bit literals force the fourth lookup to refill.
+        for tail in range(8):
+            bits=Bits()
+            bits.put(0,3)
+            trees=[]
+            for alphabet in (280,256,256,256):
+                lengths=list(range(1,15))+[15,15]+[0]*(alphabet-16)
+                bits.put(0,1)
+                bits.put(15,4)
+                for symbol in ORDER:
+                    bits.put(4 if symbol<16 else 0,3)
+                bits.put(0,1)
+                for length in lengths:
+                    bits.code(length,4)
+                trees.append(canonical(lengths))
+            table(bits,40,[0])
+            values=[14,15]*8+list(range(16))+[0]*tail+[15]
+            for value in values:
+                for codes in trees:
+                    bits.code(*codes[value])
+            header=b'\x2f'+struct.pack('<I',len(values)-1 | (1<<28))
+            payload=bits.data()
+            self.segment(riff(header+payload),len(values),1,
+                         bytes(v for value in values for v in [value]*4))
+            truncated=wrap(riff(header+payload[:-1]),len(values),1)
+            self.assertNotEqual(self.decode(truncated).returncode,0)
     def test_canonical_huffman_rejections(self):
         # One legal simple table is replaced by an out-of-range distance symbol.
         bits=Bits();bits.put(0,3)

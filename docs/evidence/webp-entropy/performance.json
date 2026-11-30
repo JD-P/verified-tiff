@@ -1,0 +1,86 @@
+{
+  "baseline_commit": "3ce0d4f0668b97a3e18b20303641d202d8b4b212",
+  "reference": "libtiff 4.7.1 with libwebp 1.6.0",
+  "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "cpu": 2,
+  "num_rounds": 7,
+  "batch_ms": 100,
+  "measured": "2026-11-30T01:58:42.395103+00:00",
+  "raw_sha256": "7f20404fe46cb78b18c277d33dd54f66495d2250269659326b5fb56595f6fa8c",
+  "groups": {
+    "main": {
+      "count": 95,
+      "geomean_ms": {
+        "before": 3.35818088389652,
+        "after": 3.2774056418488478,
+        "reference": 1.939348034213581
+      },
+      "before_over_c": 1.731603005057463,
+      "after_over_c": 1.6899522850099769,
+      "speedup": 1.0246460923287193,
+      "percent_time_reduction": 2.4053273138148534
+    },
+    "webp": {
+      "count": 24,
+      "geomean_ms": {
+        "before": 7.1991944535338455,
+        "after": 6.591365700065356,
+        "reference": 2.698182024777819
+      },
+      "before_over_c": 2.6681648559743336,
+      "after_over_c": 2.4428914133797623,
+      "speedup": 1.0922159050380809,
+      "percent_time_reduction": 8.443010636698766
+    },
+    "lossy": {
+      "count": 12,
+      "geomean_ms": {
+        "before": 9.42896216828769,
+        "after": 9.06709401750025,
+        "reference": 3.476449352698059
+      },
+      "before_over_c": 2.71223918765562,
+      "after_over_c": 2.6081478823971107,
+      "speedup": 1.0399100472642067,
+      "percent_time_reduction": 3.8378364906851314
+    },
+    "lossless": {
+      "count": 12,
+      "geomean_ms": {
+        "before": 5.496723802128116,
+        "after": 4.791623612608786,
+        "reference": 2.0941441972062695
+      },
+      "before_over_c": 2.624806739412271,
+      "after_over_c": 2.2881058615739724,
+      "speedup": 1.14715266609504,
+      "percent_time_reduction": 12.82764451883761
+    },
+    "other_main": {
+      "count": 71,
+      "geomean_ms": {
+        "before": 2.5951112313209754,
+        "after": 2.587957667069411,
+        "reference": 1.734511879646844
+      },
+      "before_over_c": 1.496162270072981,
+      "after_over_c": 1.4920380179790602,
+      "speedup": 1.002764173596265,
+      "percent_time_reduction": 0.27565540024744317
+    }
+  },
+  "byte_equal_before_after": 116,
+  "byte_equal_to_c_webp": 24,
+  "reader_libraries_sha256": {
+    "before": "8c51acd4af05d287893a8b459c1906335811bb9302a4a32d9a2082ceb41eec45",
+    "after": "24d4bb9d1b71daac2580fc15f879a2ef03ef8749273d1e5dc4d3ce4eb7b1ec35"
+  },
+  "reader_binaries_sha256": {
+    "before": "4400190c9cb83a9039f2a6518026689858b98246c9f28f81b9502bf9b90592c9",
+    "after": "2ab55e239d3bbf7bf53933b5b819b0c243bfb8ab4b7102bcb458aba4861ed6a2",
+    "reference": "1b833ad8a7e7d48f6082d399c5dffd128db5f051cb876b3ac1c1dc6a6bb41ffe",
+    "before_defaults": "40bade0bdeeb5729534691b7e0393733f80ce00018b771b2e6a1aa4956b8362f",
+    "after_defaults": "4c238371c6c285c9f50e96c6c617477b76d81de8f57a928970f494e5298165c9",
+    "reference_defaults": "0e798fc739d48b27eeb770ce9d51056e0bb03983b12d4881e38ee27ff5ff3043"
+  }
+}
