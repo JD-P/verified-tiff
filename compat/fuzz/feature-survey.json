@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "scope": "verified-tiff C read adapter versus checksum-pinned libtiff 4.7.1",
+  "lanes": {
+    "generated": {
+      "meaning": "A typed recipe is normalized and serialized by the pinned libtiff writer. Offsets, counts, directory links, strile tables, codec framing, and checksums are rebuilt after every mutation.",
+      "result_policy": "Both readers must accept every generated directory and every generated decoded operation must agree, subject only to the listed normalizations. Rejection by either reader is a conformance failure."
+    },
+    "raw": {
+      "meaning": "Imported fixtures and byte-level mutations are negative and robustness inputs. They are not asserted to belong to the shared supported profile.",
+      "result_policy": "A one-sided rejection is not a conformance failure. If both readers accept the same metadata or decode operation, the mutually accepted result must agree, subject to the listed normalizations."
+    }
+  },
+  "common_generated_axes": {
+    "containers": ["ClassicTIFF", "BigTIFF"],
+    "byte_orders": ["little", "big"],
+    "storage": ["strips", "tiles"],
+    "orientation_values": [1, 2, 3, 4, 5, 6, 7, 8],
+    "directory_shapes": ["single main", "main chain", "SubIFD children", "SubIFD children plus main successor"],
+    "metadata_sets": ["ASCII identity tags", "resolution tags", "ICC profile"],
+    "coverage_rule": "Every pair of axes within each generated profile occurs in the deterministic seed corpus; libFuzzer then applies the semantic custom mutator."
+  },
+  "generated_profiles": [
+    {
+      "id": 0,
+      "name": "generic_integer",
+      "covers": "Compression None, PackBits, LZW, Deflate 8/32946, and Zstandard; 1-64 bit UINT/INT/VOID samples; 1-64 uniform channels; gray, white-is-zero, and RGB; contiguous/separate; both FillOrders"
+    },
+    {
+      "id": 1,
+      "name": "horizontal_predictor",
+      "covers": "Predictor 2 with LZW, Deflate 8/32946, and Zstandard; 8/16/32/64-bit non-complex UINT/INT/IEEE samples; 1-64 uniform channels"
+    },
+    {
+      "id": 2,
+      "name": "floating_predictor",
+      "covers": "Predictor 3 with LZW, Deflate 8/32946, and Zstandard; IEEE16/24/32/64; 1-64 uniform channels"
+    },
+    {
+      "id": 3,
+      "name": "palette",
+      "covers": "1/2/4/8-bit ColorMap indices across all six generic transport codecs"
+    },
+    {
+      "id": 4,
+      "name": "alpha",
+      "covers": "Gray+A and RGBA, associated/unassociated alpha, 1/2/4/8/16-bit samples, generic transport codecs, and legal Predictor 2 combinations"
+    },
+    {
+      "id": 5,
+      "name": "group3_fax",
+      "covers": "CCITT Group 3, both polarities and FillOrders, 1D/mixed-2D and EOL-fill-bit option combinations"
+    },
+    {
+      "id": 6,
+      "name": "group4_fax",
+      "covers": "CCITT Group 4, both polarities and FillOrders"
+    },
+    {
+      "id": 7,
+      "name": "jpeg",
+      "covers": "Modern sequential JPEG grayscale/RGB-YCbCr, sampling 1x1/2x1/1x2/2x2/4x1/1x4, qualities 25-85, strips and tiles"
+    },
+    {
+      "id": 8,
+      "name": "webp",
+      "covers": "Static lossy VP8 and lossless VP8L, RGB/RGBA, both alpha conventions, transparent colors, exact flag, and quality levels 0/25/50/75/100"
+    },
+    {
+      "id": 9,
+      "name": "lerc",
+      "covers": "All eight LERC sample types, depths 1/3/4, contiguous/separate, alpha-mask case, plain/Deflate/Zstandard wrappers, and max-error 0/0.5/2"
+    },
+    {
+      "id": 10,
+      "name": "logluv",
+      "covers": "SGILog32 compressed LogLuv with native 16-bit output"
+    },
+    {
+      "id": 11,
+      "name": "complex",
+      "covers": "Complex integer 32/64/128 and complex IEEE 64/128 transport, 1-64 uniform channels, all generic codecs"
+    },
+    {
+      "id": 12,
+      "name": "floating_transport",
+      "covers": "Unpredicted IEEE16/24/32/64 transport, 1-64 uniform channels, all generic codecs"
+    },
+    {
+      "id": 13,
+      "name": "lerc_depth",
+      "covers": "All eight LERC sample types at every depth 1-64, both planar modes, all wrappers and max-error choices"
+    },
+    {
+      "id": 14,
+      "name": "ccitt_rle",
+      "covers": "Compression 2 byte-aligned CCITT Modified Huffman, both polarities and FillOrders"
+    },
+    {
+      "id": 15,
+      "name": "presentation_photometric",
+      "covers": "CMYK and CIELab native transport, 8/16-bit samples, contiguous/separate, and all generic codecs"
+    },
+    {
+      "id": 16,
+      "name": "subsampled_ycbcr",
+      "covers": "Non-JPEG packed YCbCr native blocks with all nine 1/2/4 horizontal and vertical sampling pairs, None/LZW/Deflate/Zstandard, strips/tiles, and both FillOrders"
+    }
+  ],
+  "codec_inventory": [
+    {"code": 1, "name": "None", "verified": "supported", "oracle": "enabled", "coverage": "generated"},
+    {"code": 2, "name": "CCITT RLE", "verified": "supported by C adapter", "oracle": "enabled", "coverage": "generated"},
+    {"code": 3, "name": "CCITT Group 3", "verified": "supported", "oracle": "enabled", "coverage": "generated"},
+    {"code": 4, "name": "CCITT Group 4", "verified": "supported", "oracle": "enabled", "coverage": "generated"},
+    {"code": 5, "name": "LZW", "verified": "supported", "oracle": "enabled", "coverage": "generated"},
+    {"code": 6, "name": "OJPEG", "verified": "supported subset", "oracle": "enabled", "coverage": "imported and dedicated tests; libtiff has no OJPEG encoder"},
+    {"code": 7, "name": "JPEG", "verified": "supported subset", "oracle": "enabled", "coverage": "generated and imported"},
+    {"code": 8, "name": "Adobe Deflate", "verified": "supported", "oracle": "enabled", "coverage": "generated"},
+    {"code": 32773, "name": "PackBits", "verified": "supported", "oracle": "enabled", "coverage": "generated"},
+    {"code": 32946, "name": "Deflate", "verified": "supported", "oracle": "enabled", "coverage": "generated"},
+    {"code": 34676, "name": "SGILog", "verified": "supported LogLuv subset", "oracle": "enabled", "coverage": "generated and imported"},
+    {"code": 34887, "name": "LERC", "verified": "supported Lerc2-v4 subset", "oracle": "enabled", "coverage": "generated"},
+    {"code": 50000, "name": "Zstandard", "verified": "supported dictionary-free subset", "oracle": "enabled", "coverage": "generated"},
+    {"code": 50001, "name": "WebP", "verified": "supported static subset", "oracle": "enabled", "coverage": "generated"},
+    {"code": 32766, "name": "NeXT", "verified": "deliberately rejected", "oracle": "enabled", "coverage": "raw negative lane"},
+    {"code": 32771, "name": "CCITT RLEW", "verified": "deliberately rejected", "oracle": "enabled", "coverage": "raw negative lane"},
+    {"code": 32809, "name": "ThunderScan", "verified": "deliberately rejected", "oracle": "enabled", "coverage": "raw negative lane"},
+    {"code": 32909, "name": "PixarLog", "verified": "deliberately rejected", "oracle": "enabled", "coverage": "raw negative lane"},
+    {"code": 34677, "name": "SGILog24", "verified": "deliberately rejected", "oracle": "enabled", "coverage": "raw negative lane"},
+    {"code": 34661, "name": "JBIG", "verified": "deliberately rejected", "oracle": "deliberately disabled", "coverage": "raw negative lane"},
+    {"code": 34925, "name": "LZMA", "verified": "deliberately rejected", "oracle": "deliberately disabled", "coverage": "raw negative lane"}
+  ],
+  "deliberately_rejected_classes": [
+    {
+      "id": "compression-families-outside-profile",
+      "class": "NeXT, RLEW, ThunderScan, PixarLog, SGILog24, JBIG, LZMA, JPEG 2000, and externally registered codecs",
+      "reason": "No verified decoder/profile exists for these compression families.",
+      "conformance": "Rejection is expected and is not a conformance failure."
+    },
+    {
+      "id": "jpeg-codestreams-outside-profile",
+      "class": "Progressive, arithmetic, lossless, multiple/non-interleaved scans, 12-bit, CMYK/YCCK, alpha, custom luma coefficients, unsupported reference ranges/color management, and unsupported historical OJPEG layouts",
+      "reason": "The verified JPEG profile is sequential 8-bit Huffman grayscale or RGB/YCbCr with one interleaved scan and explicitly bounded OJPEG reconstruction.",
+      "conformance": "Rejection is expected and is not a conformance failure."
+    },
+    {
+      "id": "fax-recovery-and-extensions",
+      "class": "Damaged-row recovery/resynchronization, uncompressed extension modes, nonzero Group 4 options, unsupported Group 3 option bits, extra samples, and malformed/incomplete rows or trailers",
+      "reason": "The fax model requires exact bounded row reconstruction and exact permitted termination; it does not repair attacker-controlled streams.",
+      "conformance": "Rejection is expected and is not a conformance failure."
+    },
+    {
+      "id": "webp-outside-static-segment-profile",
+      "class": "Animation/interframes, invalid/duplicate chunks, unsupported channel layouts, TIFF Predictor or FillOrder other than 1, scaling hints, and malformed or nonterminating VP8/VP8L/ALPH streams",
+      "reason": "A TIFF segment is modeled as one bounded static WebP image with contiguous 8-bit RGB/RGBA samples.",
+      "conformance": "Rejection is expected and is not a conformance failure."
+    },
+    {
+      "id": "lerc-outside-v4-profile",
+      "class": "Lerc1, Lerc2 versions other than 4, unsupported sample/depth/layout combinations, nonfinite extrema, invalid masks/checksums, and trailing bytes",
+      "reason": "The verified TIFF profile consumes exactly Lerc2 v4 bands and validates their checksum, mask, type, and ending.",
+      "conformance": "Rejection is expected and is not a conformance failure."
+    },
+    {
+      "id": "zstd-outside-dictionary-free-frame-profile",
+      "class": "Nonzero/external dictionaries, skippable frames, concatenated frames, reserved header forms, checksum/size failures, and trailing bytes",
+      "reason": "Each TIFF strile must contain one exact bounded dictionary-free Zstandard frame.",
+      "conformance": "Rejection is expected and is not a conformance failure."
+    },
+    {
+      "id": "logluv-outside-native-profile",
+      "class": "LogL grayscale, SGILog24, unsupported alpha/planar forms, malformed packet expansion, and trailing non-no-op packets",
+      "reason": "The verified path implements native LogLuv16 produced from exact SGILog32 packet expansion.",
+      "conformance": "Rejection is expected and is not a conformance failure."
+    },
+    {
+      "id": "sample-layout-outside-native-profile",
+      "class": "More than 64 channels, mixed per-channel widths or formats, packed or complex Predictor 2, invalid palette maps, unsupported display conversion of signed/floating/complex/LogLuv samples, and nonuniform planes",
+      "reason": "Native transport requires bounded uniform channel geometry; presentation conversions have their own narrower profile.",
+      "conformance": "Rejection is expected and is not a conformance failure."
+    },
+    {
+      "id": "packbits-subsampled-ycbcr-row-crossing",
+      "class": "PackBits-compressed non-JPEG subsampled YCbCr whose packets cross the adapter's decoded clump-row boundaries, including output produced by libtiff 4.7.1's generic writer for some tiled layouts",
+      "reason": "The verified PackBits profile requires packets to end within a decoded row. It does not inherit libtiff's permissive cross-row interpretation for the ambiguous subsampled-clump row geometry.",
+      "conformance": "Rejection is deliberate and is not a conformance failure; this combination stays in the raw negative lane."
+    },
+    {
+      "id": "malformed-directory-and-strile-structure",
+      "class": "Cycles, duplicate recognized fields, malformed nonzero tombstones, invalid field types/ranges, overflow, out-of-file offsets, inconsistent strip/tile arrays, missing planes, and mixed strip/tile geometry",
+      "reason": "These violate the checked TIFF structural model rather than represent an alternate decoded image.",
+      "conformance": "Rejection is expected and is not a conformance failure."
+    },
+    {
+      "id": "configured-resource-limits",
+      "class": "Inputs, dimensions, tags, directories, segments, decoded output, allocations, recursion/traversal, or abstract work exceeding configured bounds",
+      "reason": "Bounded rejection is the intended denial-of-service resistance contract. Work units are conservative operation bounds, not wall-clock guarantees.",
+      "conformance": "Rejection is expected and is not a conformance failure."
+    },
+    {
+      "id": "write-and-unsupported-c-api-operations",
+      "class": "Image encoding, external codec registration, scanline reads of tiled images or vertically subsampled non-JPEG YCbCr, custom RGBA callbacks, and explicitly documented ENOSYS functions",
+      "reason": "The compatibility library is a bounded read adapter and does not claim all libtiff writer or extension behavior.",
+      "conformance": "These operations are outside the differential read target."
+    }
+  ],
+  "normalizations": [
+    "JPEG generated pixels use neutral chroma and permit an absolute decoded-byte difference of at most 3 for the documented integer-IDCT policy; raw JPEG is decoded for safety/coverage but is not byte-oracled because libtiff/libjpeg uses a different chroma policy.",
+    "Big-endian LERC output reverses libtiff's documented extra post-decode generic byte swap before comparison.",
+    "Unused low bits in a packed final row byte are ignored; all meaningful bits are compared.",
+    "All padded edge-tile samples are compared for lossless/native profiles. JPEG compares the logical tile rectangle because encoder MCU padding is not a TIFF pixel value."
+  ],
+  "out_of_generator_but_covered_elsewhere": [
+    "OJPEG has imported upstream fixtures and dedicated reconstruction tests because libtiff 4.7.1 does not encode OJPEG.",
+    "CMYK, CIELab, and non-JPEG subsampled YCbCr native transport are generated strictly; their RGBA presentation conversions also retain independent compatibility matrices because this target compares native scanlines and blocks.",
+    "Sparse offsets above 4 GiB use deterministic sparse-file tests; the in-memory fuzz serializer is intentionally capped at 4 MiB.",
+    "Metadata ABI shape and public-API sequencing are exercised by abi_state.c rather than by pixel conformance recipes."
+  ]
+}

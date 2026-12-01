@@ -43,17 +43,28 @@ variadic calls. Each handle uses 1 MiB input/output/single-allocation limits, a
 4 MiB cumulative allocation limit and two million work units per operation.
 
 `compat/fuzz/conformance.c` loads the verified library and a separately built,
-checksum-pinned libtiff 4.7.1 shared object with local symbol scope. If the
-verified reader rejects an input, comparison stops because stricter acceptance
-is intentional. When both accept, the target compares directory counts,
-normalized scalar metadata, geometry and successful decoded strip/tile bytes.
-Malformed streams may fail decoding at different points; two successful results
-must agree exactly. A mismatch is a minimized libFuzzer artifact for triage,
-not automatically proof that either implementation is correct.
+checksum-pinned libtiff 4.7.1 shared object with local symbol scope. Its strict
+lane consumes typed recipes. The pinned oracle writer reserializes each recipe
+after mutation, repairing TIFF/BigTIFF directory links, offsets/counts, strile
+tables and compressed payload framing. Both readers must accept these files.
+The target compares every main directory, bounded SubIFD chains, metadata,
+supported scanlines, and every decoded strip/tile. The deterministic seed set
+currently has 8,929 pairwise recipes across 17 legal profiles.
 
-Corpus records frame the TIFF byte stream separately from state-machine command
-bytes. `compat/fuzz/seed_corpus.py` imports the 80 independent `.tif` fixtures;
-mutated invalid lengths are clamped so random inputs still reach the parser.
+The raw lane imports 111 distinct `.tif`/`.tiff` fixtures and permits malformed
+byte mutations. A one-sided rejection there is an expected stricter-acceptance
+result, not a conformance failure. If both readers accept a field or operation,
+their mutually accepted result still must agree. The exact generated matrix,
+normalizations and every deliberate rejection class are documented in the
+[feature and rejection survey](c-ffi-feature-survey.md); its machine-readable
+inventory is validated on every push and pull request as well as during corpus
+generation. The check requires every rejection class to have a unique ID, a
+named boundary, a rationale and an explicit conformance disposition.
+
+All codec families shared with the verified reader are enabled in the oracle,
+including JPEG/OJPEG, LERC, Zstandard and WebP. JBIG and LZMA are deliberately
+disabled and documented as unsupported classes. The semantic custom mutator
+preserves the 32-byte model framing; raw records retain a separate length frame.
 
 ## Running and CI
 
@@ -70,7 +81,8 @@ target/c-fuzz/bin/conformance -max_total_time=300 \
 
 The build uses ASan for the Rust static library and the C shim, ASan/UBSan for
 the pinned oracle, and ASan/UBSan plus libFuzzer coverage for both harnesses.
-The script first replays every seed once. The nightly FFI security workflow then
+The script first replays every seed once, so a newly generated shared-profile
+rejection fails before mutation time begins. The nightly FFI security workflow then
 runs each target for five minutes, restores and saves the evolving corpora
 between jobs, and uploads those corpora plus any crash or conformance artifacts.
 Pull requests and pushes run the complete C boundary fault-injection harness

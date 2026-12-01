@@ -27,6 +27,8 @@ jobs:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
       - uses: actions/checkout@v4
+      - name: Validate conformance feature and rejection inventory
+        run: python3 compat/fuzz/model_corpus.py --check
       - name: Install compiler prerequisites
         run: sudo apt-get update && sudo apt-get install -y build-essential clang libclang-rt-dev pkg-config
       - uses: actions/cache@v4
@@ -62,9 +64,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: target/c-fuzz/corpus
-          key: ffi-fuzz-corpus-${{ runner.os }}-${{ github.run_id }}
+          key: ffi-fuzz-corpus-v2-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
-            ffi-fuzz-corpus-${{ runner.os }}-
+            ffi-fuzz-corpus-v2-${{ runner.os }}-
       - name: Bootstrap pinned Rust
         run: python3 scripts/bootstrap.py --build-only
       - name: Build sanitized fuzz targets and pinned oracle

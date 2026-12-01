@@ -109,7 +109,8 @@ the C boundary harness under ASan/UBSan on every change. Nightly it also runs
 coverage-guided libFuzzer campaigns against a type-correct C API state machine
 and a differential pinned-libtiff oracle. Those targets are distinct from the
 deterministic Rust and C mutation smoke tests. See [C FFI fuzzing and metadata
-contracts](docs/c-ffi-fuzzing.md).
+contracts](docs/c-ffi-fuzzing.md) and the [feature/rejection
+survey](docs/c-ffi-feature-survey.md).
 
 An ordinary Cargo build does not run the proofs. Native Verus uses the same
 pinned source, Rust and Z3 versions as the x86-64 verification tooling.

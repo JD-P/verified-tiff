@@ -67,6 +67,11 @@ subsampling require strip/tile reads instead. RGBA expands nearest chroma and
 honors YCbCrCoefficients/ReferenceBlackWhite; Lab honors WhitePoint. Colors
 are rendered only after all separate component planes are available. CMYK
 black is a color component, not alpha; explicit extra alpha is handled separately.
+PackBits packets must remain within the adapter's decoded clump-row boundary.
+Some tiled subsampled-YCbCr output from libtiff 4.7.1's generic writer crosses
+that boundary; those files are deliberately rejected rather than decoded with
+libtiff's permissive cross-row PackBits interpretation. None, LZW, Deflate and
+Zstandard YCbCr blocks do not have that exception.
 
 ## Local verified additions
 
