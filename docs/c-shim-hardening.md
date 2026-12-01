@@ -124,3 +124,25 @@ symbols and all emitted production C code: **246/246 functions, 1,415/1,415
 lines and 1,521/1,521 branch outcomes**, with no exclusions. Rust machine code
 is still outside these C sanitizer flags; no new formal-proof claim is made.
 The receipts are recorded under `docs/evidence/c-ffi-security/`.
+
+## Fail-closed output sizing follow-up
+
+A second review found that an RGBA read staged safe Rust output and then queried
+image height through a separate fallible bridge call while calculating the C
+destination offset. A failed query was mapped to zero, so the shim treated the
+entire requested raster as padding and placed the staged pixels one raster past
+the caller's documented allocation. Related strip/tile helpers also divided by
+individually queried block dimensions, so a bridge fault could reach undefined
+arithmetic before a normal error return.
+
+The shim now consumes one validated geometry snapshot for each operation,
+checks the segment grid, derives the caller's documented capacity before the
+read, and requires returned native and RGBA lengths to fit or exactly match that
+extent before publication. State such as the current row, strip and tile is
+computed before publication as well. Fault injection covers every geometry
+field, implicit-size failure and overlong bridge output; the focused
+Rust-and-C ASan/UBSan build, full compatibility suite and structured
+differential corpus all pass. A fresh merged coverage run exercises all 198
+public symbols and all emitted production C code: **261/261 functions,
+1,539/1,539 lines and 1,735/1,735 branch outcomes**, with no exclusions. The
+bridge and C composition remain outside the Verus proof.

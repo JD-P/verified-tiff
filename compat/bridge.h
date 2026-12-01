@@ -24,6 +24,10 @@ const uint8_t *vt_user_buffer(void *,uint32_t,const uint8_t *,size_t,size_t);
 int vt_write_check(void *);
 const uint8_t *vt_directory_bytes(void *,size_t *);
 typedef struct {const uint8_t *data;size_t count;uint64_t inline_value;uint8_t plan;} vt_field_view;
+typedef struct {
+    uint64_t width, height, block_width, block_height;
+    uint64_t samples, planar, tiled, segments;
+} vt_image_geometry;
 int vt_typed(void *, uint32_t, uint16_t, const uint8_t **, size_t *);
 int vt_get_field_view(void *,uint32_t,uint16_t,int,uint8_t,size_t,vt_field_view *);
 int vt_custom_dir(void *, uint64_t, uint32_t);
@@ -34,6 +38,7 @@ const char *vt_error_message(void);
 int vt_select(void *, uint32_t);
 int vt_scalar(void *, uint32_t, int, uint64_t *);
 uint64_t vt_info(void *, uint32_t);
+int vt_geometry(void *, vt_image_geometry *);
 const void *vt_array(void *, uint32_t, size_t *);
 uint32_t vt_count_dirs(void *);
 int vt_set_offset(void *, uint64_t);

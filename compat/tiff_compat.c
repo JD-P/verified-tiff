@@ -471,6 +471,35 @@ static uint64_t info(TIFF *t, unsigned key) {
   }
   return v;
 }
+static int image_geometry(TIFF *t, vt_image_geometry *out, const char *fn) {
+  if (!valid(t, fn))
+    return 0;
+  vt_image_geometry g = {0};
+  if (!vt_geometry(t->state, &g)) {
+    bridge_fail(t, fn);
+    return 0;
+  }
+  if (!g.width || !g.height || !g.block_width || !g.block_height ||
+      !g.samples || g.width > UINT32_MAX || g.height > UINT32_MAX ||
+      g.block_width > UINT32_MAX || g.block_height > UINT32_MAX ||
+      g.samples > UINT16_MAX || (g.planar != 1 && g.planar != 2) ||
+      g.tiled > 1 || (!g.tiled && g.block_width != g.width)) {
+    fail(t, EINVAL, fn, "invalid image geometry from decoder bridge");
+    return 0;
+  }
+  uint64_t across = (g.width - 1) / g.block_width + 1;
+  uint64_t down = (g.height - 1) / g.block_height + 1;
+  /* Both factors are at most UINT32_MAX, so their product fits uint64_t. */
+  uint64_t per_plane = across * down;
+  uint64_t planes = g.planar == 2 ? g.samples : 1;
+  if (planes > UINT64_MAX / per_plane || planes * per_plane > UINT32_MAX ||
+      g.segments != planes * per_plane) {
+    fail(t, EINVAL, fn, "inconsistent image segment grid from decoder bridge");
+    return 0;
+  }
+  *out = g;
+  return 1;
+}
 /* Internal image operations must not derive fixed C output widths from a
  * caller-supplied custom-directory schema. */
 static int image_u16(TIFF *t, uint32_t tag, uint16_t *out,
@@ -610,7 +639,17 @@ uint64_t TIFFScanlineSize64(TIFF *t) { return size64(t, 0, 1); }
 tmsize_t TIFFScanlineSize(TIFF *t) { return (tmsize_t)TIFFScanlineSize64(t); }
 uint64_t TIFFRasterScanlineSize64(TIFF *t) {
   uint64_t n = TIFFScanlineSize64(t);
-  return info(t, 11) == 2 ? n * info(t, 12) : n;
+  vt_image_geometry g;
+  if (!n || !image_geometry(t, &g, __func__))
+    return 0;
+  if (g.planar == 2) {
+    if (n > UINT64_MAX / g.samples) {
+      fail(t, EFBIG, __func__, "raster scanline size overflow");
+      return 0;
+    }
+    n *= g.samples;
+  }
+  return n;
 }
 tmsize_t TIFFRasterScanlineSize(TIFF *t) {
   return (tmsize_t)TIFFRasterScanlineSize64(t);
@@ -667,97 +706,157 @@ tmsize_t TIFFRawStripSize(TIFF *t, uint32_t k) {
   }
   return (tmsize_t)n;
 }
-int TIFFCheckTile(TIFF *t, uint32_t x, uint32_t y, uint32_t z, uint16_t s) {
-  if (!valid(t, __func__))
-    return 0;
-  if (!TIFFIsTiled(t) || x >= info(t, 0) || y >= info(t, 1) || z != 0 ||
-      (info(t, 11) == 2 ? s >= info(t, 12) : s != 0)) {
-    fail(t, EINVAL, __func__, "invalid tile coordinates/plane");
+static int check_tile(TIFF *t, const vt_image_geometry *g, uint32_t x,
+                      uint32_t y, uint32_t z, uint16_t s, const char *fn) {
+  if (!g->tiled || x >= g->width || y >= g->height || z != 0 ||
+      (g->planar == 2 ? s >= g->samples : s != 0)) {
+    fail(t, EINVAL, fn, "invalid tile coordinates/plane");
     return 0;
   }
   return 1;
 }
+int TIFFCheckTile(TIFF *t, uint32_t x, uint32_t y, uint32_t z, uint16_t s) {
+  vt_image_geometry g;
+  return image_geometry(t, &g, __func__) &&
+         check_tile(t, &g, x, y, z, s, __func__);
+}
 uint32_t TIFFComputeTile(TIFF *t, uint32_t x, uint32_t y, uint32_t z,
                          uint16_t s) {
-  if (!TIFFCheckTile(t, x, y, z, s))
+  vt_image_geometry g;
+  if (!image_geometry(t, &g, __func__) ||
+      !check_tile(t, &g, x, y, z, s, __func__))
     return UINT32_MAX;
-  uint64_t across = (info(t, 0) - 1) / info(t, 8) + 1;
-  uint64_t down = (info(t, 1) - 1) / info(t, 9) + 1;
-  return (uint32_t)((y / info(t, 9)) * across + x / info(t, 8) +
-                    (info(t, 11) == 2 ? s * across * down : 0));
+  uint64_t across = (g.width - 1) / g.block_width + 1;
+  uint64_t down = (g.height - 1) / g.block_height + 1;
+  uint64_t per_plane = across * down;
+  uint64_t index = (y / g.block_height) * across + x / g.block_width;
+  if (g.planar == 2)
+    index += (uint64_t)s * per_plane;
+  /* check_tile plus image_geometry establish index < segments <= UINT32_MAX. */
+  return (uint32_t)index;
 }
 uint32_t TIFFComputeStrip(TIFF *t, uint32_t row, uint16_t s) {
-  if (!valid(t, __func__))
+  vt_image_geometry g;
+  if (!image_geometry(t, &g, __func__))
     return UINT32_MAX;
-  if (TIFFIsTiled(t) || row >= info(t, 1) ||
-      (info(t, 11) == 2 ? s >= info(t, 12) : s != 0)) {
+  if (g.tiled || row >= g.height ||
+      (g.planar == 2 ? s >= g.samples : s != 0)) {
     fail(t, EINVAL, __func__, "invalid strip row/plane");
     return UINT32_MAX;
   }
-  uint64_t per = (info(t, 1) - 1) / info(t, 9) + 1;
-  return (uint32_t)(row / info(t, 9) + (info(t, 11) == 2 ? s * per : 0));
+  uint64_t per = (g.height - 1) / g.block_height + 1;
+  uint64_t index = row / g.block_height;
+  if (g.planar == 2)
+    index += (uint64_t)s * per;
+  /* The checked row/plane and exact grid establish index < segments. */
+  return (uint32_t)index;
 }
 static tmsize_t read_bytes(TIFF *t, unsigned kind, uint32_t a, uint32_t b,
                            void *buf, tmsize_t size) {
-  if (!valid(t, "TIFF read"))
-    return -1;
+  /* Every caller has already validated the handle, layout and segment. */
   if (size < -1 || (!buf && size != 0)) {
     fail(t, EINVAL, "TIFF read", "invalid destination/size");
     return -1;
   }
-  if (size==0) {
-    if (a>=info(t,7) || (kind==1 && TIFFIsTiled(t)) || (kind==2 && !TIFFIsTiled(t))) {
-      fail(t,EINVAL,"TIFF read","invalid segment/layout"); return -1;
-    }
+  if (size == 0)
     return 0;
+  size_t capacity = 0;
+  if (size >= 0) {
+    capacity = (size_t)size;
+  } else if (kind == 3) {
+    int error = 0;
+    uint64_t n = strile(t, a, 1, &error);
+    if (error)
+      return -1;
+    if (n > PTRDIFF_MAX) {
+      fail(t, EFBIG, "TIFF read", "raw segment output size overflow");
+      return -1;
+    }
+    capacity = (size_t)n;
+  } else {
+    unsigned size_kind = kind == 0 ? 0 : kind == 1 ? 1 : 3;
+    uint32_t rows = kind == 0 ? 1 : UINT32_MAX;
+    int64_t n = vt_size(t->state, size_kind, rows);
+    if (n < 0) {
+      bridge_fail(t, "TIFF read");
+      return -1;
+    }
+    capacity = (size_t)n;
   }
   size_t n = 0;
-  const uint8_t *p = vt_read_size(t->state, kind, a, b, size<0?SIZE_MAX:(size_t)size, &n);
+  const uint8_t *p = vt_read_size(t->state, kind, a, b, capacity, &n);
   if (!p) {
     bridge_fail(t, "TIFF read");
     return -1;
   }
-  if (size >= 0 && (uint64_t)size < n)
-    n = (size_t)size;
-  if (n && !vt_commit(buf,size<0?n:(size_t)size,0,p,n)){bridge_fail(t,"TIFF read");return -1;}
+  if (n > capacity) {
+    fail(t, EIO, "TIFF read", "decoder bridge exceeded caller output size");
+    return -1;
+  }
+  if (n && !vt_commit(buf,capacity,0,p,n)){bridge_fail(t,"TIFF read");return -1;}
   return (tmsize_t)n;
 }
 int TIFFReadScanline(TIFF *t, void *buf, uint32_t row, uint16_t sample) {
+  uint32_t strip = TIFFComputeStrip(t, row, sample);
+  if (strip == UINT32_MAX)
+    return -1;
   tmsize_t n = read_bytes(t, 0, row, sample, buf, -1);
   if (n < 0)
     return -1;
   t->row = row + 1;
-  t->strip = TIFFComputeStrip(t, row, sample);
+  t->strip = strip;
   return 1;
 }
 tmsize_t TIFFReadEncodedStrip(TIFF *t, uint32_t k, void *b, tmsize_t n) {
+  vt_image_geometry g;
+  if (!image_geometry(t, &g, __func__))
+    return -1;
+  if (g.tiled || k >= g.segments) {
+    fail(t, EINVAL, __func__, "invalid strip index/layout");
+    return -1;
+  }
+  uint64_t per = (g.height - 1) / g.block_height + 1;
+  uint32_t row = (uint32_t)((k % per) * g.block_height);
   tmsize_t r = read_bytes(t, 1, k, 0, b, n);
   if (r >= 0) {
     t->strip = k;
-    uint64_t per = (info(t, 1) - 1) / info(t, 9) + 1;
-    t->row = (uint32_t)((k % per) * info(t, 9));
+    t->row = row;
   }
   return r;
 }
 tmsize_t TIFFReadEncodedTile(TIFF *t, uint32_t k, void *b, tmsize_t n) {
+  vt_image_geometry g;
+  if (!image_geometry(t, &g, __func__))
+    return -1;
+  if (!g.tiled || k >= g.segments) {
+    fail(t, EINVAL, __func__, "invalid tile index/layout");
+    return -1;
+  }
+  uint64_t across = (g.width - 1) / g.block_width + 1;
+  uint64_t down = (g.height - 1) / g.block_height + 1;
+  uint32_t row = (uint32_t)(((k / across) % down) * g.block_height);
   tmsize_t r = read_bytes(t, 2, k, 0, b, n);
   if (r >= 0) {
     t->tile = k;
-    uint64_t across = (info(t, 0) - 1) / info(t, 8) + 1;
-    uint64_t down = (info(t, 1) - 1) / info(t, 9) + 1;
-    t->row = (uint32_t)(((k / across) % down) * info(t, 9));
+    t->row = row;
   }
   return r;
 }
 tmsize_t TIFFReadRawStrip(TIFF *t, uint32_t k, void *b, tmsize_t n) {
-  if (!valid(t, __func__) || TIFFIsTiled(t)) {
+  vt_image_geometry g;
+  if (!image_geometry(t, &g, __func__))
+    return -1;
+  if (g.tiled) {
     fail(t, EINVAL, __func__, "not a striped image");
     return -1;
   }
   return read_bytes(t, 3, k, 0, b, n);
 }
 tmsize_t TIFFReadRawTile(TIFF *t, uint32_t k, void *b, tmsize_t n) {
-  if (!valid(t, __func__) || !TIFFIsTiled(t)) {
+  vt_image_geometry g;
+  if (!image_geometry(t, &g, __func__))
+    return -1;
+  if (!g.tiled) {
     fail(t, EINVAL, __func__, "not a tiled image");
     return -1;
   }
@@ -775,6 +874,16 @@ static int try_gray(TIFF *t, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
     bridge_fail(t, name);
   return result;
 }
+static int raster_extent(TIFF *t, uint64_t width, uint64_t height,
+                         size_t *bytes, const char *fn) {
+  if (!width || !height ||
+      width > (uint64_t)PTRDIFF_MAX / sizeof(uint32_t) / height) {
+    fail(t, EFBIG, fn, "invalid or overflowing RGBA raster extent");
+    return 0;
+  }
+  *bytes = (size_t)(width * height * sizeof(uint32_t));
+  return 1;
+}
 static int rgba(TIFF *t, unsigned kind, uint32_t a, uint32_t b,
                 uint32_t orientation, uint32_t *out) {
   if (!valid(t, "TIFF RGBA"))
@@ -782,6 +891,39 @@ static int rgba(TIFF *t, unsigned kind, uint32_t a, uint32_t b,
   if (!out) {
     fail(t, EINVAL, "TIFF RGBA", "null raster");
     return 0;
+  }
+  vt_image_geometry g;
+  if (!image_geometry(t, &g, "TIFF RGBA"))
+    return 0;
+  size_t capacity = 0, expected = 0, offset = 0;
+  if (kind == 4) {
+    if (a > g.width ||
+        !raster_extent(t, a, b, &capacity, "TIFF RGBA"))
+      return 0;
+    uint64_t rows = b < g.height ? b : g.height;
+    expected = capacity / b * rows;
+    offset = capacity - expected;
+  } else if (kind == 5) {
+    if (g.tiled || a >= g.height || a % g.block_height ||
+        !raster_extent(t, g.width, g.block_height, &capacity, "TIFF RGBA")) {
+      if (g.tiled || a >= g.height || a % g.block_height)
+        fail(t, EINVAL, "TIFF RGBA", "invalid RGBA strip row/layout");
+      return 0;
+    }
+    uint64_t rows = g.block_height < g.height - a
+                        ? g.block_height : g.height - a;
+    expected = capacity / g.block_height * rows;
+  } else {
+    /* The only remaining internal call site is the RGBA tile operation. */
+    if (!g.tiled || a >= g.width || b >= g.height ||
+        a % g.block_width || b % g.block_height) {
+      fail(t, EINVAL, "TIFF RGBA", "invalid RGBA tile coordinates/layout");
+      return 0;
+    }
+    if (!raster_extent(t, g.block_width, g.block_height, &capacity,
+                       "TIFF RGBA"))
+      return 0;
+    expected = capacity;
   }
   if (kind == 4) {
     int direct = try_gray(t, 0, 0, a, b, orientation, out, "TIFF RGBA");
@@ -793,14 +935,11 @@ static int rgba(TIFF *t, unsigned kind, uint32_t a, uint32_t b,
     bridge_fail(t, "TIFF RGBA");
     return 0;
   }
-  size_t skip=0;
-  if(kind==4 && b>info(t,1)){
-    uint64_t words=(uint64_t)(b-info(t,1))*a;
-    if(words>PTRDIFF_MAX/sizeof(*out)){fail(t,EFBIG,"TIFF RGBA","raster extent overflow");return 0;}
-    skip=(size_t)words;
+  if (len != expected) {
+    fail(t, EIO, "TIFF RGBA", "decoder bridge returned an invalid raster size");
+    return 0;
   }
-  size_t offset=skip*sizeof(*out);
-  if(len>SIZE_MAX-offset||!vt_commit((uint8_t*)out,offset+len,offset,p,len)){bridge_fail(t,"TIFF RGBA");return 0;}
+  if(!vt_commit((uint8_t*)out,capacity,offset,p,len)){bridge_fail(t,"TIFF RGBA");return 0;}
   return 1;
 }
 int TIFFReadRGBAImageOriented(TIFF *t, uint32_t w, uint32_t h, uint32_t *p,
@@ -854,9 +993,14 @@ int TIFFRGBAImageBegin(TIFFRGBAImage *img, TIFF *t, int stop,
   memset(img, 0, sizeof(*img));
   if (!TIFFRGBAImageOK(t, message))
     return 0;
+  vt_image_geometry geometry;
+  if (!image_geometry(t, &geometry, __func__)) {
+    if(message)snprintf(message,1024,"%s",VTIFFLastError());
+    return 0;
+  }
   img->tif = t;
-  img->width = (uint32_t)info(t, 0);
-  img->height = (uint32_t)info(t, 1);
+  img->width = (uint32_t)geometry.width;
+  img->height = (uint32_t)geometry.height;
   img->stoponerr = stop;
   if(!image_u16(t,TIFFTAG_ORIENTATION,&img->orientation,__func__)||
      !image_u16(t,TIFFTAG_BITSPERSAMPLE,&img->bitspersample,__func__)||
@@ -866,7 +1010,7 @@ int TIFFRGBAImageBegin(TIFFRGBAImage *img, TIFF *t, int stop,
     return 0;
   }
   img->req_orientation = 4;
-  img->isContig = info(t, 11) == 1;
+  img->isContig = geometry.planar == 1;
   img->get = TIFFRGBAImageGet;
   uint16_t count = 0, *extra = NULL;
   if(!image_extras(t,&count,&extra,__func__)){
@@ -896,8 +1040,10 @@ int TIFFRGBAImageGet(TIFFRGBAImage *img, uint32_t *out, uint32_t w,
   }
   uint32_t available=img->height-(uint32_t)img->row_offset;
   uint32_t rows=h<available?h:available;
-  uint64_t skip=(uint64_t)(h-rows)*w;
-  if(skip>PTRDIFF_MAX/sizeof(*out)){fail(img->tif,EFBIG,__func__,"RGBA raster overflow");return 0;}
+  size_t capacity=0,expected=0;
+  if(!raster_extent(img->tif,w,h,&capacity,__func__))return 0;
+  expected=capacity/h*rows;
+  size_t offset=capacity-expected;
   if (rows == h) {
     int direct = try_gray(img->tif, (uint32_t)img->col_offset, (uint32_t)img->row_offset,
                           w, rows, img->req_orientation, out, __func__);
@@ -906,8 +1052,8 @@ int TIFFRGBAImageGet(TIFFRGBAImage *img, uint32_t *out, uint32_t w,
   size_t n=0; const uint8_t *p=vt_region(img->tif->state,(uint32_t)img->col_offset,
       (uint32_t)img->row_offset,w,rows,img->req_orientation,&n);
   if (!p) {bridge_fail(img->tif,__func__); return 0;}
-  size_t offset=(size_t)skip*sizeof(*out);
-  if(n>SIZE_MAX-offset||!vt_commit((uint8_t*)out,offset+n,offset,p,n)){bridge_fail(img->tif,__func__);return 0;}return 1;
+  if(n!=expected){fail(img->tif,EIO,__func__,"decoder bridge returned an invalid raster size");return 0;}
+  if(!vt_commit((uint8_t*)out,capacity,offset,p,n)){bridge_fail(img->tif,__func__);return 0;}return 1;
 }
 void TIFFRGBAImageEnd(TIFFRGBAImage *img) {
   if (img)

@@ -8,6 +8,7 @@
 #define TIFF_MODEL_MAGIC ((uint8_t)0x4d)
 #define TIFF_MODEL_VERSION ((uint8_t)1)
 #define TIFF_MODEL_SIZE ((size_t)32)
+#define TIFF_MODEL_FILE_LIMIT ((size_t)8 << 20)
 #define TIFF_RAW_MAGIC ((uint8_t)0x52)
 
 /* This is deliberately a small writer vtable rather than direct libtiff calls.

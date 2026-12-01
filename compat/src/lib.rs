@@ -80,6 +80,11 @@ struct Meta{
     offsets:Striles,counts:Striles,map:Buf<u16>,extra:Buf<u16>,subifds:Buf<u64>,
     compression:u16,predictor:u16,orientation:usize,fill:u16,
 }
+#[repr(C)]
+pub struct ImageGeometry {
+    width:u64,height:u64,block_width:u64,block_height:u64,
+    samples:u64,planar:u64,tiled:u64,segments:u64,
+}
 struct Handle{
     source:Source,header:container::Header,data:Buf<u8>,meta:Meta,page:u32,limits:Limits,
     work:usize,chain_steps:usize,stream:Option<stream::Cached>,cache:Option<(usize,Buf<u8>)>,lerc_workspace:Option<lerc::Workspace>,lerc_buffers:Option<lerc::Buffers>,rendered:Option<Buf<u8>>,jpeg_rgb:bool,logluv16:bool,chop:bool,converted:Buf<metadata::Converted>,directory_kind:u32,writing:bool,
@@ -223,6 +228,20 @@ pub unsafe extern "C" fn vt_info(p: *mut c_void, key: u32) -> u64 {
             15 => h.meta.tags.len() as u64,
             _ => return Err((INVALID, "unknown adapter info")),
         })
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn vt_geometry(p:*mut c_void,out:*mut ImageGeometry)->i32{
+    guard(0,||{
+        if out.is_null(){return Err((INVALID,"null image geometry output"));}
+        let h=handle(p)?;let m=&h.meta;
+        ptr::write(out,ImageGeometry{
+            width:m.width as u64,height:m.height as u64,
+            block_width:m.bw as u64,block_height:m.bh as u64,
+            samples:m.ch as u64,planar:m.planar as u64,
+            tiled:m.tiled as u64,segments:m.offsets.len() as u64,
+        });
+        Ok(1)
     })
 }
 #[no_mangle]

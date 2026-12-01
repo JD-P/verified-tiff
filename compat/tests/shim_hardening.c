@@ -58,6 +58,24 @@ WRAP_INT1(vt_next) WRAP_INT1(vt_free_directory) WRAP_INT1(vt_write_check) WRAP_I
 WRAP_INT2(vt_select,uint32_t) WRAP_INT2(vt_set_offset,uint64_t) WRAP_INT2(vt_mem_claim,size_t) WRAP_INT2(vt_unset,uint32_t) WRAP_INT2(vt_clientdata,thandle_t)
 uint64_t __real_vt_info(void*,uint32_t);
 uint64_t __wrap_vt_info(void*p,uint32_t k){return injecting("vt_info",k)?fault_value:__real_vt_info(p,k);}
+int __real_vt_geometry(void*,vt_image_geometry*);
+int __wrap_vt_geometry(void*p,vt_image_geometry*g){
+ if(!fault||strcmp(fault,"vt_geometry"))return __real_vt_geometry(p,g);
+ if(!fault_rc)return 0;
+ if(!__real_vt_geometry(p,g))return 0;
+ /* Synthetic whole snapshots cover overflow combinations that one changed
+  * field cannot reach while the earlier validation remains satisfied. */
+ if(fault_tag==13){g->width=UINT32_MAX;g->height=UINT32_MAX;g->block_width=1;g->block_height=1;g->samples=2;g->planar=2;g->tiled=1;g->segments=0;return 1;}
+ if(fault_tag==14){g->width=UINT32_MAX;g->height=UINT32_MAX;g->block_width=UINT32_MAX;g->block_height=UINT32_MAX;g->samples=1;g->planar=1;g->tiled=1;g->segments=1;return 1;}
+ if(fault_tag==15){g->width=UINT32_MAX;g->height=2;g->block_width=1;g->block_height=1;g->samples=1;g->planar=1;g->tiled=1;g->segments=0;return 1;}
+ if(fault_tag==17){g->width=UINT32_MAX;g->height=UINT32_MAX;g->block_width=UINT32_MAX;g->block_height=UINT32_MAX;g->samples=1;g->planar=1;g->tiled=0;g->segments=1;return 1;}
+ uint64_t*value=NULL;
+ switch(fault_tag){case 0:value=&g->width;break;case 1:value=&g->height;break;
+ case 5:value=&g->tiled;break;case 7:value=&g->segments;break;
+ case 8:value=&g->block_width;break;case 9:value=&g->block_height;break;
+ case 11:value=&g->planar;break;case 12:value=&g->samples;break;default:return 0;}
+ *value=fault_value;return 1;
+}
 uint32_t __real_vt_tag(void*,size_t);
 uint32_t __wrap_vt_tag(void*p,size_t i){tag_calls++;return injecting("vt_tag",0)?(uint32_t)fault_value:__real_vt_tag(p,i);}
 uint32_t __real_vt_count_dirs(void*);
@@ -186,16 +204,40 @@ static void metadata_test(void){
 static void basic_read_test(void){
  TIFF*t=gray();unsigned char b[16384];uint32_t r[4096];assert(TIFFRasterScanlineSize64(t)==TIFFScanlineSize64(t));assert(TIFFRasterScanlineSize(t)>0&&TIFFVStripSize(t,1)>0&&TIFFVStripSize64(t,1)>0);assert(TIFFRawStripSize(t,0)>0);
  assert(TIFFComputeStrip(t,UINT32_MAX,0)==UINT32_MAX&&TIFFComputeStrip(t,0,1)==UINT32_MAX);assert(TIFFReadRawTile(t,0,b,1)==-1);
- assert(TIFFReadEncodedStrip(t,0,b,-2)==-1&&TIFFReadEncodedStrip(t,0,NULL,1)==-1);assert(!TIFFReadRGBAImage(t,1,1,NULL,0));
- TIFFRGBAImage img;char msg[1024];assert(!TIFFRGBAImageBegin(NULL,t,0,msg));assert(TIFFRGBAImageBegin(&img,t,0,msg));img.get=NULL;assert(!TIFFRGBAImageGet(&img,r,1,1));img.get=TIFFRGBAImageGet;img.put.any=(void*)1;assert(!TIFFRGBAImageGet(&img,r,1,1));img.put.any=NULL;img.row_offset=-1;assert(!TIFFRGBAImageGet(&img,r,1,1));img.row_offset=0;img.col_offset=-1;assert(!TIFFRGBAImageGet(&img,r,1,1));img.col_offset=0;assert(!TIFFRGBAImageGet(&img,NULL,1,1));img.row_offset=(int)img.height;assert(!TIFFRGBAImageGet(&img,r,1,1));TIFFRGBAImageEnd(&img);TIFFClose(t);
- t=TIFFOpen(tile_path,"rc");assert(t);assert(TIFFTileRowSize64(t)>0&&TIFFTileRowSize(t)>0&&TIFFVTileSize64(t,1)>0&&TIFFVTileSize(t,1)>0);assert(TIFFReadTile(t,b,0,0,0,0)>0);assert(TIFFCurrentTile(t)==0);assert(TIFFReadTile(t,b,0,0,1,0)==-1);assert(TIFFReadRawStrip(t,0,b,1)==-1);TIFFClose(t);
+ assert(TIFFReadEncodedStrip(t,0,b,-2)==-1&&TIFFReadEncodedStrip(t,0,NULL,1)==-1);assert(!TIFFReadRGBAImage(t,1,1,NULL,0)&&!TIFFReadRGBAImage(t,0,1,r,0)&&!TIFFReadRGBAImage(t,1,0,r,0));
+ assert(!TIFFReadRGBAStrip(t,UINT32_MAX,r)&&!TIFFReadRGBAStrip(t,1,r)&&!TIFFReadRGBATile(t,0,0,r));
+ inject("vt_geometry",1);fault_tag=17;assert(!TIFFReadRGBAStrip(t,0,r));clear_fault();
+ TIFFRGBAImage img;char msg[1024];assert(!TIFFRGBAImageBegin(NULL,t,0,msg));assert(TIFFRGBAImageBegin(&img,t,0,msg));assert(!TIFFRGBAImageGet(&img,r,0,1)&&!TIFFRGBAImageGet(&img,r,1,0));img.get=NULL;assert(!TIFFRGBAImageGet(&img,r,1,1));img.get=TIFFRGBAImageGet;img.put.any=(void*)1;assert(!TIFFRGBAImageGet(&img,r,1,1));img.put.any=NULL;img.row_offset=-1;assert(!TIFFRGBAImageGet(&img,r,1,1));img.row_offset=0;img.col_offset=-1;assert(!TIFFRGBAImageGet(&img,r,1,1));img.col_offset=0;assert(!TIFFRGBAImageGet(&img,NULL,1,1));img.row_offset=(int)img.height;assert(!TIFFRGBAImageGet(&img,r,1,1));TIFFRGBAImageEnd(&img);TIFFClose(t);
+ t=TIFFOpen(tile_path,"rc");assert(t);assert(TIFFTileRowSize64(t)>0&&TIFFTileRowSize(t)>0&&TIFFVTileSize64(t,1)>0&&TIFFVTileSize(t,1)>0);assert(TIFFReadTile(t,b,0,0,0,0)>0);assert(TIFFCurrentTile(t)==0);assert(TIFFReadTile(t,b,0,0,1,0)==-1);assert(TIFFReadRawStrip(t,0,b,1)==-1&&TIFFReadEncodedTile(t,UINT32_MAX,b,0)==-1);
+ assert(!TIFFReadRGBAStrip(t,0,r)&&!TIFFReadRGBATile(t,UINT32_MAX,0,r)&&!TIFFReadRGBATile(t,0,UINT32_MAX,r)&&!TIFFReadRGBATile(t,1,0,r)&&!TIFFReadRGBATile(t,0,1,r));TIFFClose(t);
 }
 
 static void bridge_failures_test(void){
  TIFF*t=gray();uint8_t b[64];uint32_t r[64];char msg[1024];uint32_t u=0xa5a5a5a5;uint16_t h=0xa5a5;
  inject("vt_info",0);fault_value=UINT64_MAX;assert(!TIFFIsTiled(t));clear_fault();
+ inject("vt_geometry",0);memset(b,0xa5,sizeof(b));memset(r,0xa5,sizeof(r));
+ assert(TIFFComputeStrip(t,0,0)==UINT32_MAX&&!TIFFReadRGBAImage(t,1,1,r,0)&&r[0]==0xa5a5a5a5);
+ assert(TIFFReadEncodedStrip(t,0,b,2)==-1&&b[0]==0xa5);assert(!TIFFRasterScanlineSize64(t));TIFFRGBAImage blocked;assert(!TIFFRGBAImageBegin(&blocked,t,0,msg)&&!TIFFRGBAImageBegin(&blocked,t,0,NULL));clear_fault();
+ inject("vt_geometry",1);fault_tag=0;fault_value=0;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=0;fault_value=(uint64_t)UINT32_MAX+1;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=1;fault_value=(uint64_t)UINT32_MAX+1;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=8;fault_value=(uint64_t)UINT32_MAX+1;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=9;fault_value=(uint64_t)UINT32_MAX+1;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=12;fault_value=(uint64_t)UINT16_MAX+1;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=5;fault_value=2;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=8;fault_value=2;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=9;fault_value=0;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=1;fault_value=0;memset(r,0xa5,sizeof(r));assert(!TIFFReadRGBAImage(t,1,1,r,0)&&r[0]==0xa5a5a5a5);clear_fault();
+ inject("vt_geometry",1);fault_tag=5;fault_value=1;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=11;fault_value=3;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=12;fault_value=0;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=7;fault_value=UINT32_MAX;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=13;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=15;assert(TIFFComputeStrip(t,0,0)==UINT32_MAX);clear_fault();
  inject("vt_count_dirs",0);assert(!TIFFNumberOfDirectories(t));clear_fault();
  inject("vt_size",0);fault_value=UINT64_MAX;assert(!TIFFScanlineSize64(t));clear_fault();
+ inject("vt_size",1);fault_value=0;assert(!TIFFRasterScanlineSize64(t));clear_fault();
+ inject("vt_size",0);fault_value=UINT64_MAX;memset(b,0xa5,sizeof(b));assert(TIFFReadScanline(t,b,0,0)==-1&&b[0]==0xa5);clear_fault();
  inject("vt_get_field_view",-1);fault_tag=TIFFTAG_IMAGEWIDTH;assert(!TIFFGetField(t,256,&u)&&u==0xa5a5a5a5);clear_fault();
  inject("vt_scalar",1);fault_value=UINT64_MAX;assert(!TIFFGetField(t,258,&h)&&h==0xa5a5);int v=71;assert(!TIFFGetField(t,TIFFTAG_JPEGCOLORMODE,&v)&&v==71);clear_fault();
  assert(!TIFFGetField(t,256,(uint32_t*)NULL));assert(!TIFFGetField(t,258,(uint16_t*)NULL));assert(!TIFFGetField(t,TIFFTAG_JPEGCOLORMODE,(int*)NULL));
@@ -204,7 +246,8 @@ static void bridge_failures_test(void){
  inject("vt_select",0);assert(!TIFFSetDirectory(t,0));clear_fault();inject("vt_set_offset",0);assert(!TIFFSetSubDirectory(t,8));clear_fault();
  inject("vt_rgba_ok",0);assert(!TIFFRGBAImageOK(t,msg)&&msg[0]);assert(!TIFFRGBAImageOK(t,NULL));TIFFRGBAImage img;assert(!TIFFRGBAImageBegin(&img,t,0,msg));clear_fault();
  inject("vt_mode",0);assert(!TIFFSetField(t,TIFFTAG_JPEGCOLORMODE,1));clear_fault();
- inject("vt_read_size",1);fault_len=4;memcpy(scratch.bytes,"abcd",4);assert(TIFFReadEncodedStrip(t,0,b,2)==2&&!memcmp(b,"ab",2));clear_fault();
+ inject("vt_read_size",1);fault_len=2;memcpy(scratch.bytes,"ab",2);assert(TIFFReadEncodedStrip(t,0,b,2)==2&&!memcmp(b,"ab",2));
+ fault_len=4;memcpy(scratch.bytes,"abcd",4);memset(b,0xa5,sizeof(b));assert(TIFFReadEncodedStrip(t,0,b,2)==-1&&b[0]==0xa5);clear_fault();
  inject("vt_commit",0);memset(b,0xa5,sizeof(b));assert(TIFFReadEncodedStrip(t,0,b,2)==-1&&b[0]==0xa5);assert(!TIFFReadRGBAImage(t,1,1,r,0));assert(TIFFRGBAImageBegin(&img,t,0,msg));assert(!TIFFRGBAImageGet(&img,r,1,1));clear_fault();
  inject("vt_region",0);assert(!TIFFRGBAImageGet(&img,r,1,1));clear_fault();
  inject("vt_read_buffer",0);assert(!TIFFReadBufferSetup(t,b,64));clear_fault();assert(!TIFFReadBufferSetup(t,b,0));
@@ -216,6 +259,14 @@ static void bridge_failures_test(void){
  inject("vt_pair",-1);assert(!TIFFGetField(t,TIFFTAG_PAGENUMBER,&h,&h));clear_fault();inject("vt_pair",1);assert(!TIFFGetField(t,TIFFTAG_PAGENUMBER,NULL,&h)&&!TIFFGetField(t,TIFFTAG_PAGENUMBER,&h,NULL));clear_fault();
  inject("vt_get_field_view",1);fault_kind=1;fault_len=1;assert(!TIFFGetField(t,TIFFTAG_SOFTWARE,&a));assert(!TIFFGetField(t,TIFFTAG_ICCPROFILE,&u,&a));fault_value=VT_GET_POINTER;assert(!TIFFGetField(t,TIFFTAG_SOFTWARE,NULL));fault_value=VT_GET_COUNT32;fault_len=(size_t)UINT32_MAX+1;assert(!TIFFGetField(t,TIFFTAG_ICCPROFILE,&u,&a));fault_len=1;assert(!TIFFGetField(t,TIFFTAG_ICCPROFILE,NULL,&a)&&!TIFFGetField(t,TIFFTAG_ICCPROFILE,&u,NULL));clear_fault();
  inject("vt_array",1);fault_len=1;assert(!TIFFGetField(t,TIFFTAG_STRIPOFFSETS,NULL));clear_fault();inject("vt_get_field_view",1);fault_kind=1;fault_len=1;fault_value=VT_GET_COUNT16;assert(!TIFFGetField(t,TIFFTAG_EXTRASAMPLES,NULL,&a));assert(!TIFFGetField(t,TIFFTAG_EXTRASAMPLES,&h,NULL));assert(!TIFFGetField(t,TIFFTAG_SUBIFD,NULL,&a));assert(!TIFFGetField(t,TIFFTAG_SUBIFD,&h,NULL));fault_len=65536;assert(!TIFFGetField(t,TIFFTAG_SUBIFD,&h,&a));clear_fault();
+ TIFFClose(t);
+ t=TIFFOpen(tile_path,"rc");assert(t);memset(b,0xa5,sizeof(b));memset(r,0xa5,sizeof(r));
+ inject("vt_geometry",0);assert(!TIFFCheckTile(t,0,0,0,0)&&TIFFComputeTile(t,0,0,0,0)==UINT32_MAX);
+ assert(TIFFReadEncodedTile(t,0,b,2)==-1&&b[0]==0xa5);assert(!TIFFReadRGBAImage(t,1,1,r,0)&&r[0]==0xa5a5a5a5);clear_fault();
+ inject("vt_geometry",1);fault_tag=8;fault_value=0;assert(TIFFComputeTile(t,0,0,0,0)==UINT32_MAX);clear_fault();
+ inject("vt_geometry",1);fault_tag=14;assert(!TIFFReadRGBATile(t,0,0,r));clear_fault();
+ inject("vt_read",1);fault_len=8;memset(scratch.bytes,0x17,8);memset(r,0xa5,sizeof(r));assert(!TIFFReadRGBAImage(t,1,1,r,0)&&r[0]==0xa5a5a5a5);clear_fault();
+ assert(TIFFRGBAImageBegin(&blocked,t,0,msg));inject("vt_region",1);fault_len=8;memset(r,0xa5,sizeof(r));assert(!TIFFRGBAImageGet(&blocked,r,1,1)&&r[0]==0xa5a5a5a5);clear_fault();
  TIFFClose(t);
 }
 static TIFFDisplay display_fixture(void){TIFFDisplay d={{{1,0,0},{0,1,0},{0,0,1}},100,200,300,255,255,255,0,0,0,1,1,1};return d;}
@@ -442,10 +493,10 @@ static void final_branches_test(const char *planar){
  assert(!writemode(NULL));TIFF*t=gray();assert(TIFFFlush(t));assert(!TIFFCheckTile(t,0,0,0,0));uint8_t b[16384];assert(TIFFReadRawStrip(t,0,b,0)==0);
  float*p=NULL;assert(!TIFFGetFieldDefaulted(t,TIFFTAG_PRIMARYCHROMATICITIES,&p));
  TIFFRGBAImage img;t->methods.vgetfield=empty_extras;assert(TIFFRGBAImageBegin(&img,t,0,NULL)&&img.alpha==0);t->methods.vgetfield=default_getfield;
- tmsize_t size=TIFFRawStripSize(t,0);assert(size>0);uint8_t*encoded=malloc((size_t)size);assert(encoded);assert(TIFFReadRawStrip(t,0,encoded,size)==size);assert(TIFFReadFromUserBuffer(t,0,encoded,size,NULL,0));inject("vt_commit",0);b[0]=0xa5;assert(!TIFFReadFromUserBuffer(t,0,encoded,size,b,1)&&b[0]==0xa5);clear_fault();free(encoded);TIFFClose(t);
+ tmsize_t size=TIFFRawStripSize(t,0);assert(size>0);uint8_t*encoded=malloc((size_t)size);assert(encoded);assert(TIFFReadRawStrip(t,0,encoded,-1)==size&&TIFFReadRawStrip(t,0,encoded,size)==size);inject("vt_strile",0);assert(TIFFReadRawStrip(t,0,encoded,-1)==-1);clear_fault();inject("vt_strile",1);fault_value=UINT64_MAX;assert(TIFFReadRawStrip(t,0,encoded,-1)==-1);clear_fault();assert(TIFFReadFromUserBuffer(t,0,encoded,size,NULL,0));inject("vt_commit",0);b[0]=0xa5;assert(!TIFFReadFromUserBuffer(t,0,encoded,size,b,1)&&b[0]==0xa5);clear_fault();free(encoded);TIFFClose(t);
  t=TIFFOpen("tests/fixtures/jpeg-ycbcr.tif","rc");assert(t);assert(TIFFSetField(t,TIFFTAG_JPEGCOLORMODE,0)&&!TIFFIsUpSampled(t));assert(TIFFSetField(t,TIFFTAG_JPEGCOLORMODE,1)&&TIFFIsUpSampled(t));inject("vt_scalar",-1);fault_tag=TIFFTAG_JPEGCOLORMODE;assert(!TIFFIsUpSampled(t));clear_fault();TIFFClose(t);
  t=TIFFOpen("tests/fixtures/logluv-pages.tif","rc");assert(t);TIFFSetTagExtender(broken_extender);assert(!TIFFReadDirectory(t));TIFFSetTagExtender(NULL);TIFFClose(t);
- t=TIFFOpen(planar,"rc");assert(t);assert(TIFFRasterScanlineSize64(t)==17*3*2);assert(TIFFReadEncodedTile(t,0,NULL,0)==0);assert(!TIFFCheckTile(t,0,0,0,3));assert(TIFFCheckTile(t,0,0,0,1));assert(TIFFComputeTile(t,0,0,0,1)==4);assert(TIFFReadTile(t,b,0,0,0,1)==16*16*2);uint64_t*offsets;assert(TIFFGetField(t,TIFFTAG_TILEOFFSETS,&offsets));assert(TIFFGetField(t,TIFFTAG_TILEBYTECOUNTS,&offsets));assert(!TIFFGetField(t,TIFFTAG_STRIPBYTECOUNTS,&offsets));assert(!TIFFGetField(t,TIFFTAG_STRIPOFFSETS,&offsets));
+ t=TIFFOpen(planar,"rc");assert(t);assert(TIFFRasterScanlineSize64(t)==17*3*2);inject("vt_size",1);fault_value=INT64_MAX;assert(!TIFFRasterScanlineSize64(t));clear_fault();assert(TIFFReadEncodedTile(t,0,NULL,0)==0);assert(!TIFFCheckTile(t,0,0,0,3));assert(TIFFCheckTile(t,0,0,0,1));assert(TIFFComputeTile(t,0,0,0,1)==4);assert(TIFFReadTile(t,b,0,0,0,1)==16*16*2);uint64_t*offsets;assert(TIFFGetField(t,TIFFTAG_TILEOFFSETS,&offsets));assert(TIFFGetField(t,TIFFTAG_TILEBYTECOUNTS,&offsets));assert(!TIFFGetField(t,TIFFTAG_STRIPBYTECOUNTS,&offsets));assert(!TIFFGetField(t,TIFFTAG_STRIPOFFSETS,&offsets));
  uint16_t*a,*c,*d;inject("vt_typed",1);fault_tag=TIFFTAG_TRANSFERFUNCTION;fault_len=1;assert(!TIFFGetField(t,TIFFTAG_TRANSFERFUNCTION,&a,&c,&d));clear_fault();TIFFClose(t);
  t=TIFFOpen("tests/fixtures/acceptance-planar.tif","rc");assert(t);assert(TIFFComputeStrip(t,0,3)==UINT32_MAX);assert(TIFFComputeStrip(t,0,1)!=UINT32_MAX);TIFFClose(t);
 }

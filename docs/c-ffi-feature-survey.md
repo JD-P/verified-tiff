@@ -41,7 +41,9 @@ The deterministic corpus provides pairwise coverage of every axis value inside
 each legal profile. The semantic custom mutator then changes one to four recipe
 fields per libFuzzer mutation and reserializes a valid file.
 
-The current deterministic corpus contains **8,929 recipes in 17 profiles**:
+The current deterministic corpus contains **8,930 recipes in 17 profiles**:
+8,929 pairwise recipes plus one explicit multi-page complex-sample boundary
+case whose serialized TIFF is larger than 4 MiB.
 
 - Generic native integer, floating, complex, palette, alpha, CMYK and CIELab
   transport, with 1–64 uniform channels where the profile permits it.

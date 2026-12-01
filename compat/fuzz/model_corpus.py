@@ -181,6 +181,16 @@ def recipes() -> list[tuple[str, bytes]]:
     for name, (profile, domain) in PROFILES.items():
         for sequence, row in enumerate(pairwise_rows(domain)):
             output.append((name, recipe(profile, row, sequence)))
+    # Four uncompressed, tiled complex-int pages with 62 128-bit samples cross
+    # the old 4 MiB serializer boundary.  Keep the exact normalized shape in
+    # the replay corpus so the generator's file cap cannot silently truncate
+    # structured fuzzing again.
+    output.append(("complex", recipe(11, {
+        "container": 1, "layout": 1, "codec": 0, "bits": 2,
+        "format": 0, "samples": 61, "photometric": 0, "planar": 0,
+        "fill": 1, "orientation": 7, "width": 2, "height": 2,
+        "block": 0, "directories": 3, "pattern": 128, "metadata": 6,
+    }, 235)))
     validate(output)
     return output
 

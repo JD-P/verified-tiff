@@ -54,7 +54,7 @@ def main() -> None:
         store(args.conformance, RAW_MAGIC + struct.pack("<I", len(data)) + data)
     profiles = write_corpus(args.conformance)
     print(f"C fuzz corpus: {len(files)} independent TIFFs; "
-          f"{sum(profiles.values())} pairwise model recipes across "
+          f"{sum(profiles.values())} deterministic model recipes across "
           f"{len(profiles)} profiles")
 
 

@@ -7,7 +7,7 @@
 
 extern size_t LLVMFuzzerMutate(uint8_t *, size_t, size_t);
 
-#define MODEL_LIMIT ((size_t)4 << 20)
+#define MODEL_LIMIT TIFF_MODEL_FILE_LIMIT
 
 enum recipe_offset {
     R_MAGIC = 0,

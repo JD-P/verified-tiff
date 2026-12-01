@@ -32,6 +32,24 @@ arguments and then write through a misinterpreted pointer. They cannot validate
 that a caller-supplied pointer is genuinely writable, correctly aligned, or as
 large as its declared C type; those remain C API preconditions.
 
+## Output publication contracts
+
+Image reads obtain width, height, block dimensions, planar layout and segment
+count in one bridge snapshot. The C shim validates the complete segment grid
+before using any of those values for division, indexing or output placement.
+Implicit-size scanline, strip and tile reads independently derive the public
+API's caller-buffer capacity, and every bridge result must fit that capacity.
+RGBA reads likewise require the bridge's byte count to equal the checked raster
+extent before publishing any byte. A bridge failure or inconsistent snapshot
+therefore leaves the caller buffer untouched instead of feeding a sentinel
+value into later pointer arithmetic.
+
+The boundary harness can fail the snapshot or replace each geometry component,
+size and returned length independently. Its ASan/UBSan run includes regressions
+for zero block dimensions, inconsistent segment grids and overlong native/RGBA
+bridge results. These checks protect the unverified FFI composition; they do
+not turn caller-provided invalid pointers into supported inputs.
+
 ## Fuzz targets
 
 `compat/fuzz/abi_state.c` is a coverage-guided, type-correct public API state
@@ -49,7 +67,10 @@ after mutation, repairing TIFF/BigTIFF directory links, offsets/counts, strile
 tables and compressed payload framing. Both readers must accept these files.
 The target compares every main directory, bounded SubIFD chains, metadata,
 supported scanlines, and every decoded strip/tile. The deterministic seed set
-currently has 8,929 pairwise recipes across 17 legal profiles.
+currently has 8,930 recipes across 17 legal profiles: 8,929 pairwise cases and
+one explicit multi-page complex-sample case above 4 MiB. The serializer and
+strict-lane input cap are both 8 MiB, so that boundary case is reserialized and
+compared rather than silently dropped.
 
 The raw lane imports 111 distinct `.tif`/`.tiff` fixtures and permits malformed
 byte mutations. A one-sided rejection there is an expected stricter-acceptance
