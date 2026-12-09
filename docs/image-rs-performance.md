@@ -14,6 +14,41 @@ snapshots in the same shuffled batches. It measured 1.143× before and
 independent final-only repeat measured 0.845× overall, 0.900× for Deflate and
 1.568× for JPEG.
 
+A subsequent exact-SIMD JPEG pass reduces that remaining JPEG family ratio to
+**1.290×**. The same 12-workload paired run measures **0.865× image-rs time**
+overall. The prior pushed library measured 1.567× for JPEG and 0.871× overall
+in those same shuffled batches.
+
+## Exact JPEG SIMD follow-up
+
+Seven shuffled serial rounds of at least 250 ms on logical CPU 4 compared the
+final library, the exact prior pushed library and image-rs. Every final output
+is byte-identical to the prior library. Smooth JPEG also matches image-rs;
+textured JPEG retains the same 82,054 one-unit channel differences.
+
+| Fixture | prior ms | final ms | image-rs ms | final / image-rs | final / prior |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Smooth JPEG | 3.061 | 2.588 | 2.010 | 1.288× | 0.845× |
+| Textured JPEG | 39.342 | 31.557 | 24.411 | 1.293× | 0.802× |
+| **JPEG geometric mean** |  |  |  | **1.290×** | **0.823×** |
+
+The non-DC inverse transform now uses four AVX2 binary64 lanes, with FMA when
+available. This is not an approximate transform: admitted integer products
+and partial sums remain below 2^52, so binary64 represents every operation
+exactly, and the imported contract is the original verified matrix byte for
+byte. All-zero upper coefficient rows/columns use the same matrix with zero
+terms removed. CPUs without AVX2, and forced-scalar builds, retain the verified
+scalar implementation.
+
+Aligned RGB block packing uses an exact SSSE3 planar-to-packed operation with
+a scalar fallback. Private JPEG output and scratch use the existing charged
+zeroed allocator, avoiding a separate explicit memset over buffers that the
+decoder overwrites. Stream endings, restart markers, coefficient bounds, work
+budgets, allocation limits and failure-atomic caller publication are unchanged.
+
+[Paired raw samples](evidence/image-rs-performance/jpeg-simd-direct.json) ·
+[Validation and proof receipt](evidence/image-rs-performance/jpeg-simd-validation.json)
+
 ## Optimized result
 
 The paired comparison used seven shuffled serial rounds of at least 250 ms on

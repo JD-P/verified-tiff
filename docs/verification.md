@@ -1,5 +1,35 @@
 # Proof ledger
 
+## Exact JPEG SIMD follow-up
+
+The final whole-crate run verifies **2,746 obligations with zero errors** at
+resource limit 100.
+
+The JPEG inverse transform now has two implementations of one specification.
+The existing scalar body remains verified. On AVX2, an audited fixed-size
+kernel returns `Some` only after computing the same two-pass 14-bit matrix and
+clipping rule; otherwise the verified body runs. The core proves the imported
+result equals `jpeg_transform::sample` for all 64 output positions. An SSSE3
+block interleave similarly has an exact channel-position contract, and the
+verified MCU writer proves it preserves the existing packed RGB pixel model.
+
+The trusted SIMD boundary therefore contains 33 fixed-size numerical
+operations plus CPU dispatch. The two new contracts contain no entropy,
+geometry, allocation, work or acceptance decision. Independent i128 tests
+cover boundary, sparse, structured-extreme and 10,000 random coefficient
+blocks; normal and forced-scalar dispatch are both tested. The compatibility
+adapter uses its existing charged zeroed allocator for private JPEG output and
+scratch, avoiding a separate explicit memset without weakening initialization
+or publication rules.
+
+JPEG entropy ending, restart validation, coefficient limits, output framing,
+allocation accounting and conservative work charges are unchanged. The SIMD
+path is a numerical refinement only; it does not make malformed inputs
+eligible or publish a partial scan.
+
+[Validation receipt](evidence/image-rs-performance/jpeg-simd-validation.json) ·
+[Whole-crate proof and source hashes](evidence/image-rs-performance/jpeg-simd-verification-summary.json)
+
 ## image-rs Deflate and JPEG follow-up
 
 The final whole-crate run verifies **2,742 obligations with zero errors** at
@@ -21,7 +51,7 @@ specified packed coordinate. Caller output remains unchanged until the scan's
 restart sequence, entropy ending, work allowance and dimensions have passed.
 Other JPEG layouts retain the general block scratch and renderer.
 
-The SIMD trust boundary now contains 31 fixed-size integer operations. The new
+That image-rs follow-up's SIMD trust boundary contained 31 fixed-size integer operations. The new
 64-byte Adler operation has an exact byte-sum and weighted-sum contract, a
 runtime SSE2 guard and a scalar fallback. Its intrinsic body is reviewed and
 trusted rather than verified. No unsafe core code, assumption, external proof
@@ -93,8 +123,9 @@ Smaller alphabet scans require a proved zero tail and reconstruct the complete
 288-entry counts. The original bitwise reader remains at physical tails.
 Stream acceptance, endings, checksums and work contracts are unchanged.
 
-The FP boundary has nine numerical contracts and a platform capability; the
-SIMD boundary has thirty fixed-value integer operations and feature dispatch.
+For that LERC/fax run, the FP boundary had nine numerical contracts and a
+platform capability; the SIMD boundary had thirty fixed-value integer
+operations and feature dispatch.
 **Their bodies are trusted, not verified.** Decoder parsing, dispatch conditions,
 buffer frames and resource contracts compose these explicit numerical contracts.
 Generic x87 uses verified integer arithmetic. Forced-scalar execution and actual

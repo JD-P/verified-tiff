@@ -44,10 +44,10 @@ for name,digest in ledger['files'].items():
     assert hashlib.sha256((root/name).read_bytes()).hexdigest()==digest,'Review changed SIMD source: '+name
 assert {str(p.relative_to(root)) for p in (root/'trusted-simd/src').rglob('*.rs')}==set(ledger['files'])
 body=(root/'trusted-simd/src/lib.rs').read_text()
-assert body.count('#[verifier::external_body]')==32
+assert body.count('#[verifier::external_body]')==34
 assert re.findall(r'pub fn (\w+)\(',body)==ledger['primitives']
 for name in ledger['files']:
     for pattern in [r'\baxiom\s+fn\b',r'\binline_air_stmt\b',r'\bassume\s*\(',r'\badmit\s*\(',r'\bassume_specification\b']:
         assert not re.search(pattern,(root/name).read_text()),(name,pattern)
 assert 'external_body' not in (root/'trusted-simd/src/cpu.rs').read_text()
-print('Trusted SIMD boundary: thirty-one integer lane operations and feature dispatch; reviewed source hashes match.')
+print('Trusted SIMD boundary: thirty-three fixed-size numerical operations and feature dispatch; reviewed source hashes match.')

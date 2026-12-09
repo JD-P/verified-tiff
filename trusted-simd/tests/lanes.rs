@@ -36,6 +36,59 @@ fn dispatch_configuration() {
     else if cfg!(target_arch="x86_64") {assert!(available());}
     else if !cfg!(target_arch="x86") {assert!(!available());}
 }
+
+fn jpeg_reference(c:&[i32;64])->[u8;64] {
+    let basis:[i64;64]=[11585,16069,15137,13623,11585,9102,6270,3196,
+        11585,13623,6270,-3196,-11585,-16069,-15137,-9102,
+        11585,9102,-6270,-16069,-11585,3196,15137,13623,
+        11585,3196,-15137,-9102,11585,13623,-6270,-16069,
+        11585,-3196,-15137,9102,11585,-13623,-6270,16069,
+        11585,-9102,-6270,16069,-11585,-3196,15137,-13623,
+        11585,-13623,6270,3196,-11585,16069,-15137,9102,
+        11585,-16069,15137,-13623,11585,-9102,6270,-3196];
+    std::array::from_fn(|k|{
+        let y=k/8;let x=k%8;let mut value=0i128;
+        for row in 0..8 {for column in 0..8 {
+            value+=i128::from(c[row*8+column])*i128::from(basis[x*8+column])*i128::from(basis[y*8+row]);
+        }}
+        let shifted=value+137975824384i128;
+        if shifted<=0{0}else if shifted>=273804165120{255}else{(shifted/1073741824) as u8}
+    })
+}
+
+#[test]
+fn jpeg_idct_matches_exact_matrix() {
+    if cfg!(feature="force-scalar") {
+        assert!(jpeg_idct(&[0;64]).is_none());
+        return;
+    }
+    for value in [-524288,-524287,-65537,-65536,-1,0,1,65535,65536,524287,524288] {
+        let mut dc=[0i32;64];dc[0]=value;
+        assert_eq!(jpeg_idct(&dc).unwrap(),jpeg_reference(&dc),"DC {value}");
+        for position in 1..64 {
+            let mut sparse=[0i32;64];sparse[position]=value;
+            assert_eq!(jpeg_idct(&sparse).unwrap(),jpeg_reference(&sparse),"coefficient {position} value {value}");
+        }
+    }
+    for pattern in 0..20 {
+        let coefficients=std::array::from_fn(|position|match pattern {
+            0=>524288,1=>-524288,
+            2=>if position%2==0{524288}else{-524288},
+            3=>if (position/8+position%8)%2==0{524288}else{-524288},
+            4..=11=>if position/8==pattern-4{524288}else{-524288},
+            _=>if position%8==pattern-12{524288}else{-524288},
+        });
+        assert_eq!(jpeg_idct(&coefficients).unwrap(),jpeg_reference(&coefficients),"extreme pattern {pattern}");
+    }
+    let mut state=0xa86462f3d1b94705u64;
+    for case in 0..10000 {
+        let coefficients=std::array::from_fn(|position|{
+            state^=state<<13;state^=state>>7;state^=state<<17;
+            if case<64 && position!=case {0} else {(state%1048577) as i32-524288}
+        });
+        assert_eq!(jpeg_idct(&coefficients).unwrap(),jpeg_reference(&coefficients),"random case {case}");
+    }
+}
 #[test]
 fn lossless_integer_operations() {
     for a in 0..=255u16 {for b in 0..=255u16 {
@@ -170,6 +223,13 @@ fn wide_rgb_packing() {
         let input=std::array::from_fn(|j|if case<256{(case+j*71) as u8}else{state^=state<<13;state^=state>>7;state^=state<<17;state as u8});
         let got=compact_rgb64(input);
         for j in 0..192 {assert_eq!(got[j],input[j/3*4+j%3],"case {case} byte {j}");}
+        let red=std::array::from_fn(|j|input[j*4]);
+        let green=std::array::from_fn(|j|input[j*4+1]);
+        let blue=std::array::from_fn(|j|input[j*4+2]);
+        let got=interleave_rgb64(&red,&green,&blue);
+        for j in 0..64 {
+            assert_eq!(&got[j*3..j*3+3],&[red[j],green[j],blue[j]],"case {case} pixel {j}");
+        }
     }
 }
 

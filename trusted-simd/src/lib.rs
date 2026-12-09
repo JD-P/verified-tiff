@@ -11,6 +11,34 @@ pub open spec fn clipped(v:int) -> u8 {if v<0{0}else if v>255{255}else{v as u8}}
 #[verifier::external_body]
 #[inline(always)]
 pub fn available() -> bool { cpu::available() }
+
+// Exact fixed-point JPEG transform used by the verified decoder. The trusted
+// implementation may vectorize it, but its contract is the same two-pass
+// integer matrix and clipping rule as the verified scalar implementation.
+pub open spec fn jpeg_basis(k:int) -> int {seq![11585int,16069,15137,13623,11585,9102,6270,3196,11585,13623,6270,-3196,-11585,-16069,-15137,-9102,11585,9102,-6270,-16069,-11585,3196,15137,13623,11585,3196,-15137,-9102,11585,13623,-6270,-16069,11585,-3196,-15137,9102,11585,-13623,-6270,16069,11585,-9102,-6270,16069,-11585,-3196,15137,-13623,11585,-13623,6270,3196,-11585,16069,-15137,9102,11585,-16069,15137,-13623,11585,-9102,6270,-3196][k]}
+pub open spec fn jpeg_row(c:Seq<i64>,v:int,x:int,n:nat) -> int decreases n {
+    if n==0 {0} else {jpeg_row(c,v,x,(n-1) as nat)+c[v*8+n-1] as int*jpeg_basis(x*8+n-1)}
+}
+pub open spec fn jpeg_col(c:Seq<i64>,y:int,x:int,n:nat) -> int decreases n {
+    if n==0 {0} else {jpeg_col(c,y,x,(n-1) as nat)+jpeg_row(c,n as int-1,x,8)*jpeg_basis(y*8+n-1)}
+}
+pub open spec fn jpeg_sample(c:Seq<i64>,k:int) -> u8 {
+    let v=jpeg_col(c,k/8,k%8,8)+137975824384;
+    if v<=0 {0u8} else if v>=273804165120 {255u8} else {(v/1073741824) as u8}
+}
+#[verifier::external_body]
+#[inline(always)]
+pub fn jpeg_idct(c:&[i32;64]) -> (r:Option<[u8;64]>)
+    requires forall|k:int|0<=k<64 ==> -524288<=#[trigger] c@[k]<=524288,
+    ensures r.is_some() ==> forall|k:int|0<=k<64 ==>
+        r.unwrap()@[k]==jpeg_sample(Seq::new(64,|i:int|c@[i] as i64),k),
+{cpu::jpeg_idct(c)}
+#[verifier::external_body]
+#[inline(always)]
+pub fn interleave_rgb64(red:&[u8;64],green:&[u8;64],blue:&[u8;64]) -> (r:[u8;192])
+    ensures forall|j:int,c:int|0<=j<64 && 0<=c<3 ==>
+        #[trigger] r@[3*j+c]==if c==0{red@[j]}else if c==1{green@[j]}else{blue@[j]},
+{cpu::interleave_rgb64(red,green,blue)}
 #[verifier::external_body]
 #[inline(always)]
 pub fn add(a:[i32;4],b:[i32;4]) -> (r:[i32;4])

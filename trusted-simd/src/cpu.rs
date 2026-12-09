@@ -8,6 +8,14 @@ pub fn available() -> bool {
     #[cfg(target_arch="x86")] {return std::is_x86_feature_detected!("sse2");}
     #[cfg(not(any(target_arch="x86",target_arch="x86_64")))] {false}
 }
+#[inline(always)]
+pub fn avx2_available() -> bool {
+    if !available() {return false;}
+    #[cfg(any(target_arch="x86",target_arch="x86_64"))]
+    {return std::is_x86_feature_detected!("avx2");}
+    #[cfg(not(any(target_arch="x86",target_arch="x86_64")))]
+    {false}
+}
 #[cfg(any(target_arch="x86",target_arch="x86_64"))]
 mod sse2 {
     #[cfg(target_arch="x86")] use std::arch::x86::*;
@@ -32,6 +40,195 @@ mod sse2 {
     #[inline(always)] unsafe fn save(a:__m128i)->[i32;4] {std::mem::transmute(a)}
     #[inline(always)] unsafe fn bytes(a:[u8;4])->__m128i {_mm_cvtsi32_si128(i32::from_le_bytes(a))}
     #[inline(always)] unsafe fn low(a:__m128i)->[u8;4] {_mm_cvtsi128_si32(a).to_le_bytes()}
+
+    // All products and partial sums in this matrix are integral and have
+    // magnitude at most 2^53. Binary64 therefore represents every operation
+    // exactly; this is an exact integer implementation, not an approximate
+    // floating-point IDCT.
+    #[inline]
+    #[target_feature(enable="avx2")]
+    unsafe fn jpeg_transform_f64(c:[__m256d;8])->[__m256d;8] {
+        let mul=|a:__m256d,k:f64|_mm256_mul_pd(a,_mm256_set1_pd(k));
+        let a=mul(_mm256_add_pd(c[0],c[4]),11585.0);
+        let b=mul(_mm256_sub_pd(c[0],c[4]),11585.0);
+        let e=_mm256_add_pd(mul(c[2],15137.0),mul(c[6],6270.0));
+        let f=_mm256_sub_pd(mul(c[2],6270.0),mul(c[6],15137.0));
+        let e0=_mm256_add_pd(a,e);let e1=_mm256_add_pd(b,f);
+        let e2=_mm256_sub_pd(b,f);let e3=_mm256_sub_pd(a,e);
+        let o0=_mm256_add_pd(_mm256_add_pd(mul(c[1],16069.0),mul(c[3],13623.0)),
+            _mm256_add_pd(mul(c[5],9102.0),mul(c[7],3196.0)));
+        let o1=_mm256_sub_pd(_mm256_sub_pd(mul(c[1],13623.0),mul(c[3],3196.0)),
+            _mm256_add_pd(mul(c[5],16069.0),mul(c[7],9102.0)));
+        let o2=_mm256_add_pd(_mm256_sub_pd(mul(c[1],9102.0),mul(c[3],16069.0)),
+            _mm256_add_pd(mul(c[5],3196.0),mul(c[7],13623.0)));
+        let o3=_mm256_sub_pd(_mm256_sub_pd(_mm256_add_pd(mul(c[1],3196.0),mul(c[5],13623.0)),
+            mul(c[3],9102.0)),mul(c[7],16069.0));
+        [_mm256_add_pd(e0,o0),_mm256_add_pd(e1,o1),_mm256_add_pd(e2,o2),_mm256_add_pd(e3,o3),
+         _mm256_sub_pd(e3,o3),_mm256_sub_pd(e2,o2),_mm256_sub_pd(e1,o1),_mm256_sub_pd(e0,o0)]
+    }
+    #[inline]
+    #[target_feature(enable="avx2,fma")]
+    unsafe fn jpeg_transform_fma(c:[__m256d;8])->[__m256d;8] {
+        let mul=|a:__m256d,k:f64|_mm256_mul_pd(a,_mm256_set1_pd(k));
+        let madd=|a:__m256d,k:f64,b:__m256d|_mm256_fmadd_pd(a,_mm256_set1_pd(k),b);
+        let a=mul(_mm256_add_pd(c[0],c[4]),11585.0);
+        let b=mul(_mm256_sub_pd(c[0],c[4]),11585.0);
+        let e=madd(c[6],6270.0,mul(c[2],15137.0));
+        let f=madd(c[6],-15137.0,mul(c[2],6270.0));
+        let e0=_mm256_add_pd(a,e);let e1=_mm256_add_pd(b,f);
+        let e2=_mm256_sub_pd(b,f);let e3=_mm256_sub_pd(a,e);
+        let o0=madd(c[7],3196.0,madd(c[5],9102.0,madd(c[3],13623.0,mul(c[1],16069.0))));
+        let o1=madd(c[7],-9102.0,madd(c[5],-16069.0,madd(c[3],-3196.0,mul(c[1],13623.0))));
+        let o2=madd(c[7],13623.0,madd(c[5],3196.0,madd(c[3],-16069.0,mul(c[1],9102.0))));
+        let o3=madd(c[7],-16069.0,madd(c[5],13623.0,madd(c[3],-9102.0,mul(c[1],3196.0))));
+        [_mm256_add_pd(e0,o0),_mm256_add_pd(e1,o1),_mm256_add_pd(e2,o2),_mm256_add_pd(e3,o3),
+         _mm256_sub_pd(e3,o3),_mm256_sub_pd(e2,o2),_mm256_sub_pd(e1,o1),_mm256_sub_pd(e0,o0)]
+    }
+    #[inline]
+    #[target_feature(enable="avx2,fma")]
+    unsafe fn jpeg_transform_fma_low4(c:[__m256d;4])->[__m256d;8] {
+        let mul=|a:__m256d,k:f64|_mm256_mul_pd(a,_mm256_set1_pd(k));
+        let madd=|a:__m256d,k:f64,b:__m256d|_mm256_fmadd_pd(a,_mm256_set1_pd(k),b);
+        let a=mul(c[0],11585.0);
+        let e=mul(c[2],15137.0);let f=mul(c[2],6270.0);
+        let e0=_mm256_add_pd(a,e);let e1=_mm256_add_pd(a,f);
+        let e2=_mm256_sub_pd(a,f);let e3=_mm256_sub_pd(a,e);
+        let o0=madd(c[3],13623.0,mul(c[1],16069.0));
+        let o1=madd(c[3],-3196.0,mul(c[1],13623.0));
+        let o2=madd(c[3],-16069.0,mul(c[1],9102.0));
+        let o3=madd(c[3],-9102.0,mul(c[1],3196.0));
+        [_mm256_add_pd(e0,o0),_mm256_add_pd(e1,o1),_mm256_add_pd(e2,o2),_mm256_add_pd(e3,o3),
+         _mm256_sub_pd(e3,o3),_mm256_sub_pd(e2,o2),_mm256_sub_pd(e1,o1),_mm256_sub_pd(e0,o0)]
+    }
+    #[inline]
+    #[target_feature(enable="avx2")]
+    unsafe fn jpeg_transpose4(a:__m256i,b:__m256i,c:__m256i,d:__m256i)->[__m256i;4] {
+        let ab0=_mm256_unpacklo_epi64(a,b);let ab1=_mm256_unpackhi_epi64(a,b);
+        let cd0=_mm256_unpacklo_epi64(c,d);let cd1=_mm256_unpackhi_epi64(c,d);
+        [_mm256_permute2x128_si256::<0x20>(ab0,cd0),_mm256_permute2x128_si256::<0x20>(ab1,cd1),
+         _mm256_permute2x128_si256::<0x31>(ab0,cd0),_mm256_permute2x128_si256::<0x31>(ab1,cd1)]
+    }
+    #[inline]
+    #[target_feature(enable="avx2")]
+    unsafe fn jpeg_transpose_input(c:&[i32;64])->[__m256i;8] {
+        let p=c.as_ptr();
+        let r0=_mm256_loadu_si256(p.add(0).cast());let r1=_mm256_loadu_si256(p.add(8).cast());
+        let r2=_mm256_loadu_si256(p.add(16).cast());let r3=_mm256_loadu_si256(p.add(24).cast());
+        let r4=_mm256_loadu_si256(p.add(32).cast());let r5=_mm256_loadu_si256(p.add(40).cast());
+        let r6=_mm256_loadu_si256(p.add(48).cast());let r7=_mm256_loadu_si256(p.add(56).cast());
+        let a0=_mm256_unpacklo_epi32(r0,r1);let a1=_mm256_unpackhi_epi32(r0,r1);
+        let a2=_mm256_unpacklo_epi32(r2,r3);let a3=_mm256_unpackhi_epi32(r2,r3);
+        let a4=_mm256_unpacklo_epi32(r4,r5);let a5=_mm256_unpackhi_epi32(r4,r5);
+        let a6=_mm256_unpacklo_epi32(r6,r7);let a7=_mm256_unpackhi_epi32(r6,r7);
+        let b0=_mm256_unpacklo_epi64(a0,a2);let b1=_mm256_unpackhi_epi64(a0,a2);
+        let b2=_mm256_unpacklo_epi64(a1,a3);let b3=_mm256_unpackhi_epi64(a1,a3);
+        let b4=_mm256_unpacklo_epi64(a4,a6);let b5=_mm256_unpackhi_epi64(a4,a6);
+        let b6=_mm256_unpacklo_epi64(a5,a7);let b7=_mm256_unpackhi_epi64(a5,a7);
+        [_mm256_permute2x128_si256::<0x20>(b0,b4),_mm256_permute2x128_si256::<0x20>(b1,b5),
+         _mm256_permute2x128_si256::<0x20>(b2,b6),_mm256_permute2x128_si256::<0x20>(b3,b7),
+         _mm256_permute2x128_si256::<0x31>(b0,b4),_mm256_permute2x128_si256::<0x31>(b1,b5),
+         _mm256_permute2x128_si256::<0x31>(b2,b6),_mm256_permute2x128_si256::<0x31>(b3,b7)]
+    }
+    #[inline]
+    #[target_feature(enable="avx2")]
+    unsafe fn jpeg_low4_f64(a:__m256i)->__m256d {_mm256_cvtepi32_pd(_mm256_castsi256_si128(a))}
+    #[inline]
+    #[target_feature(enable="avx2")]
+    unsafe fn jpeg_high4_f64(a:__m256i)->__m256d {_mm256_cvtepi32_pd(_mm256_extracti128_si256::<1>(a))}
+    #[inline]
+    #[target_feature(enable="avx2")]
+    unsafe fn jpeg_clamp4_f64(a:__m256d)->[u8;4] {
+        let shifted=_mm256_add_pd(a,_mm256_set1_pd(137975824384.0));
+        let scaled=_mm256_mul_pd(shifted,_mm256_set1_pd(1.0/1073741824.0));
+        let clamped=_mm256_max_pd(_mm256_setzero_pd(),_mm256_min_pd(_mm256_set1_pd(255.0),scaled));
+        let lanes:[i32;4]=std::mem::transmute(_mm256_cvttpd_epi32(clamped));
+        lanes.map(|v|v as u8)
+    }
+    #[inline]
+    #[target_feature(enable="avx2")]
+    unsafe fn jpeg_high_rows_zero(c:&[i32;64])->bool {
+        let p=c.as_ptr().add(32);
+        let a=_mm256_loadu_si256(p.cast());let b=_mm256_loadu_si256(p.add(8).cast());
+        let d=_mm256_loadu_si256(p.add(16).cast());let e=_mm256_loadu_si256(p.add(24).cast());
+        _mm256_testz_si256(_mm256_or_si256(_mm256_or_si256(a,b),_mm256_or_si256(d,e)),
+            _mm256_set1_epi32(-1))!=0
+    }
+    #[inline]
+    #[target_feature(enable="avx2,fma")]
+    unsafe fn jpeg_idct_fma(c:&[i32;64])->[u8;64] {
+        let input=jpeg_transpose_input(c);
+        let right=_mm256_or_si256(_mm256_or_si256(input[4],input[5]),_mm256_or_si256(input[6],input[7]));
+        let right_zero=_mm256_testz_si256(right,_mm256_set1_epi32(-1))!=0;
+        let first=if right_zero {
+            jpeg_transform_fma_low4([jpeg_low4_f64(input[0]),jpeg_low4_f64(input[1]),jpeg_low4_f64(input[2]),jpeg_low4_f64(input[3])])
+        } else {
+            jpeg_transform_fma([jpeg_low4_f64(input[0]),jpeg_low4_f64(input[1]),jpeg_low4_f64(input[2]),jpeg_low4_f64(input[3]),
+                jpeg_low4_f64(input[4]),jpeg_low4_f64(input[5]),jpeg_low4_f64(input[6]),jpeg_low4_f64(input[7])])
+        };
+        if jpeg_high_rows_zero(c) {
+            let mut out=[0u8;64];
+            for group in 0..2 {
+                let x=group*4;
+                let low=jpeg_transpose4(_mm256_castpd_si256(first[x]),_mm256_castpd_si256(first[x+1]),
+                    _mm256_castpd_si256(first[x+2]),_mm256_castpd_si256(first[x+3]));
+                let transformed=jpeg_transform_fma_low4([_mm256_castsi256_pd(low[0]),_mm256_castsi256_pd(low[1]),
+                    _mm256_castsi256_pd(low[2]),_mm256_castsi256_pd(low[3])]);
+                for y in 0..8 {
+                    let values=jpeg_clamp4_f64(transformed[y]);
+                    out[y*8+x..y*8+x+4].copy_from_slice(&values);
+                }
+            }
+            return out;
+        }
+        let second=if right_zero {
+            jpeg_transform_fma_low4([jpeg_high4_f64(input[0]),jpeg_high4_f64(input[1]),jpeg_high4_f64(input[2]),jpeg_high4_f64(input[3])])
+        } else {
+            jpeg_transform_fma([jpeg_high4_f64(input[0]),jpeg_high4_f64(input[1]),jpeg_high4_f64(input[2]),jpeg_high4_f64(input[3]),
+                jpeg_high4_f64(input[4]),jpeg_high4_f64(input[5]),jpeg_high4_f64(input[6]),jpeg_high4_f64(input[7])])
+        };
+        let mut out=[0u8;64];
+        for group in 0..2 {
+            let x=group*4;
+            let low=jpeg_transpose4(_mm256_castpd_si256(first[x]),_mm256_castpd_si256(first[x+1]),
+                _mm256_castpd_si256(first[x+2]),_mm256_castpd_si256(first[x+3]));
+            let high=jpeg_transpose4(_mm256_castpd_si256(second[x]),_mm256_castpd_si256(second[x+1]),
+                _mm256_castpd_si256(second[x+2]),_mm256_castpd_si256(second[x+3]));
+            let transformed=jpeg_transform_fma([_mm256_castsi256_pd(low[0]),_mm256_castsi256_pd(low[1]),
+                _mm256_castsi256_pd(low[2]),_mm256_castsi256_pd(low[3]),_mm256_castsi256_pd(high[0]),
+                _mm256_castsi256_pd(high[1]),_mm256_castsi256_pd(high[2]),_mm256_castsi256_pd(high[3])]);
+            for y in 0..8 {
+                let values=jpeg_clamp4_f64(transformed[y]);
+                out[y*8+x..y*8+x+4].copy_from_slice(&values);
+            }
+        }
+        out
+    }
+    #[inline]
+    #[target_feature(enable="avx2")]
+    pub unsafe fn jpeg_idct(c:&[i32;64])->[u8;64] {
+        if std::is_x86_feature_detected!("fma") {return jpeg_idct_fma(c);}
+        let input=jpeg_transpose_input(c);
+        let first=jpeg_transform_f64([jpeg_low4_f64(input[0]),jpeg_low4_f64(input[1]),jpeg_low4_f64(input[2]),jpeg_low4_f64(input[3]),
+            jpeg_low4_f64(input[4]),jpeg_low4_f64(input[5]),jpeg_low4_f64(input[6]),jpeg_low4_f64(input[7])]);
+        let second=jpeg_transform_f64([jpeg_high4_f64(input[0]),jpeg_high4_f64(input[1]),jpeg_high4_f64(input[2]),jpeg_high4_f64(input[3]),
+            jpeg_high4_f64(input[4]),jpeg_high4_f64(input[5]),jpeg_high4_f64(input[6]),jpeg_high4_f64(input[7])]);
+        let mut out=[0u8;64];
+        for group in 0..2 {
+            let x=group*4;
+            let low=jpeg_transpose4(_mm256_castpd_si256(first[x]),_mm256_castpd_si256(first[x+1]),
+                _mm256_castpd_si256(first[x+2]),_mm256_castpd_si256(first[x+3]));
+            let high=jpeg_transpose4(_mm256_castpd_si256(second[x]),_mm256_castpd_si256(second[x+1]),
+                _mm256_castpd_si256(second[x+2]),_mm256_castpd_si256(second[x+3]));
+            let transformed=jpeg_transform_f64([_mm256_castsi256_pd(low[0]),_mm256_castsi256_pd(low[1]),
+                _mm256_castsi256_pd(low[2]),_mm256_castsi256_pd(low[3]),_mm256_castsi256_pd(high[0]),
+                _mm256_castsi256_pd(high[1]),_mm256_castsi256_pd(high[2]),_mm256_castsi256_pd(high[3])]);
+            for y in 0..8 {
+                let values=jpeg_clamp4_f64(transformed[y]);
+                out[y*8+x..y*8+x+4].copy_from_slice(&values);
+            }
+        }
+        out
+    }
     #[cfg_attr(target_arch="x86",target_feature(enable="sse2"))]
     #[cfg_attr(target_arch="x86_64",inline(always))]
     pub unsafe fn adler16(a:[u8;16])->(u32,u32) {
@@ -454,6 +651,27 @@ mod sse2 {
         out
     }
     #[inline]
+    #[target_feature(enable="ssse3")]
+    pub unsafe fn interleave_rgb64(red:&[u8;64],green:&[u8;64],blue:&[u8;64])->[u8;192] {
+        let r0:__m128i=std::mem::transmute([0u8,128,128,1,128,128,2,128,128,3,128,128,4,128,128,5]);
+        let g0:__m128i=std::mem::transmute([128u8,0,128,128,1,128,128,2,128,128,3,128,128,4,128,128]);
+        let b0:__m128i=std::mem::transmute([128u8,128,0,128,128,1,128,128,2,128,128,3,128,128,4,128]);
+        let r1:__m128i=std::mem::transmute([128u8,128,6,128,128,7,128,128,128,128,128,128,128,128,128,128]);
+        let g1:__m128i=std::mem::transmute([5u8,128,128,6,128,128,7,128,128,128,128,128,128,128,128,128]);
+        let b1:__m128i=std::mem::transmute([128u8,5,128,128,6,128,128,7,128,128,128,128,128,128,128,128]);
+        let mut out=[0u8;192];
+        for row in 0..8 {
+            let r=_mm_loadl_epi64(red.as_ptr().add(row*8).cast());
+            let g=_mm_loadl_epi64(green.as_ptr().add(row*8).cast());
+            let b=_mm_loadl_epi64(blue.as_ptr().add(row*8).cast());
+            let first=_mm_or_si128(_mm_or_si128(_mm_shuffle_epi8(r,r0),_mm_shuffle_epi8(g,g0)),_mm_shuffle_epi8(b,b0));
+            let second=_mm_or_si128(_mm_or_si128(_mm_shuffle_epi8(r,r1),_mm_shuffle_epi8(g,g1)),_mm_shuffle_epi8(b,b1));
+            let target=out.as_mut_ptr().add(row*24);
+            _mm_storeu_si128(target.cast(),first);_mm_storel_epi64(target.add(16).cast(),second);
+        }
+        out
+    }
+    #[inline]
     #[target_feature(enable="sse2")]
     pub unsafe fn premultiply4(a:[u8;16])->[u8;16] {
         let zero=_mm_setzero_si128();
@@ -472,6 +690,12 @@ mod sse2 {
         std::mem::transmute(_mm_or_si128(_mm_andnot_si128(mask,colors),_mm_and_si128(mask,input)))
     }
 
+}
+#[inline(always)]
+pub fn jpeg_idct(c:&[i32;64])->Option<[u8;64]> {
+    #[cfg(any(target_arch="x86",target_arch="x86_64"))]
+    if avx2_available() {return Some(unsafe{sse2::jpeg_idct(c)});}
+    None
 }
 macro_rules! dispatch {
     ($op:ident, $($arg:ident),+) => {
@@ -650,6 +874,13 @@ pub fn compact_rgb64(a:[u8;256])->[u8;192] {
     #[cfg(any(target_arch="x86",target_arch="x86_64"))]
     if available() && std::is_x86_feature_detected!("ssse3"){return unsafe{sse2::compact_rgb64(a)};}
     std::array::from_fn(|j|a[j/3*4+j%3])
+}
+
+#[inline(always)]
+pub fn interleave_rgb64(red:&[u8;64],green:&[u8;64],blue:&[u8;64])->[u8;192] {
+    #[cfg(any(target_arch="x86",target_arch="x86_64"))]
+    if available() && std::is_x86_feature_detected!("ssse3") {return unsafe{sse2::interleave_rgb64(red,green,blue)};}
+    std::array::from_fn(|j|match j%3 {0=>red[j/3],1=>green[j/3],_=>blue[j/3]})
 }
 
 #[inline(always)]

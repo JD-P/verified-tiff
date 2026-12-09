@@ -294,7 +294,11 @@ impl Handle{
             let blocks=product(columns.checked_add(3).ok_or((LIMIT,"JPEG scratch extent"))?,lines.checked_add(3).ok_or((LIMIT,"JPEG scratch extent"))?)?;
             let samples=product(product(blocks,m.ch)?,64)?;
             let scratch=samples.checked_add(n).ok_or((LIMIT,"JPEG scratch estimate"))?.min(self.limits.max_output);
-            Ok((Buf::zeros(n,self.limits.max_output,&self.source.mem)?,Buf::zeros(scratch,self.limits.max_output,&self.source.mem)?))
+            // The decoder overwrites the image and its private workspace, but
+            // they must still be initialized before they can be exposed as
+            // Rust slices. `alloc_zeroed` preserves that invariant without a
+            // separate userspace memset over these large JPEG buffers.
+            Ok((Buf::zeroed_bytes(n,self.limits.max_output,&self.source.mem)?,Buf::zeroed_bytes(scratch,self.limits.max_output,&self.source.mem)?))
         })();
         let Ok((mut pixels,mut scratch))=buffers else{return Ok(None);};
         match verified_tiff::decode_jpeg_into(source,0,&self.limits,&mut pixels,&mut scratch,budget){

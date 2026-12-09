@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-09",
+  "scope": "Exact JPEG IDCT, packed RGB, and private allocation follow-up against image 0.25.10 with tiff 0.11.3",
+  "performance": {
+    "method": "seven shuffled serial rounds of at least 250 ms on logical CPU 4",
+    "host": "AMD EPYC 9V74 80-Core Processor",
+    "prior_library_sha256": "f49eddbed88a6fc813ecee194dd571a6bf63fcf17e57465a097f5e8480911c86",
+    "final_library_sha256": "c5be1e91fc5923b364a0e1d1f6797a5e5afb08490093db98edb9689e5022a34f",
+    "image_consumer_sha256": "dfae859f22f6aeb5bbc136dfc8e06a44c1efc2eed06f9e2b2c2c01f88ac90da8",
+    "prior_over_image_geometric_mean": {
+      "all_12": 0.871421491,
+      "jpeg_2": 1.566824680
+    },
+    "final_over_image_geometric_mean": {
+      "all_12": 0.864712531,
+      "jpeg_2": 1.290168637
+    },
+    "final_over_prior_jpeg_geometric_mean": 0.823428845,
+    "jpeg_median_ms": {
+      "smooth": {"prior": 3.061346, "final": 2.587702, "image": 2.009698},
+      "texture": {"prior": 39.341559, "final": 31.557450, "image": 24.411378}
+    },
+    "output_check": "all final outputs equal the prior library byte for byte; smooth JPEG equals image-rs; textured JPEG retains 82,054 differing bytes with maximum absolute difference one",
+    "receipt": {
+      "path": "jpeg-simd-direct.json",
+      "sha256": "545878478e33166459c5dda0910df017fa25753308015d704d126b9ae2934765"
+    }
+  },
+  "verification": {
+    "verified_obligations": 2746,
+    "errors": 0,
+    "resource_limit": 100,
+    "summary": {
+      "path": "jpeg-simd-verification-summary.json",
+      "sha256": "3831df382df020bf636da8c6c7cb456aec7df3b52902b7114d2979ccf2230022"
+    },
+    "proof_log_sha256": "a0f97b35accaacc1c67a29e95131ec7eef8e981bf8317bc2196aeb31f4688828"
+  },
+  "trusted_boundary": {
+    "simd": "33 fixed-size numerical contracts and CPU dispatch",
+    "new_contracts": [
+      "jpeg_idct: optional exact two-pass fixed-point matrix and clipping for 64 bounded coefficients",
+      "interleave_rgb64: exact planar-to-packed projection of three 64-byte blocks"
+    ],
+    "fallback": "jpeg_idct returns None without AVX2 or under force-scalar; the verified scalar IDCT then runs",
+    "exactness_argument": "all admitted binary64-carried integer products and partial sums are below 2^52"
+  },
+  "runtime_validation": [
+    {"name": "ordinary C compatibility and hardening matrix", "result": "pass", "log_sha256": "56b8fbefc4f4c3e113303d0d913d866e843c5b568966fa3fa7d4ceb40c4cad9f"},
+    {"name": "GCC ASan and UBSan C matrix", "result": "pass", "log_sha256": "82b3f5469b4ec9b55feb8917acccf83ac83828f490ab509ecb415a61eef697b7"},
+    {"name": "independent libjpeg matrices", "result": "384 main, 120 edge, and 46 legacy cases passed", "log_sha256": "13dc519c27e0d297db118c34ee6762e6cc9f9b8db5f5ba6ade25e9f8f4964646"},
+    {"name": "JPEG Rust API", "result": "five normal and five forced-scalar tests passed", "normal_log_sha256": "91af0481c480057ce1269654774e63791bc6d15d2f0b400db1573bec71cab2c9", "scalar_log_sha256": "739153f2f0bbea97cc3aa0ed97e0e86556037907f2d1614cfe98931d3e32e99e"},
+    {"name": "trusted SIMD implementation", "result": "14 normal and 14 forced-scalar tests passed", "normal_log_sha256": "18aa40b63df3913337db3a0b68ce66a4dcce15ac3579453983dbc9b0dfc8e762", "scalar_log_sha256": "062be06a73ba626c0c48925e96074eb86118dad6c100c7042aee055043114d5b"}
+  ],
+  "preserved_invariants": [
+    "exact coefficient bounds and pixel bytes",
+    "restart sequence and entropy ending validation",
+    "conservative work budgets and tracked allocation limits",
+    "private decode before caller publication",
+    "portable verified scalar IDCT fallback"
+  ]
+}

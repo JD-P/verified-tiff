@@ -2,7 +2,7 @@
 // The contract specifies this integer transform; it is not a proof of real cosine.
 use super::*;
 verus! {
-pub(super) open spec fn basis(k:int) -> int {seq![11585int,16069,15137,13623,11585,9102,6270,3196,11585,13623,6270,-3196,-11585,-16069,-15137,-9102,11585,9102,-6270,-16069,-11585,3196,15137,13623,11585,3196,-15137,-9102,11585,13623,-6270,-16069,11585,-3196,-15137,9102,11585,-13623,-6270,16069,11585,-9102,-6270,16069,-11585,-3196,15137,-13623,11585,-13623,6270,3196,-11585,16069,-15137,9102,11585,-16069,15137,-13623,11585,-9102,6270,-3196][k]}
+pub(super) open spec fn basis(k:int) -> int {verified_tiff_simd::jpeg_basis(k)}
 pub(super) open spec fn row(c:Seq<i64>,v:int,x:int,n:nat) -> int decreases n {
     if n==0 {0} else {row(c,v,x,(n-1) as nat)+c[v*8+n-1] as int*basis(x*8+n-1)}
 }
@@ -106,7 +106,7 @@ pub(super) fn idct_dc(c:i32) -> (out:[u8;64])
     assert forall|k:int|0<=k<64 implies value==#[trigger] sample(input,k) by {dc_col(input,k/8,k%8,8);}
     [value;64]
 }
-pub(super) fn idct(c:[i32;64]) -> (out:[u8;64])
+pub(super) fn idct(c:&[i32;64]) -> (out:[u8;64])
     requires forall|k:int| 0<=k<64 ==> -524288<=#[trigger] c@[k]<=524288,
     ensures forall|k:int| 0<=k<64 ==> out@[k]==sample(Seq::new(64,|i:int|c@[i] as i64),k),
 {
@@ -176,5 +176,43 @@ pub(super) fn idct(c:[i32;64]) -> (out:[u8;64])
         x=x+1;
     }
     out
+}
+
+proof fn simd_row(c:Seq<i64>,v:int,x:int,n:nat)
+    requires c.len()==64,0<=v<8,0<=x<8,n<=8,
+    ensures row(c,v,x,n)==verified_tiff_simd::jpeg_row(c,v,x,n),
+    decreases n,
+{
+    if n>0 {simd_row(c,v,x,(n-1) as nat);}
+}
+proof fn simd_col(c:Seq<i64>,y:int,x:int,n:nat)
+    requires c.len()==64,0<=y<8,0<=x<8,n<=8,
+    ensures col(c,y,x,n)==verified_tiff_simd::jpeg_col(c,y,x,n),
+    decreases n,
+{
+    if n>0 {
+        simd_col(c,y,x,(n-1) as nat);
+        simd_row(c,n as int-1,x,8);
+    }
+}
+
+/// Use the exact AVX2 transform when available. The original verified scalar
+/// implementation is the fallback, so non-AVX2 targets add no trusted
+/// numerical execution to JPEG decoding.
+#[inline(never)]
+pub(super) fn idct_accelerated(c:&[i32;64]) -> (out:[u8;64])
+    requires forall|k:int|0<=k<64 ==> -524288<=#[trigger] c@[k]<=524288,
+    ensures forall|k:int|0<=k<64 ==> out@[k]==sample(Seq::new(64,|i:int|c@[i] as i64),k),
+{
+    if let Some(out)=verified_tiff_simd::jpeg_idct(c) {
+        let ghost input=Seq::new(64,|i:int|c@[i] as i64);
+        assert(input.len()==64);
+        assert forall|k:int|0<=k<64 implies out@[k]==#[trigger] sample(input,k) by {
+            simd_col(input,k/8,k%8,8);
+        }
+        out
+    } else {
+        idct(c)
+    }
 }
 }

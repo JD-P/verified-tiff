@@ -306,6 +306,9 @@ fn write_rgb_mcu(v:&[usize;32],mcu:usize,pixels:usize,red:&[u8;64],green:&[u8;64
     assert(w as int*3<=pixels) by(nonlinear_arith)
         requires pixels==w as int*h*3,w>0,h>0;
     let stride=w*3;
+    let packed=verified_tiff_simd::interleave_rgb64(red,green,blue);
+    assert forall|j:int,c:int|0<=j<64 && 0<=c<3 implies
+        #[trigger] packed@[3*j+c]==if c==0{red@[j]}else if c==1{green@[j]}else{blue@[j]} by {};
     assert(pixels as int==h as int*stride) by(nonlinear_arith)
         requires pixels as int==w as int*h as int*3,stride as int==w as int*3;
     let mut row=0usize;
@@ -317,6 +320,8 @@ fn write_rgb_mcu(v:&[usize;32],mcu:usize,pixels:usize,red:&[u8;64],green:&[u8;64
             stride as int==w as int*3,pixels as int==h as int*stride,pixels==v@[12] as int*v@[13]*3,
             pixels<=output.len(),output.len()==old(output).len(),
             3*(mcu as int)+3<=blocks.len(),
+            forall|j:int,c:int|0<=j<64 && 0<=c<3 ==> #[trigger] packed@[3*j+c]
+                ==if c==0{red@[j]}else if c==1{green@[j]}else{blue@[j]},
             forall|j:int|0<=j<64 ==> #[trigger] red@[j]==crate::jpeg_transform::sample(blocks[3*mcu as int],j)
                 && green@[j]==crate::jpeg_transform::sample(blocks[3*mcu as int+1],j)
                 && blue@[j]==crate::jpeg_transform::sample(blocks[3*mcu as int+2],j),
@@ -333,11 +338,13 @@ fn write_rgb_mcu(v:&[usize;32],mcu:usize,pixels:usize,red:&[u8;64],green:&[u8;64
             requires start as int==(y as int+row)*stride+x as int*3,stride as int==w as int*3,
                 x as int==(mcu as int%(across as int))*8,y as int==(mcu as int/(across as int))*8,across==w/8;
         let local=row*8;
+        let packed_start=local*3;
+        let (_,packed_tail)=packed.split_at(packed_start);let (span,_)=packed_tail.split_at(24);
         let reds:&[u8]=red;let greens:&[u8]=green;let blues:&[u8]=blue;
         let (_,r)=reds.split_at(local);let (_,g)=greens.split_at(local);let (_,b)=blues.split_at(local);
         let ghost before=output@;
         let (_,target)=output.split_at_mut(start);
-        crate::jpeg::interleave_rgb8(r,g,b,target);
+        target[..24].copy_from_slice(span);
         assert forall|q:int|0<=q<pixels && jl::rgb_mcu(w as int,q)==mcu && jl::rgb_row(w as int,q)<row+1
             implies #[trigger] output@[q]==rgb_pixel(v@,blocks,q) by {
             jl::rgb_span_matches(v@,mcu as int,row as int,q);
@@ -353,8 +360,23 @@ fn write_rgb_mcu(v:&[usize;32],mcu:usize,pixels:usize,red:&[u8;64],green:&[u8;64
                 let src=jl::index(v@,q/3%(w as int),q/3/(w as int),ch);
                 assert(src==block*64+sample);
                 vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(src,64,block,sample);
+                assert(packed_start as int+offset==3*sample+ch) by(nonlinear_arith)
+                    requires packed_start as int==3*local,offset==3*col+ch,sample==local as int+col;
+                assert(span@[offset]==packed@[3*sample+ch]);
                 assert(r@[col]==red@[sample] && g@[col]==green@[sample] && b@[col]==blue@[sample]);
-                if ch==0 {} else if ch==1 {} else {assert(ch==2);}
+                if ch==0 {
+                    assert(packed@[3*sample+ch]==red@[sample]);
+                    assert(span@[offset]==r@[col]);
+                    assert(block==3*mcu as int);
+                } else if ch==1 {
+                    assert(packed@[3*sample+ch]==green@[sample]);
+                    assert(span@[offset]==g@[col]);
+                    assert(block==3*mcu as int+1);
+                } else {
+                    assert(ch==2);assert(packed@[3*sample+ch]==blue@[sample]);
+                    assert(span@[offset]==b@[col]);
+                    assert(block==3*mcu as int+2);
+                }
             } else {
                 assert(output@[q]==before[q]);
             }

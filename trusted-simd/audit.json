@@ -1,7 +1,9 @@
 {
-  "authorization": "User explicitly requested trusted SSE2 operations and scalar fallback on 2026-10-15.",
+  "authorization": "User explicitly requested trusted SSE2 operations and scalar fallback on 2026-10-15, then requested the exact JPEG performance work with a non-SIMD fallback on 2026-12-09.",
   "primitives": [
     "available",
+    "jpeg_idct",
+    "interleave_rgb64",
     "add",
     "sub",
     "mul_shift16",
@@ -35,7 +37,7 @@
     "adler64"
   ],
   "files": {
-    "trusted-simd/src/lib.rs": "b84624c35f833574d658c153ef5aeae5268814266d2963a32fe4bd2aab5c893a",
-    "trusted-simd/src/cpu.rs": "e84d1b68a6fa4b7ec191bbb54cf80f25c7151ecd50df15ccebd2f0a1eaf29e91"
+    "trusted-simd/src/lib.rs": "0e4759a95ba5c7ffc51d1903e1f04acc4efd25c790f0dc4dc0522f4f0a2cb711",
+    "trusted-simd/src/cpu.rs": "c5525b23e241a6114ed0052709907c11e4ce96396d024113c0cb7fbe78df0369"
   }
 }

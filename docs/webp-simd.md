@@ -1,10 +1,16 @@
-# WebP SSE2 integer kernels
+# Audited SIMD numerical kernels
 
 The current [WebP parity pass](webp-parity.md) uses fixed-size VP8/VP8L
 numerical kernels, paired 32-pixel color conversion, direct packed RGB output,
 and sixteen-position filtering. Eight U positions and eight V positions share
 one batch. Decoder bounds, coordinates, filtering order, entropy decisions,
 work charges, and suffix frames remain in the verified core.
+
+The JPEG follow-up adds an exact AVX2/FMA inverse transform and an SSSE3 RGB
+interleave. The verified JPEG decoder still owns coefficient bounds, CPU
+fallback selection, entropy acceptance, restart/ending checks, work charging,
+buffer framing and publication. The SIMD transform must return the same byte
+as the original verified fixed-point matrix, not merely a close JPEG sample.
 
 The user explicitly authorized a trusted SSE2 interface on 2026-10-15.
 SSE2 is baseline on x86-64; 32-bit x86 checks it at runtime. Optional SSSE3
@@ -23,11 +29,13 @@ keep native dispatch. That earlier hardware run used the sources recorded in its
 
 ## Trusted operations
 
-`trusted-simd/src/lib.rs` declares 30 fixed-size integer operation contracts
+`trusted-simd/src/lib.rs` declares 33 fixed-size numerical operation contracts
 and an availability query. Their bodies, including architecture detection and
 the unsafe intrinsics in `cpu.rs`, are **trusted, not proved**. All operands
-and results are fixed arrays passed by value. No caller pointers, slices,
-lengths, allocation, entropy parsing, or codec dispatch enter this boundary.
+and results have fixed array extents; JPEG passes references to fixed 64-value
+arrays to avoid copying them. No arbitrary caller pointers, variable buffer
+lengths, allocation, entropy parsing, or codec acceptance decision enters this
+boundary.
 
 | Operation | Assumed lane semantics |
 | --- | --- |
@@ -53,7 +61,9 @@ lengths, allocation, entropy parsing, or codec dispatch enter this boundary.
 | `add_quads16` | Add one bounded DC adjustment to each group of four pixels and clip. |
 | `prefix_bytes16` | Wrapped inclusive byte prefix sum with an initial seed. |
 | `edge16` | Sixteen independent VP8 edge filters, each with eight taps, for limit < 255. |
-| `adler16` | Exact sum and descending-weighted sum of sixteen byte values, bounded by 4,080 and 34,680. |
+| `adler16`, `adler64` | Exact sum and descending-weighted sum of sixteen or sixty-four byte values. |
+| `jpeg_idct` | Optional exact two-pass 8 × 8 fixed-point JPEG matrix and final clipping for coefficients bounded to ±524,288. `None` selects the verified scalar implementation. |
+| `interleave_rgb64` | Exact planar-to-packed projection of three 64-byte JPEG blocks. |
 
 The later LERC/fax pass adds `adler16`: unsigned absolute byte sums and widened
 16-bit multiply-adds compute two small integer sums. The verified Deflate code
@@ -69,6 +79,17 @@ behavior for malformed coefficients. `mul_shift8` widens bytes, shifts them
 by eight, and uses unsigned high-half multiplication. The final pack shifts
 i32 lanes, saturates to signed i16, then saturates to u8. Integer operations
 do not depend on the floating-point rounding environment.
+
+The AVX2 JPEG implementation uses binary64 lanes as an exact integer carrier.
+Each input integer, product and partial sum is exactly representable: one pass
+is bounded by 45,386,039,296 in magnitude and the two-pass result by
+3,928,933,263,736,832, below 2^52. Multiplication and FMA therefore perform no
+rounding for admitted coefficients. The final division is an exact
+power-of-two scale followed by the original truncation and clipping rule. Rows
+or columns whose upper four coefficients are all zero use the algebraically
+identical short form. AVX2 without FMA uses the same exact matrix; CPUs without
+AVX2 and forced-scalar builds return `None`, so the verified scalar transform
+runs.
 
 Registers are constructed through same-size value transmutations or four-byte
 register moves. No SIMD memory access extends beyond a caller's logical
@@ -99,7 +120,10 @@ coefficient blocks against the frozen prior scalar transform, 200,000 lossless
 pixel groups against the frozen scalar predictor/color implementation, all
 signed-byte product and modular-addition pairs, the independent
 libwebp primitive oracle, and complete VP8/VP8L/TIFF matrices. Both automatic
-SSE2 dispatch and forced-scalar builds are exercised.
+SSE2 dispatch and forced-scalar builds are exercised. JPEG additionally checks
+every single-coefficient position at boundary values, structured maximum-sign
+patterns and 10,000 deterministic full-range blocks against an independent
+i128 matrix; packed RGB is checked over 100,000 deterministic block triples.
 
 The compatibility adapter remains outside the end-to-end formal claim.
 ASan/UBSan cover the C shim/consumers, not Rust intrinsics or Rust core code;

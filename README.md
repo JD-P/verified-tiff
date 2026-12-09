@@ -15,6 +15,11 @@ including JPEG. Work budgets, allocation limits, strict completing-read endings
 and scalar fallbacks remain. [Current measurements and proof](docs/run-optimization.md#december-2026-parity-follow-up) ·
 [Remaining performance gaps](docs/remaining-performance.md)
 
+Against the Rust `image` crate's TIFF decoder, the current 12-workload native
+buffer comparison takes 0.865× image-rs time overall. JPEG remains slower but
+has fallen from 1.567× to 1.290× through an exact AVX2 IDCT and packed RGB
+path. [image-rs comparison and proof boundary](docs/image-rs-performance.md)
+
 In the preceding WebP pass, eighteen targeted public reads took a geometric
 mean of 0.764× C time, a 3.90× speedup over its baseline. Across 95 decode
 workloads, that pass reduced the ratio from 1.70× to 1.25×.

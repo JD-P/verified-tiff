@@ -92,7 +92,7 @@ impl Buf<u8> {
         if n>cap{return Err((LIMIT,"buffer byte limit"));}
         let mut b=Self::new(n,mem)?;b.v.resize(n,0);Ok(b)
     }
-    /// WebP scratch can remain lazily zeroed until the decoder touches it.
+    /// Private codec storage can remain lazily zeroed until the decoder touches it.
     pub fn zeroed_bytes(n:usize,cap:usize,mem:&Mem)->R<Self> {
         use std::alloc::{alloc_zeroed,Layout};
         if n>cap{return Err((LIMIT,"buffer byte limit"));}

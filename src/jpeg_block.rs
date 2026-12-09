@@ -242,7 +242,7 @@ pub(super) fn samples(s:&[u8],bits:Bits,qt:usize,dc:Huff,ac:Huff,pred:i64,dc_tab
         b.advance(s,Ghost(qt),quant,dc,ac,dc_table,ac_table,fast,ranges)?;left=left-1;
     }
     reveal_with_fuel(finish,1);
-    let values=if b.k!=1 {crate::jpeg_transform::idct(b.coef)} else {
+    let values=if b.k!=1 {crate::jpeg_transform::idct_accelerated(&b.coef)} else {
         let values=crate::jpeg_transform::idct_dc(b.coef[0]);
         assert(b.model().coef =~= Seq::new(64,|i:int|if i==0 {b.coef@[0] as i64}else{0i64}));
         values

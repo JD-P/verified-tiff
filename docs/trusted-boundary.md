@@ -29,7 +29,7 @@ event completeness, callbacks and whole-pipeline composition remain unproved.
 
 The [WebP parity pass](webp-parity.md) expands the fixed-size numerical boundary, including optional guarded SSSE3/AVX2 kernels, while retaining the same core acceptance, work and buffer contracts. Zeroed adapter allocations establish the explicit precondition of the verified zero-initialized YUV entry point; that adapter composition and allocator remain residual trust.
 
-The [WebP SSE2 boundary](webp-simd.md) now has 30 fixed-size integer lane contracts and CPU feature dispatch. Their intrinsic bodies and dispatch are trusted, not proved. Decoder composition and buffer/work contracts remain verified. This supersedes earlier no-new-trust descriptions for these WebP kernels; see the exact operations, fallback and audit.
+The [SIMD boundary](webp-simd.md) now has 33 fixed-size numerical contracts and CPU feature dispatch. Their intrinsic bodies and dispatch are trusted, not proved. Decoder composition and buffer/work contracts remain verified. The JPEG additions preserve the exact verified fixed-point transform and packed-byte layout; see the operation bounds, portable fallbacks and audit.
 
 
 The proof relies on the pinned Verus implementation and encoding, bundled Z3,
@@ -50,7 +50,7 @@ the SSE2 float32 batch has a portable fallback. See
 correspondence and required execution environment. The full-crate verifier run
 omits `--no-cheating`, which also rejects imported assumptions. A source audit
 rejects proof bypasses in decoder code and pins both the FP and SIMD boundary
-sources. The SIMD dependency has 30 integer operation contracts and CPU
+sources. The SIMD dependency has 33 fixed-size numerical operation contracts and CPU
 dispatch, as described above.
 Source audit and verification are complementary; neither proves the trusted
 bodies or the hardware assumptions.
