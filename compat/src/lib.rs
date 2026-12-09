@@ -87,7 +87,7 @@ pub struct ImageGeometry {
 }
 struct Handle{
     source:Source,header:container::Header,data:Buf<u8>,meta:Meta,page:u32,limits:Limits,
-    work:usize,chain_steps:usize,stream:Option<stream::Cached>,cache:Option<(usize,Buf<u8>)>,lerc_workspace:Option<lerc::Workspace>,lerc_buffers:Option<lerc::Buffers>,rendered:Option<Buf<u8>>,jpeg_rgb:bool,logluv16:bool,chop:bool,converted:Buf<metadata::Converted>,directory_kind:u32,writing:bool,
+    work:usize,chain_steps:usize,stream:Option<stream::Cached>,cache:Option<(usize,Buf<u8>)>,lerc_workspace:Option<lerc::Workspace>,lerc_buffers:Option<lerc::Buffers>,zstd_scratch:Option<Buf<u8>>,rendered:Option<Buf<u8>>,jpeg_rgb:bool,logluv16:bool,chop:bool,converted:Buf<metadata::Converted>,directory_kind:u32,writing:bool,
 }
 impl Handle{
     fn open(mut source:Source,output:usize,work:usize,flags:u32)->R<Self>{
@@ -98,7 +98,7 @@ impl Handle{
         let chop=flags&1!=0;
         let (data,meta)=if writing||flags&2!=0{empty_metadata(&source.mem,header)?}else{metadata(&mut source,header,header.first_ifd,&limits,chop)?};
         let converted=Buf::new(0,&source.mem)?;
-        Ok(Self{writing,converted,directory_kind:0,source,header,data,meta,page:0,limits,work,chain_steps:0,stream:None,cache:None,lerc_workspace:None,lerc_buffers:None,rendered:None,jpeg_rgb:false,logluv16:false,chop})
+        Ok(Self{writing,converted,directory_kind:0,source,header,data,meta,page:0,limits,work,chain_steps:0,stream:None,cache:None,lerc_workspace:None,lerc_buffers:None,zstd_scratch:None,rendered:None,jpeg_rgb:false,logluv16:false,chop})
     }
     fn set_offset(&mut self,off:u64,page:u32)->R<()>{
         self.lerc_workspace=None;self.lerc_buffers=None;

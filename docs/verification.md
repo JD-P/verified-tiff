@@ -1,5 +1,71 @@
 # Proof ledger
 
+## image-rs Deflate and JPEG follow-up
+
+The final whole-crate run verifies **2,742 obligations with zero errors** at
+resource limit 100. All 146 recorded core source hashes and both reviewed
+trusted-boundary manifests match the run.
+
+The output-backed Deflate cursor proves that stored spans and overlapping
+matches produce exactly the bytes and fuel consumption of the original
+one-byte transition model. It checks the exact output length, zlib ending and
+Adler-32 before private bytes can be published. Complete-segment admission is
+limited to 256 KiB, tracked allocation headroom is reserved first, and the
+adapter charges the original conservative streaming allowance before input
+I/O. Partial reads and ineligible layouts retain the ring-backed decoder.
+
+JPEG's reused eight-bit lookahead and canonical long-code intervals refine the
+same bitwise Huffman model, including byte stuffing and short physical tails.
+The aligned RGB path proves that every captured MCU channel is written to its
+specified packed coordinate. Caller output remains unchanged until the scan's
+restart sequence, entropy ending, work allowance and dimensions have passed.
+Other JPEG layouts retain the general block scratch and renderer.
+
+The SIMD trust boundary now contains 31 fixed-size integer operations. The new
+64-byte Adler operation has an exact byte-sum and weighted-sum contract, a
+runtime SSE2 guard and a scalar fallback. Its intrinsic body is reviewed and
+trusted rather than verified. No unsafe core code, assumption, external proof
+body or codec dependency was added.
+
+The final runtime matrix includes the ordinary C suite, GCC ASan/UBSan, 816
+independent Deflate cases, 384 main and 120 edge JPEG cases checked with
+libjpeg, 46 legacy JPEG cases, the 31-image original corpus and forced-scalar
+tests. Eight selected semantic mutations corrupt the long JPEG symbol, packed
+RGB placement, Deflate history or checksum and related existing paths. All
+eight are rejected. The complete 151-case mutation population remains a
+nightly or manual job under project policy.
+
+[Validation receipt](evidence/image-rs-performance/optimized-validation.json) ·
+[Whole-crate proof and hashes](evidence/image-rs-performance/optimized-verification-summary.json) ·
+[Paired performance samples](evidence/image-rs-performance/optimized-direct.json) ·
+[Selected semantic gates](evidence/image-rs-performance/optimized-mutations.log) ·
+[Performance analysis](image-rs-performance.md#optimized-result)
+
+## December 2026 performance follow-up
+
+The preceding whole-crate run verified **2,641 obligations with zero errors** at
+the pinned resource limit. The proof receipt covers the private JPEG
+decode-and-IDCT result, LZW phrase-length query, single-pass Predictor 3
+accumulation/scatter and private VP8 arithmetic-reader update. All 146 recorded
+core files and both reviewed trusted-boundary manifests still match the run.
+No new trusted operation, `unsafe` core code, assumption or external proof body
+was added.
+
+The new contracts retain exact JPEG samples and cursor state; exact LZW phrase
+lengths, dictionary validity and suffix frames; Predictor 3 row/channel
+recurrences and destination coordinates; and VP8 coefficient/context state.
+Complete LZW output remains private until its exact ending has been checked.
+Nine kernel mutations plus a private-JPEG-sample mutation fail semantically.
+The full mutation population is intentionally left to nightly/manual CI under
+the current project policy.
+
+Zstandard buffer reuse, LZW cache admission and the large-image Lab table are
+ordinary adapter decisions. They remain outside the core theorem and retain
+tracked allocation limits, conservative work budgets and failure-atomic caller
+publication. The complete ordinary and GCC ASan/UBSan C matrices passed after
+the final dispatch change. [Follow-up receipt](evidence/performance-followup/summary.json) ·
+[Mechanisms and measurements](run-optimization.md#december-2026-parity-follow-up)
+
 ## LERC and fax parity
 
 The current whole-crate run verifies **2,598 obligations with zero errors at

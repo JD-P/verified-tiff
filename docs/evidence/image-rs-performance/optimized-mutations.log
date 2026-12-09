@@ -1,0 +1,8 @@
+Run optimization gate: rejected broken jpeg-prefix-symbol
+Run optimization gate: rejected broken jpeg-amplitude-stuffing
+Run optimization gate: rejected broken jpeg-captured-reject
+Run optimization gate: rejected broken jpeg-prefix-cursor
+Run optimization gate: rejected broken jpeg-long-symbol
+Run optimization gate: rejected broken jpeg-packed-rgb
+Run optimization gate: rejected broken deflate-output-history
+Run optimization gate: rejected broken deflate-output-checksum

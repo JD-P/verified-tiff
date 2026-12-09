@@ -107,6 +107,9 @@ proof fn entropy()
     let s=bytes();let z=Seq::new(64,|i:int| 0i64);let dc=hf::Huff {base:223};let ac=hf::Huff {base:241};
     let x=cursor();let y=bits::Bits {at:269,byte:63,left:7,..x};let end=bits::Bits {left:6,..y};
     reveal(hf::symbol);reveal(bits::one);reveal(bits::field);reveal(b::step);
+    reveal_with_fuel(bits::refilled,3);
+    assert(s[268]==63 && s[269]==255 && s[270]==217);
+    assert(bits::refilled(s,x,4)==bits::Bits {left:8,..y});
     assert(bits::one(s,x)==Some((0usize,y)));
     assert(hf::symbol(s,x,223,1,0,0,0)==Some((0u8,y)));
     assert(bits::one(s,y)==Some((0usize,end)));

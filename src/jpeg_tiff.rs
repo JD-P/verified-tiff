@@ -148,8 +148,12 @@ pub(super) open spec fn segment_pixel(s:Seq<u8>,f:jf::Format,p:seg::Model,k:int)
 spec fn per_segment_bound(l:Limits) -> int {2*(l.max_input as int)+1+3138*(l.max_output as int)}
 pub(super) open spec fn capture_samples(s:Seq<u8>,f:jf::Format,base:Seq<usize>,k:int,buf:Seq<u8>)->bool{
     let p=seg::plan(s,f,base,k).unwrap();
-    let blocks=js::finish(s,p.v,js::initial(p.bits),js::total(p.v) as nat,f.compression==6).unwrap().blocks;
-    buf.len()>=64*js::total(p.v) && forall|q:int|0<=q<64*js::total(p.v) ==> buf[q]==crate::jpeg_transform::sample(blocks[q/64],q%64)
+    if j::capture_rgb(p.v,f.photo==6) {
+        buf.len()>=j::pixel_count(p.v) && forall|q:int|0<=q<j::pixel_count(p.v) ==> buf[q]==segment_pixel(s,f,p,q)
+    } else {
+        let blocks=js::finish(s,p.v,js::initial(p.bits),js::total(p.v) as nat,f.compression==6).unwrap().blocks;
+        buf.len()>=64*js::total(p.v) && forall|q:int|0<=q<64*js::total(p.v) ==> buf[q]==crate::jpeg_transform::sample(blocks[q/64],q%64)
+    }
 }
 fn inspect_segment_into(s:&[u8],f:jf::Format,base:[usize;32],k:usize,l:&Limits,budget:&mut Budget,samples:&mut[u8],capture:bool) -> (r:Result<(usize,usize,bool),Error>)
     requires f.valid(),k<f.segments,seg::base_ready(s@,f,base@),s.len()<=l.max_input,
@@ -184,7 +188,14 @@ fn inspect_segment_into(s:&[u8],f:jf::Format,base:[usize;32],k:usize,l:&Limits,b
             assert(capture);
             assert(p.model()==seg::plan(s@,f,base@,k as int).unwrap());
             assert(image.count==js::total(p.v@));
-            assert forall|q:int|0<=q<64*js::total(p.v@) implies samples@[q]==crate::jpeg_transform::sample(image.coefficient_blocks()[q/64],q%64) by{};
+            if j::capture_rgb(p.v@,f.photo==6) {
+                assert forall|q:int|0<=q<j::pixel_count(p.v@) implies samples@[q]==segment_pixel(s@,f,p.model(),q) by {
+                    assert(samples@[q]==j::pixel(s@,p.v@,p.bits,f.compression==6,f.photo==6,f.limited,q));
+                };
+            } else {
+                assert forall|q:int|0<=q<64*js::total(p.v@) implies samples@[q]
+                    ==crate::jpeg_transform::sample(image.coefficient_blocks()[q/64],q%64) by {};
+            }
             assert(capture_samples(s@,f,base@,k as int,samples@));
         }
     }
@@ -400,16 +411,22 @@ pub fn decode_jpeg_into<'a>(s:&'a[u8],page:usize,l:&Limits,output:&mut[u8],scrat
         let raw=segment.scratch;let pixels=segment.output;
         proof{prefixes(s@,f,image.base@,f.segments as nat,f.segments as nat,*l);}
         assert(raw as int+pixels<=image.scratch);
-        let (samples,rest)=scratch.split_at_mut(raw);let (tile,_)=rest.split_at_mut(pixels);
-        assert forall|k:int|0<=k<raw implies samples@[k]==crate::jpeg_transform::sample(segment.coefficient_blocks()[k/64],k%64) by{};
-        proof{segment.expose();}
-        segment.render(samples,tile);
-        assert forall|q:int|0<=q<pixels implies tile@[q]==segment_pixel(s@,f,plan.model(),q) by{
-            assert(tile@[q]==segment.decoded_byte(q));
-            assert(segment.decoded_byte(q)==j::pixel(s@,plan.v@,plan.bits,f.compression==6,f.photo==6,f.limited,q));
-            assert(j::pixel(s@,plan.v@,plan.bits,f.compression==6,f.photo==6,f.limited,q)==segment_pixel(s@,f,plan.model(),q));
-        };
-        scatter_segment(f,0,tile,output)?;
+        if j::packed_rgb(&plan.v,f.photo==6) {
+            let (tile,_)=scratch.split_at(pixels);
+            assert forall|q:int|0<=q<pixels implies tile@[q]==segment_pixel(s@,f,plan.model(),q) by {};
+            scatter_segment(f,0,tile,output)?;
+        } else {
+            let (samples,rest)=scratch.split_at_mut(raw);let (tile,_)=rest.split_at_mut(pixels);
+            assert forall|k:int|0<=k<raw implies samples@[k]==crate::jpeg_transform::sample(segment.coefficient_blocks()[k/64],k%64) by{};
+            proof{segment.expose();}
+            segment.render(samples,tile);
+            assert forall|q:int|0<=q<pixels implies tile@[q]==segment_pixel(s@,f,plan.model(),q) by{
+                assert(tile@[q]==segment.decoded_byte(q));
+                assert(segment.decoded_byte(q)==j::pixel(s@,plan.v@,plan.bits,f.compression==6,f.photo==6,f.limited,q));
+                assert(j::pixel(s@,plan.v@,plan.bits,f.compression==6,f.photo==6,f.limited,q)==segment_pixel(s@,f,plan.model(),q));
+            };
+            scatter_segment(f,0,tile,output)?;
+        }
         assert forall|q:int|0<=q<f.output implies output@[q]==image.decoded_byte(q) by{covers(f,q);assert(geometry(f).segment(q)==0);};
     }else{
         let result=image.decode_with_scratch(output,scratch,budget);assert(result.is_ok());result?;

@@ -1,0 +1,68 @@
+{
+  "method": "SIGPROF interrupted instruction; flat self CPU samples",
+  "includes": "process startup, preflight, warmup, timed batch; no call graph",
+  "header": "samples 939 dropped 0 interval_us 1000",
+  "samples": 939,
+  "cpu": 4,
+  "command": [
+    "/workspace/verified-tiff/target/image-rs-bench/target/release/image-rs-tiff-bench",
+    ".tools/tiff-4.7.1/test/images/lzw-single-strip.tiff",
+    "1500"
+  ],
+  "binary_sha256": "db57f4db914b81e26898be5b6ab36ae99b265b080eea13694dca0ae7bc6dddc1",
+  "input_sha256": "9cbff8fbe7a487da5d56e7e7566c0f3984e7092a3b1ccfe6bc1461449d008e4e",
+  "sampler_sha256": "ed650b8f36d81e61b28bfbfc2f7c97ae60e4d46ce634b98b297d32f021f3cc77",
+  "resolver_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2",
+  "diagnostic_run": {
+    "width": 7795,
+    "height": 3122,
+    "bytes": 97343960,
+    "iterations": 10,
+    "seconds": 2.975983371,
+    "ns_per_operation": 297598337.1,
+    "peak_rss_kib": 123704,
+    "hash": "6b90da819d44da54"
+  },
+  "functions": [
+    {
+      "function": "image-rs-tiff-bench::<image::metadata::cicp::CicpRgb>::cast_pixels_by_layout::<u8, u8>",
+      "samples": 442,
+      "percent": 47.07135250266241
+    },
+    {
+      "function": "image-rs-tiff-bench::roundf",
+      "samples": 218,
+      "percent": 23.21618743343983
+    },
+    {
+      "function": "image-rs-tiff-bench::image::utils::expand_bits",
+      "samples": 128,
+      "percent": 13.631522896698616
+    },
+    {
+      "function": "libc.so.6::[unresolved]",
+      "samples": 96,
+      "percent": 10.223642172523961
+    },
+    {
+      "function": "image-rs-tiff-bench::image_rs_tiff_bench::main",
+      "samples": 28,
+      "percent": 2.981895633652822
+    },
+    {
+      "function": "image-rs-tiff-bench::<weezl::decode::DecodeState<weezl::decode::MsbBuffer, <weezl::decode::Decoder>::from_configuration::YieldOnFull> as weezl::decode::Stateful>::advance",
+      "samples": 16,
+      "percent": 1.703940362087327
+    },
+    {
+      "function": "libc.so.6::munmap@@GLIBC_2.2.5",
+      "samples": 10,
+      "percent": 1.0649627263045793
+    },
+    {
+      "function": "libc.so.6::realloc@@GLIBC_2.2.5",
+      "samples": 1,
+      "percent": 0.10649627263045794
+    }
+  ]
+}

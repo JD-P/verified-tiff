@@ -1,0 +1,100 @@
+{
+  "method": "SIGPROF interrupted instruction; flat self CPU samples",
+  "includes": "process startup, preflight, warmup, timed batch; no call graph",
+  "header": "samples 629 dropped 0 interval_us 1000",
+  "samples": 629,
+  "cpu": 4,
+  "command": [
+    "/workspace/verified-tiff/target/perf-next/after-reader",
+    "target/reader-benchmark/inputs/rgb-deflate.tif",
+    "native",
+    "2000",
+    "memory"
+  ],
+  "binary_sha256": "1e7215d0d490e2f30d96ae0d899cdb7d8ce47c1432b8c0482721046362bea112",
+  "input_sha256": "b632fc15ac1a2f0e11879be2ada455cb358f097c2948163f3ad32aca5cd21403",
+  "sampler_sha256": "ed650b8f36d81e61b28bfbfc2f7c97ae60e4d46ce634b98b297d32f021f3cc77",
+  "resolver_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2",
+  "diagnostic_run": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 3145728,
+    "iterations": 2114,
+    "seconds": 2.51826677,
+    "ns_per_operation": 1191233.1,
+    "peak_rss_kib": 5232,
+    "hash": "cf57ce8ffd4c3325"
+  },
+  "functions": [
+    {
+      "function": "libtiff.so.6::<verified_tiff::native_stream::Inflater>::pull",
+      "samples": 392,
+      "percent": 62.32114467408585
+    },
+    {
+      "function": "libc.so.6::[unresolved]",
+      "samples": 197,
+      "percent": 31.319554848966614
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::huffman_prefix::build",
+      "samples": 10,
+      "percent": 1.589825119236884
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::deflate_header::dynamic",
+      "samples": 8,
+      "percent": 1.2718600953895072
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::huffman_prefix::order::<288>",
+      "samples": 5,
+      "percent": 0.794912559618442
+    },
+    {
+      "function": "libtiff.so.6::<verified_tiff::deflate_bits::Huff>::build",
+      "samples": 4,
+      "percent": 0.6359300476947536
+    },
+    {
+      "function": "libtiff.so.6::<verified_tiff_capi::Handle>::open_range",
+      "samples": 4,
+      "percent": 0.6359300476947536
+    },
+    {
+      "function": "libtiff.so.6::<verified_tiff_capi::Handle>::prepare_range",
+      "samples": 3,
+      "percent": 0.4769475357710652
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::read32",
+      "samples": 1,
+      "percent": 0.1589825119236884
+    },
+    {
+      "function": "libtiff.so.6::defaults",
+      "samples": 1,
+      "percent": 0.1589825119236884
+    },
+    {
+      "function": "libc.so.6::getenv@@GLIBC_2.2.5",
+      "samples": 1,
+      "percent": 0.1589825119236884
+    },
+    {
+      "function": "libtiff.so.6::<verified_tiff_capi::directory::Striles>::new",
+      "samples": 1,
+      "percent": 0.1589825119236884
+    },
+    {
+      "function": "libtiff.so.6::TIFFOpenOptionsSetMaxCumulatedMemAlloc@@LIBTIFF_4.6.1",
+      "samples": 1,
+      "percent": 0.1589825119236884
+    },
+    {
+      "function": "after-reader::main",
+      "samples": 1,
+      "percent": 0.1589825119236884
+    }
+  ]
+}

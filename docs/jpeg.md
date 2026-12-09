@@ -8,9 +8,13 @@ choice of RGB versus YCbCr interpretation. The standalone entry point has
 verified successful decoding; the whole-inspection completeness theorem is
 provided for the TIFF/JPEG entry point.
 
-The optional `decode_jpeg_into` API retains validated block samples for a
-single-segment page when caller scratch fits. It protects all output on failure;
-scratch may be partial below `limits.max_output`, with its suffix protected.
+The optional `decode_jpeg_into` API retains decoded samples during validation
+for a single-segment page when caller scratch fits. Aligned 4:4:4 RGB scans
+interleave each MCU's three component blocks into packed scratch rows as they
+decode. Other scans use block-ordered scratch and the general renderer.
+The caller's output is written only after the entropy ending, buffer sizes and
+work reservation pass. Scratch may be partial below `limits.max_output`, with
+its suffix protected.
 `jpeg_decode_work_limit` checks the sufficient combined allowance:
 
 ```
@@ -99,7 +103,10 @@ Both references are separate test programs, never production dependencies.
 All `jpeg*.rs` core modules are verified in the full crate. The chain covers:
 
 1. Raw marker lengths, quantization and canonical Huffman tables, MSB-first
-   entropy bits and FF00 stuffing, with exact local success conditions.
+   entropy bits and FF00 stuffing, with exact local success conditions. The
+   short AC lookup shares its eight-bit lookahead with the symbol decoder.
+   A word of lookahead selects the canonical interval for long codes, and
+   short physical tails use the bitwise decoder.
 2. DC differences, AC runs/EOB/ZRL, zigzag positions, dequantization, restart
    handling and exact stream termination, refined from byte-level pure models.
 3. Every block's integer IDCT pixels, subsampled coordinates, color conversion,
@@ -109,9 +116,11 @@ All `jpeg*.rs` core modules are verified in the full crate. The chain covers:
    for `supported_jpeg_profile`, and the three-profile public raster union.
 
 The model contains unbounded mathematical coefficient histories as erased
-proof state. Runtime validation keeps fixed tables/predictors and one block;
-decoding uses caller-owned scratch for block pixels and one segment's converted
-pixels. No input-sized internal heap allocation or runtime recursion occurs.
+proof state. Runtime validation keeps fixed tables, predictors and one block.
+The packed RGB path retains three fixed-size sample blocks at a time and
+uses caller-owned scratch for the packed segment bytes. The general decoder
+uses caller-owned scratch for block pixels and one segment's converted pixels.
+The core is allocation-free and uses bounded loops.
 
 For a segment containing B coefficient blocks and P converted bytes, scratch
 is `64*B + P`. The maximum segment scratch and full logical output are each

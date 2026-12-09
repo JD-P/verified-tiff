@@ -1,0 +1,94 @@
+{
+  "method": "SIGPROF interrupted instruction; flat self CPU samples",
+  "includes": "process startup, preflight, warmup, timed batch; no call graph",
+  "header": "samples 1199 dropped 0 interval_us 1000",
+  "samples": 1199,
+  "cpu": 4,
+  "command": [
+    "/workspace/verified-tiff/target/image-rs-bench/target/release/image-rs-tiff-bench",
+    "target/reader-benchmark/inputs/jpeg-texture.tif",
+    "direct",
+    "2500"
+  ],
+  "binary_sha256": "592daaca91ddc0f9bf8009c5e4441f76f005b2f2bbbb0a124843f7ef3333b54a",
+  "input_sha256": "93fcfeee5276a3381c7a2c4e748a3f9dc8fd5b709328b396d05e7922094931eb",
+  "sampler_sha256": "ed650b8f36d81e61b28bfbfc2f7c97ae60e4d46ce634b98b297d32f021f3cc77",
+  "resolver_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2",
+  "diagnostic_run": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 3145728,
+    "iterations": 190,
+    "seconds": 4.763428299,
+    "ns_per_operation": 25070675.257894736,
+    "peak_rss_kib": 10276,
+    "hash": "8b6abffadc342bc9"
+  },
+  "functions": [
+    {
+      "function": "image-rs-tiff-bench::<zune_jpeg::bitstream::BitStream>::decode_mcu_block::<zune_core::bytestream::reader::no_std_readers::ZCursor<alloc::vec::Vec<u8>>>",
+      "samples": 976,
+      "percent": 81.40116763969975
+    },
+    {
+      "function": "image-rs-tiff-bench::zune_jpeg::idct::avx2::idct_avx2",
+      "samples": 89,
+      "percent": 7.422852376980817
+    },
+    {
+      "function": "libc.so.6::[unresolved]",
+      "samples": 70,
+      "percent": 5.838198498748957
+    },
+    {
+      "function": "image-rs-tiff-bench::zune_jpeg::worker::color_convert",
+      "samples": 30,
+      "percent": 2.5020850708924103
+    },
+    {
+      "function": "image-rs-tiff-bench::<zune_jpeg::decoder::JpegDecoder<zune_core::bytestream::reader::no_std_readers::ZCursor<alloc::vec::Vec<u8>>>>::decode_mcu_ycbcr_baseline",
+      "samples": 11,
+      "percent": 0.9174311926605505
+    },
+    {
+      "function": "image-rs-tiff-bench::core::ptr::drop_glue::<zune_jpeg::errors::DecodeErrors>",
+      "samples": 6,
+      "percent": 0.5004170141784821
+    },
+    {
+      "function": "image-rs-tiff-bench::<zune_jpeg::idct::choose_idct_func::{closure#0} as core::ops::function::FnOnce<(&mut [i32; 64], &mut [i16], usize)>>::call_once",
+      "samples": 6,
+      "percent": 0.5004170141784821
+    },
+    {
+      "function": "image-rs-tiff-bench::<zune_jpeg::huffman::HuffmanTable>::new",
+      "samples": 4,
+      "percent": 0.3336113427856547
+    },
+    {
+      "function": "image-rs-tiff-bench::<zune_jpeg::decoder::JpegDecoder<zune_core::bytestream::reader::no_std_readers::ZCursor<alloc::vec::Vec<u8>>>>::decode_headers_internal",
+      "samples": 3,
+      "percent": 0.25020850708924103
+    },
+    {
+      "function": "image-rs-tiff-bench::<core::io::util::Chain<core::io::cursor::Cursor<&[u8]>, core::io::util::Take<core::io::util::Take<&mut core::io::cursor::Cursor<&[u8]>>>> as std::io::Read>::read_to_end",
+      "samples": 1,
+      "percent": 0.08340283569641367
+    },
+    {
+      "function": "image-rs-tiff-bench::<zune_jpeg::decoder::JpegDecoder<zune_core::bytestream::reader::no_std_readers::ZCursor<alloc::vec::Vec<u8>>>>::post_process",
+      "samples": 1,
+      "percent": 0.08340283569641367
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::ifd::Value>::into_u16",
+      "samples": 1,
+      "percent": 0.08340283569641367
+    },
+    {
+      "function": "image-rs-tiff-bench::<std::sync::once::Once>::call_once::<std::rt::cleanup::{closure#0}>::{closure#0}",
+      "samples": 1,
+      "percent": 0.08340283569641367
+    }
+  ]
+}

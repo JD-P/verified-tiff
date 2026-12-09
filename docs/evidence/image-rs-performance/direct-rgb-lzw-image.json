@@ -1,0 +1,69 @@
+{
+  "method": "SIGPROF interrupted instruction; flat self CPU samples",
+  "includes": "process startup, preflight, warmup, timed batch; no call graph",
+  "header": "samples 1186 dropped 0 interval_us 1000",
+  "samples": 1186,
+  "cpu": 4,
+  "command": [
+    "/workspace/verified-tiff/target/image-rs-bench/target/release/image-rs-tiff-bench",
+    "target/reader-benchmark/inputs/rgb-lzw.tif",
+    "direct",
+    "2500"
+  ],
+  "binary_sha256": "592daaca91ddc0f9bf8009c5e4441f76f005b2f2bbbb0a124843f7ef3333b54a",
+  "input_sha256": "8102e856e48f58a655ceb9e36c4f36e3198aebfe63ed6403d30139ba1759b0f8",
+  "sampler_sha256": "ed650b8f36d81e61b28bfbfc2f7c97ae60e4d46ce634b98b297d32f021f3cc77",
+  "resolver_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2",
+  "diagnostic_run": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 3145728,
+    "iterations": 602,
+    "seconds": 4.728825989,
+    "ns_per_operation": 7855192.672757475,
+    "peak_rss_kib": 8788,
+    "hash": "cf57ce8ffd4c3325"
+  },
+  "functions": [
+    {
+      "function": "image-rs-tiff-bench::<weezl::decode::DecodeState<weezl::decode::MsbBuffer, <weezl::decode::Decoder>::from_configuration::YieldOnFull> as weezl::decode::Stateful>::advance",
+      "samples": 962,
+      "percent": 81.11298482293424
+    },
+    {
+      "function": "image-rs-tiff-bench::<weezl::decode::Table>::derive_burst",
+      "samples": 138,
+      "percent": 11.63575042158516
+    },
+    {
+      "function": "libc.so.6::[unresolved]",
+      "samples": 81,
+      "percent": 6.829679595278246
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::ifd::Value>::into_u64_vec",
+      "samples": 1,
+      "percent": 0.08431703204047218
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::cycles::IfdCycles>::new",
+      "samples": 1,
+      "percent": 0.08431703204047218
+    },
+    {
+      "function": "image-rs-tiff-bench::<image::codecs::tiff::TiffDecoder<core::io::cursor::Cursor<&[u8]>> as image::io::decoder::ImageDecoder>::read_image",
+      "samples": 1,
+      "percent": 0.08431703204047218
+    },
+    {
+      "function": "image-rs-tiff-bench::image::codecs::tiff::check_sample_format",
+      "samples": 1,
+      "percent": 0.08431703204047218
+    },
+    {
+      "function": "image-rs-tiff-bench::image_rs_tiff_bench::main",
+      "samples": 1,
+      "percent": 0.08431703204047218
+    }
+  ]
+}

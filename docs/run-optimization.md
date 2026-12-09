@@ -6,7 +6,42 @@ The original input, pixel, numerical and acceptance models remain the reference.
 The pinned compiler, solver, standard library and two reviewed trusted boundaries
 are unchanged.
 
-The current ARM whole-crate proof passed 1,969 obligations with zero errors.
+## December 2026 parity follow-up
+
+The current follow-up removes another set of whole-image passes and temporary
+buffers without weakening codec acceptance or resource accounting:
+
+| Area | Current execution change | Preserved property |
+| --- | --- | --- |
+| JPEG | Decode entropy coefficients and run the integer IDCT while the block remains private, returning only 64 samples | Same coefficient/bit-cursor model, sample values, restart/ending checks and failure-atomic publication |
+| LZW | Decode a complete request directly into its private final buffer; ask for a phrase's verified length before expanding a wholly skipped phrase | Same dictionary, early/late width, exact expansion, EOI/tail, work and suffix contracts |
+| Predictor 3 | Accumulate significance-plane bytes and scatter to native order in one initialized-output pass | Same per-channel modular recurrence, row reset, endian mapping and destination frame |
+| VP8 | Keep the arithmetic reader private for an entire coefficient block and publish it only on success | Same boolean transitions, coefficient values, context state, partition ending and work charge |
+| Zstandard | Reuse exact-size decoded and scratch buffers through the tracked allocator | Same frame/checksum/ending acceptance, output bytes, budget and allocation ceiling |
+| CIELab8 | Use a tracked 513 KiB nonlinear-term table only for images above 512 Ki pixels; compile the untabled and table-backed loops separately | Same existing numerical presentation function; small crops retain the original loop and allocation behavior |
+
+The whole verified core passed **2,641 obligations with zero errors**. All
+current core and trusted-boundary hashes still match that receipt. Nine kernel
+mutations and the new private-JPEG-sample mutation were semantically rejected;
+the complete mutation suite remains a nightly/manual task under current policy.
+The Lab dispatch and buffer-retention choices are adapter code outside the core
+theorem and are covered by the ordinary and GCC ASan/UBSan C matrices.
+
+On the final x86-64 sweep, all 116 baseline/final outputs match byte for byte.
+Across the 95 main decode workloads the change is a **1.094× speedup**, and the
+final geometric mean is **0.955× libtiff time**. No main workload is more than
+10% slower than the baseline. Predictor 3 and CIELab are now faster than C as
+families; Zstandard is within 1.8%. JPEG remains 1.857× C and the disjoint LZW
+family remains 1.187× C. Fresh profiles place the remaining time in combined
+JPEG entropy/IDCT, VP8 coefficient decoding, LZW's code/phrase loop and generic
+CMYK presentation—not in checksum validation or the work/allocation ledgers.
+
+[Follow-up receipt](evidence/performance-followup/summary.json) ·
+[Current residual profile](remaining-performance.md#december-2026-follow-up)
+
+## Original ARM run
+
+The original ARM whole-crate proof passed 1,969 obligations with zero errors.
 The [complete benchmark](evidence/run-optimization/performance-report.md) records
 a 1.687× geometric-mean speedup over the freshly built local baseline across
 95 main decode workloads, 1.736× across all 106 decode workloads, and 1.713×
@@ -48,13 +83,16 @@ protected on every return. Copies are exact-length and disjoint. The suggested
 speculative eight-byte copy-ahead was deliberately not adopted: this version
 keeps the stronger interior frame as well as the suffix frame.
 
-The streaming adapter may stage/cache LZW when both encoded and decoded sizes
-are at most 1 MiB and input, output and tracked allocation limits admit the
-buffers. It retains the conservative validation-plus-replay reservation and
-charges a new partial cache entry only once. Complete requests decode into
-private storage; partial requests are exposed only after complete validation.
-Larger and tightly bounded requests retain streaming. Allocation admission is
-ordinary adapter code; this is not an end-to-end C proof.
+The streaming adapter decodes a complete LZW request directly into its private
+final storage, irrespective of the optional 1 MiB cache threshold, when output
+and tracked-allocation limits admit that final buffer. Partial reads retain a
+decoded prefix for ordinary strips up to 1 MiB, or after a genuinely late seek
+whose requested prefix is already at least 1 MiB. An early row of a large strip
+continues incrementally instead of allocating the entire image. The adapter
+retains the conservative validation reservation and charges a retained entry
+only once. A completing request still validates the exact ending before
+publication. Allocation admission and input-window continuity are ordinary
+adapter code; this is not an end-to-end C proof.
 
 Deflate bulk copies require length at least 32, sufficient visible output and
 fuel, and nonwrapping source/destination ring spans. Matches also require

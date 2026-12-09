@@ -1,0 +1,53 @@
+{
+  "method": "SIGPROF interrupted instruction; flat self CPU samples",
+  "includes": "process startup, preflight, warmup, timed batch; no call graph",
+  "header": "samples 1095 dropped 0 interval_us 1000",
+  "samples": 1095,
+  "cpu": 4,
+  "command": [
+    "/workspace/verified-tiff/target/image-rs-bench/target/release/image-rs-tiff-bench",
+    "target/reader-benchmark/inputs/gray-none.tif",
+    "2500"
+  ],
+  "binary_sha256": "db57f4db914b81e26898be5b6ab36ae99b265b080eea13694dca0ae7bc6dddc1",
+  "input_sha256": "5a0264bfbdb64f1a6a38b0a2d76dc0e31e4c93fbea1ab1bc24fd4ba9f6a7685c",
+  "sampler_sha256": "ed650b8f36d81e61b28bfbfc2f7c97ae60e4d46ce634b98b297d32f021f3cc77",
+  "resolver_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2",
+  "diagnostic_run": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 4194304,
+    "iterations": 430,
+    "seconds": 4.374672087,
+    "ns_per_operation": 10173656.01627907,
+    "peak_rss_kib": 7884,
+    "hash": "0dd7ef221699d325"
+  },
+  "functions": [
+    {
+      "function": "image-rs-tiff-bench::<image::metadata::cicp::CicpRgb>::cast_pixels_by_layout::<u8, u8>",
+      "samples": 738,
+      "percent": 67.3972602739726
+    },
+    {
+      "function": "image-rs-tiff-bench::roundf",
+      "samples": 328,
+      "percent": 29.95433789954338
+    },
+    {
+      "function": "libc.so.6::[unresolved]",
+      "samples": 27,
+      "percent": 2.4657534246575343
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::image::Image>::create_reader::<&mut core::io::cursor::Cursor<&[u8]>>",
+      "samples": 1,
+      "percent": 0.091324200913242
+    },
+    {
+      "function": "image-rs-tiff-bench::image_rs_tiff_bench::main",
+      "samples": 1,
+      "percent": 0.091324200913242
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "method": "SIGPROF interrupted instruction; flat self CPU samples",
+  "includes": "process startup, preflight, warmup, timed batch; no call graph",
+  "header": "samples 1066 dropped 0 interval_us 1000",
+  "samples": 1066,
+  "cpu": 4,
+  "command": [
+    "/workspace/verified-tiff/target/image-rs-bench/target/release/image-rs-tiff-bench",
+    "target/reader-benchmark/inputs/gray-packbits.tif",
+    "direct",
+    "2500"
+  ],
+  "binary_sha256": "592daaca91ddc0f9bf8009c5e4441f76f005b2f2bbbb0a124843f7ef3333b54a",
+  "input_sha256": "ed8dd468721b0a0b58ceaa835a2994dd7443a29741d6abf2c4666fd6e115b59b",
+  "sampler_sha256": "ed650b8f36d81e61b28bfbfc2f7c97ae60e4d46ce634b98b297d32f021f3cc77",
+  "resolver_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2",
+  "diagnostic_run": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 1048576,
+    "iterations": 5280,
+    "seconds": 4.264920665,
+    "ns_per_operation": 807750.12594697,
+    "peak_rss_kib": 3960,
+    "hash": "88bf067a38ae9325"
+  },
+  "functions": [
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::stream::PackBitsReader<&mut core::io::cursor::Cursor<&[u8]>> as std::io::Read>::read",
+      "samples": 707,
+      "percent": 66.32270168855534
+    },
+    {
+      "function": "libc.so.6::[unresolved]",
+      "samples": 296,
+      "percent": 27.76735459662289
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::stream::PackBitsReader<&mut core::io::cursor::Cursor<&[u8]>> as std::io::Read>::read_exact",
+      "samples": 52,
+      "percent": 4.878048780487805
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::ValueReader<core::io::cursor::Cursor<&[u8]>> as tiff::decoder::tag_reader::EntryDecoder>::entry_val",
+      "samples": 2,
+      "percent": 0.18761726078799248
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::Decoder<core::io::cursor::Cursor<&[u8]>>>::next_image",
+      "samples": 2,
+      "percent": 0.18761726078799248
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::image::ReadoutLayout>::to_plane_layout",
+      "samples": 1,
+      "percent": 0.09380863039399624
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::image::Image>::readout_for_size",
+      "samples": 1,
+      "percent": 0.09380863039399624
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::ifd::Value>::into_u64_vec",
+      "samples": 1,
+      "percent": 0.09380863039399624
+    },
+    {
+      "function": "image-rs-tiff-bench::tiff::decoder::fix_endianness_and_predict",
+      "samples": 1,
+      "percent": 0.09380863039399624
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::tag_reader::TagReader<tiff::decoder::ValueReader<core::io::cursor::Cursor<&[u8]>>>>::find_tag_uint_vec::<u16>",
+      "samples": 1,
+      "percent": 0.09380863039399624
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::directory::Directory>::get",
+      "samples": 1,
+      "percent": 0.09380863039399624
+    },
+    {
+      "function": "image-rs-tiff-bench::image_rs_tiff_bench::main",
+      "samples": 1,
+      "percent": 0.09380863039399624
+    }
+  ]
+}

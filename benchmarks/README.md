@@ -1,3 +1,11 @@
+# image-rs comparison
+
+The [image-rs harness](image-rs/README.md) compares the public `image` 0.25.10
+TIFF decoder with the current verified reader and libtiff. The direct mode uses
+a reused caller-owned native output buffer; high-level owned RGBA and native
+byte results are kept separate. Results and profiles are documented in
+[image-rs-performance.md](../docs/image-rs-performance.md).
+
 # Current LERC/fax comparison
 
 The seven LERC and eight fax public reads are documented in

@@ -183,6 +183,13 @@ fn checksum_sums_match_independent_weighted_reference() {
         });
         let expected=(a.iter().map(|&v|u32::from(v)).sum(),a.iter().enumerate().map(|(i,&v)|(16-i) as u32*u32::from(v)).sum());
         assert_eq!(adler16(a),expected);
+        let b:[u8;64]=std::array::from_fn(|j|{
+            state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            if k<256{(k+j*71) as u8}else{(state>>32) as u8}
+        });
+        let expected=(b.iter().map(|&v|u32::from(v)).sum(),b.iter().enumerate().map(|(i,&v)|(64-i) as u32*u32::from(v)).sum());
+        assert_eq!(adler64(b),expected);
     }
     assert_eq!(adler16([0;16]),(0,0));assert_eq!(adler16([255;16]),(4080,34680));
+    assert_eq!(adler64([0;64]),(0,0));assert_eq!(adler64([255;64]),(16320,530400));
 }

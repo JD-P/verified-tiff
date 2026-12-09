@@ -1,0 +1,95 @@
+{
+  "method": "SIGPROF interrupted instruction; flat self CPU samples",
+  "includes": "process startup, preflight, warmup, timed batch; no call graph",
+  "header": "samples 451 dropped 0 interval_us 1000",
+  "samples": 451,
+  "cpu": 4,
+  "command": [
+    "/workspace/verified-tiff/target/reader-benchmark/verified",
+    "target/reader-benchmark/inputs/rgb-deflate.tif",
+    "native",
+    "1250",
+    "memory"
+  ],
+  "binary_sha256": "ed7677363b07d2855ad46f7fbd245d773388ed599e986c168666c0e836fe60be",
+  "input_sha256": "b632fc15ac1a2f0e11879be2ada455cb358f097c2948163f3ad32aca5cd21403",
+  "sampler_sha256": "ed650b8f36d81e61b28bfbfc2f7c97ae60e4d46ce634b98b297d32f021f3cc77",
+  "resolver_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2",
+  "diagnostic_run": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 3145728,
+    "iterations": 2064,
+    "seconds": 1.80361074,
+    "ns_per_operation": 873842.411,
+    "peak_rss_kib": 5220,
+    "hash": "cf57ce8ffd4c3325"
+  },
+  "functions": [
+    {
+      "function": "libc.so.6::[unresolved]",
+      "samples": 167,
+      "percent": 37.028824833702885
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::deflate::process",
+      "samples": 153,
+      "percent": 33.92461197339246
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::deflate::output_adler",
+      "samples": 95,
+      "percent": 21.06430155210643
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::huffman_prefix::build",
+      "samples": 16,
+      "percent": 3.5476718403547673
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::deflate_header::dynamic",
+      "samples": 6,
+      "percent": 1.3303769401330376
+    },
+    {
+      "function": "libtiff.so.6::<verified_tiff::deflate_bits::Huff>::build",
+      "samples": 6,
+      "percent": 1.3303769401330376
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::huffman_prefix::order::<288>",
+      "samples": 2,
+      "percent": 0.4434589800443459
+    },
+    {
+      "function": "libtiff.so.6::lookup_field.isra.0",
+      "samples": 1,
+      "percent": 0.22172949002217296
+    },
+    {
+      "function": "libtiff.so.6::<verified_tiff_capi::storage::Source>::read",
+      "samples": 1,
+      "percent": 0.22172949002217296
+    },
+    {
+      "function": "libtiff.so.6::<verified_tiff_capi::Handle>::segment",
+      "samples": 1,
+      "percent": 0.22172949002217296
+    },
+    {
+      "function": "verified::rd",
+      "samples": 1,
+      "percent": 0.22172949002217296
+    },
+    {
+      "function": "libtiff.so.6::<verified_tiff_capi::Handle>::read_native",
+      "samples": 1,
+      "percent": 0.22172949002217296
+    },
+    {
+      "function": "verified::main",
+      "samples": 1,
+      "percent": 0.22172949002217296
+    }
+  ]
+}

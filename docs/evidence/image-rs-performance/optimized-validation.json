@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-09",
+  "scope": "Deflate and JPEG performance follow-up against image 0.25.10 with tiff 0.11.3",
+  "performance": {
+    "method": "seven shuffled serial rounds of at least 250 ms on logical CPU 4",
+    "host": "AMD EPYC 9V74 80-Core Processor",
+    "libraries_sha256": {
+      "original_verified": "a14267433ec9272efe0b153b4c0fbc5beae40369df5412a9526b51ed3849419d",
+      "optimized_verified": "f49eddbed88a6fc813ecee194dd571a6bf63fcf17e57465a097f5e8480911c86",
+      "image_consumer": "dfae859f22f6aeb5bbc136dfc8e06a44c1efc2eed06f9e2b2c2c01f88ac90da8"
+    },
+    "paired_geometric_means": {
+      "original_over_image": 1.143221591,
+      "optimized_over_image": 0.869321728,
+      "optimized_over_original": 0.760414022,
+      "deflate_original_over_image": 1.730193904,
+      "deflate_optimized_over_image": 0.916380845,
+      "deflate_optimized_over_original": 0.529640547,
+      "jpeg_original_over_image": 2.411683726,
+      "jpeg_optimized_over_image": 1.553821748,
+      "jpeg_optimized_over_original": 0.644289187
+    },
+    "independent_repeat": {
+      "optimized_over_image": 0.844676248,
+      "deflate_optimized_over_image": 0.900429794,
+      "jpeg_optimized_over_image": 1.568253989
+    },
+    "output_check": "all 12 original and optimized outputs are byte-exact; 11 optimized and image-rs outputs are byte-exact; textured JPEG has 82,054 differing channel bytes with maximum absolute difference one",
+    "receipts": [
+      {"path": "optimized-direct.json", "sha256": "e9bab25cc435cb946f7387e77069a227775e82274ad1290665f8fefea6e43091"},
+      {"path": "optimized-repeat.json", "sha256": "42da67c76c1628c99e80578a3a843605ab8349d71ad08665325b8b142cdb5ec2"},
+      {"path": "optimized-jpeg-texture-profile.json", "sha256": "76a2ab1d8cf129f59cbe9a7df1050731b0eaed568219bede9ae8084363d1ccd6"},
+      {"path": "optimized-rgb-deflate-profile.json", "sha256": "8e5b40ca06cb717aec957fe23e2e11aaf638068244f5de0e6435ffeabdac2d48"}
+    ]
+  },
+  "verification": {
+    "verified_obligations": 2742,
+    "errors": 0,
+    "resource_limit": 100,
+    "core_source_files": 146,
+    "core_source_sha256": "a348af52f894bf3160b3fb6990caec17ae6a64289da2ca796a7f5011498f526b",
+    "verus_commit": "426d8b01e7ffb910a36c15e1f870ff985bb61eef",
+    "summary": {"path": "optimized-verification-summary.json", "sha256": "9c04a1abdae0b4efc932c4d4413f9f9ee03afec9384cfe299c78eba00d3874bd"},
+    "log": {"path": "optimized-proof.log", "sha256": "19482f36e4ca0548d49087f0f54911bbfeea77e85780261b5d67ba5bf5196425"}
+  },
+  "preserved_invariants": {
+    "deflate": [
+      "output-backed match copies refine the original byte transition and fuel model",
+      "exact expanded length, zlib ending and Adler-32 pass before caller publication",
+      "complete-output admission is capped at 256 KiB with tracked allocation headroom",
+      "the original conservative streaming work allowance is reserved before input I/O",
+      "partial and ineligible reads retain the ring-backed path"
+    ],
+    "jpeg": [
+      "short and canonical long Huffman paths refine the bitwise decoder including stuffing and physical tails",
+      "packed RGB capture proves every channel byte and preserves the output suffix",
+      "restart sequence, entropy ending, dimensions and work allowance pass before caller publication",
+      "general layouts retain the block-scratch renderer"
+    ]
+  },
+  "trusted_boundary": {
+    "floating_point": "nine numerical contracts and a platform capability",
+    "simd": "31 fixed-size integer operation contracts and CPU dispatch",
+    "new_operation": "adler64 has exact byte-sum and weighted-sum postconditions, an SSE2 runtime guard and a scalar fallback",
+    "simd_rlib_sha256": "89ce9a577e40d468b5f21f6a226438dc87d1e8f7716c4c2b78613c92db7fc03b",
+    "simd_vir_sha256": "4c7182966e21fe2c0a6505c95b770cff61d1680217b23b7f1e85718ca4090d08"
+  },
+  "runtime_validation": [
+    {"name": "ordinary C compatibility and hardening matrix", "result": "pass", "path": "optimized-compat.log", "sha256": "1f3ab7fd4d99657f21c8d7ad4378196912c407afe0d26545a5476f14bcd31e81"},
+    {"name": "GCC ASan and UBSan C matrix", "result": "pass", "path": "optimized-compat-asan.log", "sha256": "0dc9c30a2ec8757b07b4d6951c4ffea6e36e13ad8f7e0c961a20a3762c294e72"},
+    {"name": "14 targeted Rust codec API tests", "result": "pass", "path": "optimized-codec-api-tests.log", "sha256": "451591d0227aa604dee19e6ff3843f61c1096305aa006ace6d896461a2e4cce7"},
+    {"name": "five forced-scalar Rust tests", "result": "pass", "path": "optimized-scalar-tests.log", "sha256": "e2b50453c69bdca3e8ad54ed314062b8e80d773defa3a181d7a4c6699e512d6b"},
+    {"name": "816-case independent Deflate matrix", "result": "pass", "path": "optimized-deflate-tests.log", "sha256": "06651ddc5cf8610f3a596436f9b98fc06b22191d62042f4645608f646fbfc434"},
+    {"name": "independent libjpeg main, edge and legacy matrices", "result": "pass", "path": "optimized-jpeg-tests.log", "sha256": "c714f1a15c6eb4354d822bba3a3710d53bb937ea0f66008d87b2911e3b92d04d"},
+    {"name": "31-image original corpus", "result": "pass", "path": "optimized-corpus-tests.log", "sha256": "4bb30fdd8127493fe02f52b2b259f07fe498e0b3e2440bb50b5ca5340a0b59d0"},
+    {"name": "eight final-tree semantic mutations out of 151 targets", "result": "all rejected", "path": "optimized-mutations.log", "sha256": "0514d326dde2bb03143cb0cfff5f62675c1c7931b68f7771ee6dc2224f8e8df1"},
+    {"name": "20,000-iteration deterministic fuzz smoke", "result": "pass", "path": "optimized-fuzz-smoke.log", "sha256": "54c491ba6e7ae9f1940e787a6faa1f9ea82f0f2550fb67b2105093544368ad00"},
+    {"name": "13 trusted SIMD edge and randomized tests", "result": "pass", "path": "optimized-simd-lanes.log", "sha256": "9006cf19f29f11013597b0112b4521fe5ebbe70ebf1b56f33be6e330930bdcc1"},
+    {"name": "13 trusted SIMD edge and randomized tests with forced scalar dispatch", "result": "pass", "path": "optimized-simd-lanes-scalar.log", "sha256": "a170a1aa77917761c5c318350e730347b7884fca2452eb87c29245191300e698"}
+  ],
+  "limitations": [
+    "the performance aggregate covers only the 12 mutually supported tightly packed native outputs",
+    "the shared virtual host is not dedicated benchmark hardware",
+    "the selected local semantic gates are not the complete nightly 151-case mutation population",
+    "the SIMD intrinsic body is reviewed and trusted rather than proved"
+  ]
+}

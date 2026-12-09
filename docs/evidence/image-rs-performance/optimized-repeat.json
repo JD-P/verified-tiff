@@ -1,0 +1,3154 @@
+{
+  "cpu": 4,
+  "host": "AMD EPYC 9V74 80-Core Processor",
+  "rounds": 7,
+  "minimum_ms": 250,
+  "sha256": {
+    "image": "dfae859f22f6aeb5bbc136dfc8e06a44c1efc2eed06f9e2b2c2c01f88ac90da8",
+    "consumer": "ed7677363b07d2855ad46f7fbd245d773388ed599e986c168666c0e836fe60be",
+    "verified": "f49eddbed88a6fc813ecee194dd571a6bf63fcf17e57465a097f5e8480911c86",
+    "before": "a73029959fbfd16caac304f11b050da6906870dc109b8982c9d4524a0b5dded2"
+  },
+  "records": {
+    "gray-none": {
+      "sha256": "5a0264bfbdb64f1a6a38b0a2d76dc0e31e4c93fbea1ab1bc24fd4ba9f6a7685c",
+      "family": "uncompressed",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.000470691,
+          "ns_per_operation": 470691.0,
+          "peak_rss_kib": 4696,
+          "hash": "88bf067a38ae9325"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.000462538999,
+          "ns_per_operation": 462538.999,
+          "peak_rss_kib": 3780,
+          "hash": "88bf067a38ae9325"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.000448076,
+          "ns_per_operation": 448076,
+          "peak_rss_kib": 4004,
+          "hash": "88bf067a38ae9325"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 3794,
+            "seconds": 0.270487898,
+            "ns_per_operation": 71293.594623089,
+            "peak_rss_kib": 4692,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4032,
+            "seconds": 0.270952141,
+            "ns_per_operation": 67200.431795635,
+            "peak_rss_kib": 4692,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 3335,
+            "seconds": 0.265435971,
+            "ns_per_operation": 79590.995802099,
+            "peak_rss_kib": 4756,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4505,
+            "seconds": 0.310411178,
+            "ns_per_operation": 68903.702108768,
+            "peak_rss_kib": 4748,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4230,
+            "seconds": 0.276645186,
+            "ns_per_operation": 65400.753191489,
+            "peak_rss_kib": 4748,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4440,
+            "seconds": 0.290671869,
+            "ns_per_operation": 65466.637162162,
+            "peak_rss_kib": 4628,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 3580,
+            "seconds": 0.327713266,
+            "ns_per_operation": 91540.018435754,
+            "peak_rss_kib": 4756,
+            "hash": "88bf067a38ae9325"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 5262,
+            "seconds": 0.286164928,
+            "ns_per_operation": 54383.3006,
+            "peak_rss_kib": 3812,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4490,
+            "seconds": 0.269340534,
+            "ns_per_operation": 59986.7559,
+            "peak_rss_kib": 3808,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4790,
+            "seconds": 0.269306542,
+            "ns_per_operation": 56222.6601,
+            "peak_rss_kib": 3784,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 5322,
+            "seconds": 0.29866602,
+            "ns_per_operation": 56119.1319,
+            "peak_rss_kib": 3840,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 5088,
+            "seconds": 0.293937378,
+            "ns_per_operation": 57770.7111,
+            "peak_rss_kib": 3832,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 5070,
+            "seconds": 0.270035444,
+            "ns_per_operation": 53261.4288,
+            "peak_rss_kib": 3828,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4710,
+            "seconds": 0.268663012,
+            "ns_per_operation": 57040.9792,
+            "peak_rss_kib": 3788,
+            "hash": "88bf067a38ae9325"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4716,
+            "seconds": 0.253664368,
+            "ns_per_operation": 53788.0339,
+            "peak_rss_kib": 3984,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4257,
+            "seconds": 0.253589998,
+            "ns_per_operation": 59570.1193,
+            "peak_rss_kib": 3988,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 5015,
+            "seconds": 0.294930629,
+            "ns_per_operation": 58809.6967,
+            "peak_rss_kib": 3984,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4850,
+            "seconds": 0.279185762,
+            "ns_per_operation": 57564.0746,
+            "peak_rss_kib": 4052,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4296,
+            "seconds": 0.284058931,
+            "ns_per_operation": 66121.7251,
+            "peak_rss_kib": 4016,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4606,
+            "seconds": 0.251080932,
+            "ns_per_operation": 54511.7091,
+            "peak_rss_kib": 3984,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 4160,
+            "seconds": 0.253041081,
+            "ns_per_operation": 60827.1829,
+            "peak_rss_kib": 4028,
+            "hash": "88bf067a38ae9325"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 0.068903702108768,
+        "verified": 0.0562226601,
+        "before": 0.0588096967
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "rgb-none": {
+      "sha256": "dc43c4aa87f60dfae63d942e91403324a146ea80f69504d5a6917c54b6b6e9be",
+      "family": "uncompressed",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.000967832,
+          "ns_per_operation": 967832.0,
+          "peak_rss_kib": 10772,
+          "hash": "cf57ce8ffd4c3325"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.000963644998,
+          "ns_per_operation": 963644.998,
+          "peak_rss_kib": 8020,
+          "hash": "cf57ce8ffd4c3325"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.00096677,
+          "ns_per_operation": 966770,
+          "peak_rss_kib": 8220,
+          "hash": "cf57ce8ffd4c3325"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1398,
+            "seconds": 0.262775782,
+            "ns_per_operation": 187965.509298999,
+            "peak_rss_kib": 10900,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1230,
+            "seconds": 0.28130292,
+            "ns_per_operation": 228701.56097561,
+            "peak_rss_kib": 10840,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1190,
+            "seconds": 0.311618169,
+            "ns_per_operation": 261864.007563025,
+            "peak_rss_kib": 10776,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1162,
+            "seconds": 0.268760254,
+            "ns_per_operation": 231291.096385542,
+            "peak_rss_kib": 10840,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1278,
+            "seconds": 0.278485246,
+            "ns_per_operation": 217907.078247261,
+            "peak_rss_kib": 10772,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1498,
+            "seconds": 0.282792178,
+            "ns_per_operation": 188779.825100134,
+            "peak_rss_kib": 10900,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1368,
+            "seconds": 0.250459083,
+            "ns_per_operation": 183084.125,
+            "peak_rss_kib": 10836,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1824,
+            "seconds": 0.275723445,
+            "ns_per_operation": 151164.169,
+            "peak_rss_kib": 8048,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1440,
+            "seconds": 0.251567276,
+            "ns_per_operation": 174699.497,
+            "peak_rss_kib": 8068,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1280,
+            "seconds": 0.251651063,
+            "ns_per_operation": 196602.393,
+            "peak_rss_kib": 8016,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1344,
+            "seconds": 0.260778726,
+            "ns_per_operation": 194031.79,
+            "peak_rss_kib": 8068,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1624,
+            "seconds": 0.254671143,
+            "ns_per_operation": 156817.206,
+            "peak_rss_kib": 8048,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1755,
+            "seconds": 0.275424553,
+            "ns_per_operation": 156937.067,
+            "peak_rss_kib": 8036,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1785,
+            "seconds": 0.272774041,
+            "ns_per_operation": 152814.589,
+            "peak_rss_kib": 8048,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1680,
+            "seconds": 0.257277509,
+            "ns_per_operation": 153141.374,
+            "peak_rss_kib": 8080,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1757,
+            "seconds": 0.291780813,
+            "ns_per_operation": 166067.623,
+            "peak_rss_kib": 8216,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1548,
+            "seconds": 0.270043167,
+            "ns_per_operation": 174446.49,
+            "peak_rss_kib": 8276,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1296,
+            "seconds": 0.261680017,
+            "ns_per_operation": 201913.593,
+            "peak_rss_kib": 8248,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1813,
+            "seconds": 0.27863984,
+            "ns_per_operation": 153689.928,
+            "peak_rss_kib": 8208,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1632,
+            "seconds": 0.256831755,
+            "ns_per_operation": 157372.399,
+            "peak_rss_kib": 8228,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 1626,
+            "seconds": 0.266692437,
+            "ns_per_operation": 164017.489,
+            "peak_rss_kib": 8224,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 0.217907078247261,
+        "verified": 0.156937067,
+        "before": 0.164017489
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "gray-packbits": {
+      "sha256": "ed8dd468721b0a0b58ceaa835a2994dd7443a29741d6abf2c4666fd6e115b59b",
+      "family": "packbits",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.000949433,
+          "ns_per_operation": 949433.0,
+          "peak_rss_kib": 3988,
+          "hash": "88bf067a38ae9325"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.000817123997,
+          "ns_per_operation": 817123.997,
+          "peak_rss_kib": 3120,
+          "hash": "88bf067a38ae9325"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.000794059,
+          "ns_per_operation": 794059,
+          "peak_rss_kib": 3252,
+          "hash": "88bf067a38ae9325"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 516,
+            "seconds": 0.405265244,
+            "ns_per_operation": 785397.759689922,
+            "peak_rss_kib": 3924,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 375,
+            "seconds": 0.347318842,
+            "ns_per_operation": 926183.578666667,
+            "peak_rss_kib": 3984,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 532,
+            "seconds": 0.417128499,
+            "ns_per_operation": 784076.12593985,
+            "peak_rss_kib": 3912,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 496,
+            "seconds": 0.418779111,
+            "ns_per_operation": 844312.723790323,
+            "peak_rss_kib": 3988,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 259,
+            "seconds": 0.256338675,
+            "ns_per_operation": 989724.613899614,
+            "peak_rss_kib": 3984,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 480,
+            "seconds": 0.396606939,
+            "ns_per_operation": 826264.45625,
+            "peak_rss_kib": 3988,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 290,
+            "seconds": 0.294342768,
+            "ns_per_operation": 1014975.062068966,
+            "peak_rss_kib": 3984,
+            "hash": "88bf067a38ae9325"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 590,
+            "seconds": 0.362399221,
+            "ns_per_operation": 614235.968,
+            "peak_rss_kib": 3120,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 564,
+            "seconds": 0.394116393,
+            "ns_per_operation": 698787.931,
+            "peak_rss_kib": 3112,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 600,
+            "seconds": 0.363727756,
+            "ns_per_operation": 606212.927,
+            "peak_rss_kib": 3092,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 626,
+            "seconds": 0.448370593,
+            "ns_per_operation": 716246.954,
+            "peak_rss_kib": 3112,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 564,
+            "seconds": 0.359741757,
+            "ns_per_operation": 637839.995,
+            "peak_rss_kib": 3120,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 592,
+            "seconds": 0.389996576,
+            "ns_per_operation": 658778,
+            "peak_rss_kib": 3152,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 498,
+            "seconds": 0.383862964,
+            "ns_per_operation": 770809.165,
+            "peak_rss_kib": 3148,
+            "hash": "88bf067a38ae9325"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 616,
+            "seconds": 0.416370445,
+            "ns_per_operation": 675926.047,
+            "peak_rss_kib": 3324,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 638,
+            "seconds": 0.433161561,
+            "ns_per_operation": 678936.616,
+            "peak_rss_kib": 3272,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 644,
+            "seconds": 0.386948854,
+            "ns_per_operation": 600852.258,
+            "peak_rss_kib": 3288,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 610,
+            "seconds": 0.381811435,
+            "ns_per_operation": 625920.385,
+            "peak_rss_kib": 3128,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 600,
+            "seconds": 0.381783333,
+            "ns_per_operation": 636305.555,
+            "peak_rss_kib": 3296,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 624,
+            "seconds": 0.453650887,
+            "ns_per_operation": 727004.627,
+            "peak_rss_kib": 3256,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 290,
+            "seconds": 0.26897683,
+            "ns_per_operation": 927506.31,
+            "peak_rss_kib": 3296,
+            "hash": "88bf067a38ae9325"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 0.844312723790323,
+        "verified": 0.658778,
+        "before": 0.675926047
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "gray-lzw": {
+      "sha256": "c838090e164ba39092d1ac2cabc06a5bc58b651fc5ee6f79ae6d08021d872e89",
+      "family": "lzw",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.002393565,
+          "ns_per_operation": 2393565.0,
+          "peak_rss_kib": 4012,
+          "hash": "88bf067a38ae9325"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.001445593,
+          "ns_per_operation": 1445593,
+          "peak_rss_kib": 3148,
+          "hash": "88bf067a38ae9325"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.001414576,
+          "ns_per_operation": 1414576,
+          "peak_rss_kib": 3260,
+          "hash": "88bf067a38ae9325"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 108,
+            "seconds": 0.251595093,
+            "ns_per_operation": 2329584.194444444,
+            "peak_rss_kib": 4016,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 202,
+            "seconds": 0.45026482,
+            "ns_per_operation": 2229033.762376238,
+            "peak_rss_kib": 3884,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 132,
+            "seconds": 0.368625425,
+            "ns_per_operation": 2792616.856060606,
+            "peak_rss_kib": 3884,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 182,
+            "seconds": 0.476733913,
+            "ns_per_operation": 2619417.104395604,
+            "peak_rss_kib": 4012,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 94,
+            "seconds": 0.25156053,
+            "ns_per_operation": 2676175.85106383,
+            "peak_rss_kib": 3884,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 188,
+            "seconds": 0.483340956,
+            "ns_per_operation": 2570962.531914894,
+            "peak_rss_kib": 4008,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 120,
+            "seconds": 0.365763397,
+            "ns_per_operation": 3048028.308333333,
+            "peak_rss_kib": 3884,
+            "hash": "88bf067a38ae9325"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 320,
+            "seconds": 0.42828099,
+            "ns_per_operation": 1338378.09,
+            "peak_rss_kib": 3072,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 310,
+            "seconds": 0.392578122,
+            "ns_per_operation": 1266381.04,
+            "peak_rss_kib": 3124,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 330,
+            "seconds": 0.495841619,
+            "ns_per_operation": 1502550.36,
+            "peak_rss_kib": 3108,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 304,
+            "seconds": 0.433897,
+            "ns_per_operation": 1427292.76,
+            "peak_rss_kib": 3080,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 159,
+            "seconds": 0.270182773,
+            "ns_per_operation": 1699262.72,
+            "peak_rss_kib": 3132,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 302,
+            "seconds": 0.421629695,
+            "ns_per_operation": 1396124.82,
+            "peak_rss_kib": 3128,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 190,
+            "seconds": 0.345378953,
+            "ns_per_operation": 1817783.96,
+            "peak_rss_kib": 3080,
+            "hash": "88bf067a38ae9325"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 362,
+            "seconds": 0.440526733,
+            "ns_per_operation": 1216924.68,
+            "peak_rss_kib": 3108,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 314,
+            "seconds": 0.398054882,
+            "ns_per_operation": 1267690.71,
+            "peak_rss_kib": 3260,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 175,
+            "seconds": 0.411085932,
+            "ns_per_operation": 2349062.47,
+            "peak_rss_kib": 3300,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 224,
+            "seconds": 0.370973535,
+            "ns_per_operation": 1656131.85,
+            "peak_rss_kib": 3252,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 328,
+            "seconds": 0.425534373,
+            "ns_per_operation": 1297360.89,
+            "peak_rss_kib": 3304,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 165,
+            "seconds": 0.305465577,
+            "ns_per_operation": 1851306.53,
+            "peak_rss_kib": 3236,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 212,
+            "seconds": 0.448385765,
+            "ns_per_operation": 2115027.19,
+            "peak_rss_kib": 3276,
+            "hash": "88bf067a38ae9325"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 2.619417104395604,
+        "verified": 1.42729276,
+        "before": 1.6561318500000002
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "rgb-lzw": {
+      "sha256": "8102e856e48f58a655ceb9e36c4f36e3198aebfe63ed6403d30139ba1759b0f8",
+      "family": "lzw",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.016900139,
+          "ns_per_operation": 16900139.0,
+          "peak_rss_kib": 8628,
+          "hash": "cf57ce8ffd4c3325"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.017739686,
+          "ns_per_operation": 17739686,
+          "peak_rss_kib": 5960,
+          "hash": "cf57ce8ffd4c3325"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.009502515,
+          "ns_per_operation": 9502515,
+          "peak_rss_kib": 6072,
+          "hash": "cf57ce8ffd4c3325"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 40,
+            "seconds": 0.47233182,
+            "ns_per_operation": 11808295.5,
+            "peak_rss_kib": 8628,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 42,
+            "seconds": 0.426526429,
+            "ns_per_operation": 10155391.166666666,
+            "peak_rss_kib": 8752,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 25,
+            "seconds": 0.264734767,
+            "ns_per_operation": 10589390.68,
+            "peak_rss_kib": 8628,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 28,
+            "seconds": 0.25403592,
+            "ns_per_operation": 9072711.42857143,
+            "peak_rss_kib": 8748,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 30,
+            "seconds": 0.314913731,
+            "ns_per_operation": 10497124.366666667,
+            "peak_rss_kib": 8756,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 27,
+            "seconds": 0.257940497,
+            "ns_per_operation": 9553351.74074074,
+            "peak_rss_kib": 8756,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 60,
+            "seconds": 0.514552372,
+            "ns_per_operation": 8575872.866666667,
+            "peak_rss_kib": 8632,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 52,
+            "seconds": 0.429481408,
+            "ns_per_operation": 8259257.85,
+            "peak_rss_kib": 6036,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 70,
+            "seconds": 0.39304588,
+            "ns_per_operation": 5614941.14,
+            "peak_rss_kib": 5968,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 82,
+            "seconds": 0.43602779,
+            "ns_per_operation": 5317412.07,
+            "peak_rss_kib": 5916,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 90,
+            "seconds": 0.406814734,
+            "ns_per_operation": 4520163.71,
+            "peak_rss_kib": 5976,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 76,
+            "seconds": 0.405690896,
+            "ns_per_operation": 5338038.11,
+            "peak_rss_kib": 6004,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 44,
+            "seconds": 0.265575207,
+            "ns_per_operation": 6035800.16,
+            "peak_rss_kib": 5952,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 90,
+            "seconds": 0.440984619,
+            "ns_per_operation": 4899829.1,
+            "peak_rss_kib": 5972,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 56,
+            "seconds": 0.451068266,
+            "ns_per_operation": 8054790.46,
+            "peak_rss_kib": 6104,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 56,
+            "seconds": 0.383907061,
+            "ns_per_operation": 6855483.23,
+            "peak_rss_kib": 6108,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 56,
+            "seconds": 0.271151858,
+            "ns_per_operation": 4841997.46,
+            "peak_rss_kib": 6080,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 56,
+            "seconds": 0.372589527,
+            "ns_per_operation": 6653384.41,
+            "peak_rss_kib": 6104,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 84,
+            "seconds": 0.389594677,
+            "ns_per_operation": 4638031.87,
+            "peak_rss_kib": 6100,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 45,
+            "seconds": 0.266095016,
+            "ns_per_operation": 5913222.58,
+            "peak_rss_kib": 5952,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 56,
+            "seconds": 0.337452553,
+            "ns_per_operation": 6025938.45,
+            "peak_rss_kib": 6112,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 10.155391166666666,
+        "verified": 5.33803811,
+        "before": 6.02593845
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "noise-lzw": {
+      "sha256": "f289894e4e541e527288290703e3254c758d821f2261fd615dceb6d0c3e5994d",
+      "family": "lzw",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.008770105,
+          "ns_per_operation": 8770105.0,
+          "peak_rss_kib": 5196,
+          "hash": "ba3744a0368fc2c6"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.005873049,
+          "ns_per_operation": 5873049,
+          "peak_rss_kib": 4340,
+          "hash": "ba3744a0368fc2c6"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.015681211,
+          "ns_per_operation": 15681211,
+          "peak_rss_kib": 4464,
+          "hash": "ba3744a0368fc2c6"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 25,
+            "seconds": 0.304874064,
+            "ns_per_operation": 12194962.56,
+            "peak_rss_kib": 5064,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 29,
+            "seconds": 0.277127607,
+            "ns_per_operation": 9556124.379310345,
+            "peak_rss_kib": 5192,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 48,
+            "seconds": 0.42916187,
+            "ns_per_operation": 8940872.291666666,
+            "peak_rss_kib": 5068,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 28,
+            "seconds": 0.258603416,
+            "ns_per_operation": 9235836.285714285,
+            "peak_rss_kib": 5192,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 58,
+            "seconds": 0.524793741,
+            "ns_per_operation": 9048167.948275862,
+            "peak_rss_kib": 5128,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 58,
+            "seconds": 0.496905525,
+            "ns_per_operation": 8567336.637931034,
+            "peak_rss_kib": 5192,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 28,
+            "seconds": 0.312885146,
+            "ns_per_operation": 11174469.5,
+            "peak_rss_kib": 5192,
+            "hash": "ba3744a0368fc2c6"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 39,
+            "seconds": 0.273732494,
+            "ns_per_operation": 7018781.9,
+            "peak_rss_kib": 4376,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 45,
+            "seconds": 0.2517652,
+            "ns_per_operation": 5594782.22,
+            "peak_rss_kib": 4336,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 82,
+            "seconds": 0.46524981,
+            "ns_per_operation": 5673778.17,
+            "peak_rss_kib": 4344,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 45,
+            "seconds": 0.258218705,
+            "ns_per_operation": 5738193.44,
+            "peak_rss_kib": 4296,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 86,
+            "seconds": 0.463756665,
+            "ns_per_operation": 5392519.36,
+            "peak_rss_kib": 4312,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 44,
+            "seconds": 0.414445095,
+            "ns_per_operation": 9419206.7,
+            "peak_rss_kib": 4348,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 24,
+            "seconds": 0.253014192,
+            "ns_per_operation": 10542258,
+            "peak_rss_kib": 4312,
+            "hash": "ba3744a0368fc2c6"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 54,
+            "seconds": 0.353910237,
+            "ns_per_operation": 6553893.28,
+            "peak_rss_kib": 4512,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 58,
+            "seconds": 0.344810329,
+            "ns_per_operation": 5945005.67,
+            "peak_rss_kib": 4512,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 84,
+            "seconds": 0.444678749,
+            "ns_per_operation": 5293794.63,
+            "peak_rss_kib": 4480,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 47,
+            "seconds": 0.289856204,
+            "ns_per_operation": 6167153.28,
+            "peak_rss_kib": 4480,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 48,
+            "seconds": 0.254136772,
+            "ns_per_operation": 5294516.08,
+            "peak_rss_kib": 4472,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 76,
+            "seconds": 0.456772171,
+            "ns_per_operation": 6010160.14,
+            "peak_rss_kib": 4512,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 76,
+            "seconds": 0.430524016,
+            "ns_per_operation": 5664789.68,
+            "peak_rss_kib": 4512,
+            "hash": "ba3744a0368fc2c6"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 9.235836285714285,
+        "verified": 5.738193440000001,
+        "before": 5.94500567
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "gray-deflate": {
+      "sha256": "c5da261c9cb6a0dcc4e4a9be772e2e2292431435a339771b5ac48118f868c2f6",
+      "family": "deflate",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.002096035,
+          "ns_per_operation": 2096035.0,
+          "peak_rss_kib": 3748,
+          "hash": "88bf067a38ae9325"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.000934521002,
+          "ns_per_operation": 934521.002,
+          "peak_rss_kib": 3036,
+          "hash": "88bf067a38ae9325"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.001100492,
+          "ns_per_operation": 1100492,
+          "peak_rss_kib": 3116,
+          "hash": "88bf067a38ae9325"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 824,
+            "seconds": 0.295935466,
+            "ns_per_operation": 359144.983009709,
+            "peak_rss_kib": 3812,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1104,
+            "seconds": 0.326569152,
+            "ns_per_operation": 295805.391304348,
+            "peak_rss_kib": 3752,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 666,
+            "seconds": 0.252117363,
+            "ns_per_operation": 378554.599099099,
+            "peak_rss_kib": 3748,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1004,
+            "seconds": 0.358434699,
+            "ns_per_operation": 357006.672310757,
+            "peak_rss_kib": 3812,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 891,
+            "seconds": 0.334386297,
+            "ns_per_operation": 375293.262626263,
+            "peak_rss_kib": 3804,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1006,
+            "seconds": 0.370377996,
+            "ns_per_operation": 368168.982107356,
+            "peak_rss_kib": 3748,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 810,
+            "seconds": 0.255745036,
+            "ns_per_operation": 315734.612345679,
+            "peak_rss_kib": 3732,
+            "hash": "88bf067a38ae9325"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 672,
+            "seconds": 0.321498215,
+            "ns_per_operation": 478419.963,
+            "peak_rss_kib": 3000,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 676,
+            "seconds": 0.273088463,
+            "ns_per_operation": 403977.016,
+            "peak_rss_kib": 3028,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 855,
+            "seconds": 0.340679651,
+            "ns_per_operation": 398455.732,
+            "peak_rss_kib": 2976,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 771,
+            "seconds": 0.341507651,
+            "ns_per_operation": 442941.182,
+            "peak_rss_kib": 3000,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 789,
+            "seconds": 0.270285734,
+            "ns_per_operation": 342567.47,
+            "peak_rss_kib": 3056,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 699,
+            "seconds": 0.271886106,
+            "ns_per_operation": 388964.386,
+            "peak_rss_kib": 3060,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 555,
+            "seconds": 0.255995925,
+            "ns_per_operation": 461253.919,
+            "peak_rss_kib": 3048,
+            "hash": "88bf067a38ae9325"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 690,
+            "seconds": 0.394976833,
+            "ns_per_operation": 572430.193,
+            "peak_rss_kib": 3084,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 606,
+            "seconds": 0.320918718,
+            "ns_per_operation": 529568.842,
+            "peak_rss_kib": 3092,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 536,
+            "seconds": 0.31409582,
+            "ns_per_operation": 585999.664,
+            "peak_rss_kib": 3108,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 634,
+            "seconds": 0.384397813,
+            "ns_per_operation": 606305.699,
+            "peak_rss_kib": 3012,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 562,
+            "seconds": 0.356195642,
+            "ns_per_operation": 633800.075,
+            "peak_rss_kib": 3116,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 580,
+            "seconds": 0.282303578,
+            "ns_per_operation": 486730.307,
+            "peak_rss_kib": 3088,
+            "hash": "88bf067a38ae9325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 608,
+            "seconds": 0.385621405,
+            "ns_per_operation": 634245.732,
+            "peak_rss_kib": 3136,
+            "hash": "88bf067a38ae9325"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 0.359144983009709,
+        "verified": 0.403977016,
+        "before": 0.585999664
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "rgb-deflate": {
+      "sha256": "b632fc15ac1a2f0e11879be2ada455cb358f097c2948163f3ad32aca5cd21403",
+      "family": "deflate",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.001905638,
+          "ns_per_operation": 1905638.0,
+          "peak_rss_kib": 7932,
+          "hash": "cf57ce8ffd4c3325"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.0020462,
+          "ns_per_operation": 2046200,
+          "peak_rss_kib": 5200,
+          "hash": "cf57ce8ffd4c3325"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.002059971,
+          "ns_per_operation": 2059971,
+          "peak_rss_kib": 5328,
+          "hash": "cf57ce8ffd4c3325"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 274,
+            "seconds": 0.373104457,
+            "ns_per_operation": 1361695.098540146,
+            "peak_rss_kib": 7928,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 417,
+            "seconds": 0.30079832,
+            "ns_per_operation": 721338.896882494,
+            "peak_rss_kib": 7868,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 300,
+            "seconds": 0.280578314,
+            "ns_per_operation": 935261.046666667,
+            "peak_rss_kib": 7928,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 378,
+            "seconds": 0.266294103,
+            "ns_per_operation": 704481.753968254,
+            "peak_rss_kib": 7856,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 270,
+            "seconds": 0.258744157,
+            "ns_per_operation": 958311.692592592,
+            "peak_rss_kib": 7864,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 360,
+            "seconds": 0.352250324,
+            "ns_per_operation": 978473.122222222,
+            "peak_rss_kib": 7864,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 510,
+            "seconds": 0.363644011,
+            "ns_per_operation": 713027.47254902,
+            "peak_rss_kib": 7932,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 327,
+            "seconds": 0.29537564,
+            "ns_per_operation": 903289.419,
+            "peak_rss_kib": 5192,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 288,
+            "seconds": 0.318007768,
+            "ns_per_operation": 1104193.64,
+            "peak_rss_kib": 5204,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 354,
+            "seconds": 0.34622824,
+            "ns_per_operation": 978045.876,
+            "peak_rss_kib": 5240,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 327,
+            "seconds": 0.309237434,
+            "ns_per_operation": 945680.226,
+            "peak_rss_kib": 5192,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 315,
+            "seconds": 0.349551944,
+            "ns_per_operation": 1109688.71,
+            "peak_rss_kib": 5172,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 264,
+            "seconds": 0.251608386,
+            "ns_per_operation": 953062.068,
+            "peak_rss_kib": 5184,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 288,
+            "seconds": 0.267148674,
+            "ns_per_operation": 927599.563,
+            "peak_rss_kib": 5176,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 249,
+            "seconds": 0.360765528,
+            "ns_per_operation": 1448857.54,
+            "peak_rss_kib": 5364,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 254,
+            "seconds": 0.313801987,
+            "ns_per_operation": 1235440.89,
+            "peak_rss_kib": 5356,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 256,
+            "seconds": 0.291368089,
+            "ns_per_operation": 1138156.6,
+            "peak_rss_kib": 5396,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 186,
+            "seconds": 0.276262672,
+            "ns_per_operation": 1485283.18,
+            "peak_rss_kib": 5344,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 248,
+            "seconds": 0.40780216,
+            "ns_per_operation": 1644363.55,
+            "peak_rss_kib": 5356,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 248,
+            "seconds": 0.38289376,
+            "ns_per_operation": 1543926.45,
+            "peak_rss_kib": 5288,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 244,
+            "seconds": 0.354595901,
+            "ns_per_operation": 1453261.89,
+            "peak_rss_kib": 5344,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 0.935261046666667,
+        "verified": 0.9530620679999999,
+        "before": 1.4532618899999998
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "noise-deflate": {
+      "sha256": "03f7f3ecd33fa602722fd33301ad59c532d7147328438855e44bb190abe06676",
+      "family": "deflate",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.00045062,
+          "ns_per_operation": 450620.0,
+          "peak_rss_kib": 4832,
+          "hash": "ba3744a0368fc2c6"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.000474566001,
+          "ns_per_operation": 474566.001,
+          "peak_rss_kib": 4092,
+          "hash": "ba3744a0368fc2c6"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 1048576,
+          "iterations": 1,
+          "seconds": 0.000503719999,
+          "ns_per_operation": 503719.999,
+          "peak_rss_kib": 4168,
+          "hash": "ba3744a0368fc2c6"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1430,
+            "seconds": 0.319301091,
+            "ns_per_operation": 223287.476223776,
+            "peak_rss_kib": 4756,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1264,
+            "seconds": 0.290186131,
+            "ns_per_operation": 229577.63528481,
+            "peak_rss_kib": 4752,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1328,
+            "seconds": 0.292467783,
+            "ns_per_operation": 220231.764307229,
+            "peak_rss_kib": 4768,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1300,
+            "seconds": 0.293814686,
+            "ns_per_operation": 226011.296923077,
+            "peak_rss_kib": 4764,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1260,
+            "seconds": 0.268948084,
+            "ns_per_operation": 213450.86031746,
+            "peak_rss_kib": 4828,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1626,
+            "seconds": 0.353001238,
+            "ns_per_operation": 217097.932349323,
+            "peak_rss_kib": 4828,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1182,
+            "seconds": 0.250803202,
+            "ns_per_operation": 212185.450084602,
+            "peak_rss_kib": 4828,
+            "hash": "ba3744a0368fc2c6"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 885,
+            "seconds": 0.267876493,
+            "ns_per_operation": 302685.303,
+            "peak_rss_kib": 3984,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1548,
+            "seconds": 0.295567634,
+            "ns_per_operation": 190935.164,
+            "peak_rss_kib": 3992,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1314,
+            "seconds": 0.301689148,
+            "ns_per_operation": 229596.003,
+            "peak_rss_kib": 4000,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1656,
+            "seconds": 0.31857549,
+            "ns_per_operation": 192376.504,
+            "peak_rss_kib": 3988,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1088,
+            "seconds": 0.31672178,
+            "ns_per_operation": 291104.577,
+            "peak_rss_kib": 4004,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1527,
+            "seconds": 0.274404875,
+            "ns_per_operation": 179701.948,
+            "peak_rss_kib": 3984,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1704,
+            "seconds": 0.286046165,
+            "ns_per_operation": 167867.468,
+            "peak_rss_kib": 3984,
+            "hash": "ba3744a0368fc2c6"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1392,
+            "seconds": 0.305717798,
+            "ns_per_operation": 219624.855,
+            "peak_rss_kib": 4200,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1444,
+            "seconds": 0.333217526,
+            "ns_per_operation": 230760.06,
+            "peak_rss_kib": 4212,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1593,
+            "seconds": 0.309254524,
+            "ns_per_operation": 194133.411,
+            "peak_rss_kib": 4248,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1512,
+            "seconds": 0.353525369,
+            "ns_per_operation": 233813.075,
+            "peak_rss_kib": 4172,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1323,
+            "seconds": 0.274713121,
+            "ns_per_operation": 207644.082,
+            "peak_rss_kib": 4152,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1419,
+            "seconds": 0.325477672,
+            "ns_per_operation": 229371.157,
+            "peak_rss_kib": 4260,
+            "hash": "ba3744a0368fc2c6"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1048576,
+            "iterations": 1430,
+            "seconds": 0.275213537,
+            "ns_per_operation": 192457.019,
+            "peak_rss_kib": 4096,
+            "hash": "ba3744a0368fc2c6"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 0.220231764307229,
+        "verified": 0.19237650399999998,
+        "before": 0.219624855
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "gray16-deflate-p2": {
+      "sha256": "0f04131ce28f35544c7423da8e6fece8992e3c1b5f28293ea4f4c35a93fc4ac0",
+      "family": "deflate",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 2097152,
+          "iterations": 1,
+          "seconds": 0.00415822,
+          "ns_per_operation": 4158220.0,
+          "peak_rss_kib": 5856,
+          "hash": "4605ee1b6a5e2825"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 2097152,
+          "iterations": 1,
+          "seconds": 0.003135024,
+          "ns_per_operation": 3135024,
+          "peak_rss_kib": 4188,
+          "hash": "4605ee1b6a5e2825"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 2097152,
+          "iterations": 1,
+          "seconds": 0.00843565,
+          "ns_per_operation": 8435650,
+          "peak_rss_kib": 4332,
+          "hash": "4605ee1b6a5e2825"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 124,
+            "seconds": 0.471177236,
+            "ns_per_operation": 3799816.419354839,
+            "peak_rss_kib": 5856,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 63,
+            "seconds": 0.272170601,
+            "ns_per_operation": 4320168.26984127,
+            "peak_rss_kib": 5780,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 114,
+            "seconds": 0.476509749,
+            "ns_per_operation": 4179910.078947369,
+            "peak_rss_kib": 5792,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 57,
+            "seconds": 0.255621218,
+            "ns_per_operation": 4484582.771929824,
+            "peak_rss_kib": 5856,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 122,
+            "seconds": 0.461650395,
+            "ns_per_operation": 3784019.631147541,
+            "peak_rss_kib": 5848,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 104,
+            "seconds": 0.437322746,
+            "ns_per_operation": 4205026.403846154,
+            "peak_rss_kib": 5792,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 96,
+            "seconds": 0.411809677,
+            "ns_per_operation": 4289684.135416667,
+            "peak_rss_kib": 5792,
+            "hash": "4605ee1b6a5e2825"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 108,
+            "seconds": 0.385652967,
+            "ns_per_operation": 3570860.81,
+            "peak_rss_kib": 4264,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 110,
+            "seconds": 0.291543573,
+            "ns_per_operation": 2650396.12,
+            "peak_rss_kib": 4256,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 106,
+            "seconds": 0.369093514,
+            "ns_per_operation": 3482014.28,
+            "peak_rss_kib": 4268,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 166,
+            "seconds": 0.42186986,
+            "ns_per_operation": 2541384.7,
+            "peak_rss_kib": 4204,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 164,
+            "seconds": 0.414762065,
+            "ns_per_operation": 2529036.98,
+            "peak_rss_kib": 4256,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 83,
+            "seconds": 0.250898135,
+            "ns_per_operation": 3022869.1,
+            "peak_rss_kib": 4224,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 148,
+            "seconds": 0.408585178,
+            "ns_per_operation": 2760710.66,
+            "peak_rss_kib": 4192,
+            "hash": "4605ee1b6a5e2825"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 104,
+            "seconds": 0.525389501,
+            "ns_per_operation": 5051822.12,
+            "peak_rss_kib": 4392,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 94,
+            "seconds": 0.461642308,
+            "ns_per_operation": 4911088.38,
+            "peak_rss_kib": 4340,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 100,
+            "seconds": 0.534944751,
+            "ns_per_operation": 5349447.51,
+            "peak_rss_kib": 4352,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 102,
+            "seconds": 0.454175937,
+            "ns_per_operation": 4452705.26,
+            "peak_rss_kib": 4300,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 100,
+            "seconds": 0.449265647,
+            "ns_per_operation": 4492656.47,
+            "peak_rss_kib": 4316,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 60,
+            "seconds": 0.301868393,
+            "ns_per_operation": 5031139.88,
+            "peak_rss_kib": 4316,
+            "hash": "4605ee1b6a5e2825"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 2097152,
+            "iterations": 52,
+            "seconds": 0.265688951,
+            "ns_per_operation": 5109402.9,
+            "peak_rss_kib": 4296,
+            "hash": "4605ee1b6a5e2825"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 4.205026403846154,
+        "verified": 2.76071066,
+        "before": 5.03113988
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "jpeg-smooth": {
+      "sha256": "e89c015f0a20e86a91e1030e72f488c7131bbc8d724234a07273e0a84975026a",
+      "family": "jpeg",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.002908652,
+          "ns_per_operation": 2908652.0,
+          "peak_rss_kib": 8132,
+          "hash": "cf57ce8ffd4c3325"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.004998268,
+          "ns_per_operation": 4998268,
+          "peak_rss_kib": 5712,
+          "hash": "cf57ce8ffd4c3325"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.004975733,
+          "ns_per_operation": 4975733,
+          "peak_rss_kib": 5772,
+          "hash": "cf57ce8ffd4c3325"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 198,
+            "seconds": 0.409333778,
+            "ns_per_operation": 2067342.313131313,
+            "peak_rss_kib": 8204,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 150,
+            "seconds": 0.351055624,
+            "ns_per_operation": 2340370.826666667,
+            "peak_rss_kib": 8200,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 188,
+            "seconds": 0.385644673,
+            "ns_per_operation": 2051301.452127659,
+            "peak_rss_kib": 8200,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 196,
+            "seconds": 0.455263464,
+            "ns_per_operation": 2322772.775510204,
+            "peak_rss_kib": 8204,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 126,
+            "seconds": 0.296003731,
+            "ns_per_operation": 2349235.96031746,
+            "peak_rss_kib": 8148,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 128,
+            "seconds": 0.387072099,
+            "ns_per_operation": 3024000.7734375,
+            "peak_rss_kib": 8200,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 122,
+            "seconds": 0.269127785,
+            "ns_per_operation": 2205965.450819672,
+            "peak_rss_kib": 8180,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 74,
+            "seconds": 0.259509174,
+            "ns_per_operation": 3506880.73,
+            "peak_rss_kib": 5684,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 110,
+            "seconds": 0.445617988,
+            "ns_per_operation": 4051072.62,
+            "peak_rss_kib": 5712,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 114,
+            "seconds": 0.351227999,
+            "ns_per_operation": 3080947.36,
+            "peak_rss_kib": 5724,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 112,
+            "seconds": 0.382583516,
+            "ns_per_operation": 3415924.25,
+            "peak_rss_kib": 5604,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 92,
+            "seconds": 0.357638359,
+            "ns_per_operation": 3887373.47,
+            "peak_rss_kib": 5716,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 100,
+            "seconds": 0.357225497,
+            "ns_per_operation": 3572254.97,
+            "peak_rss_kib": 5684,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 116,
+            "seconds": 0.413858476,
+            "ns_per_operation": 3567745.48,
+            "peak_rss_kib": 5712,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 80,
+            "seconds": 0.339079013,
+            "ns_per_operation": 4238487.66,
+            "peak_rss_kib": 5824,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 78,
+            "seconds": 0.327680149,
+            "ns_per_operation": 4201027.55,
+            "peak_rss_kib": 5860,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 80,
+            "seconds": 0.357003206,
+            "ns_per_operation": 4462540.08,
+            "peak_rss_kib": 5720,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 104,
+            "seconds": 0.458673593,
+            "ns_per_operation": 4410323.01,
+            "peak_rss_kib": 5808,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 100,
+            "seconds": 0.432745698,
+            "ns_per_operation": 4327456.98,
+            "peak_rss_kib": 5860,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 82,
+            "seconds": 0.361740714,
+            "ns_per_operation": 4411472.12,
+            "peak_rss_kib": 5732,
+            "hash": "cf57ce8ffd4c3325"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 102,
+            "seconds": 0.392491263,
+            "ns_per_operation": 3847953.56,
+            "peak_rss_kib": 5804,
+            "hash": "cf57ce8ffd4c3325"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 2.322772775510204,
+        "verified": 3.56774548,
+        "before": 4.32745698
+      },
+      "max_channel_error": 0,
+      "differing_bytes": 0
+    },
+    "jpeg-texture": {
+      "sha256": "93fcfeee5276a3381c7a2c4e748a3f9dc8fd5b709328b396d05e7922094931eb",
+      "family": "jpeg",
+      "preflight": {
+        "image": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.030096961,
+          "ns_per_operation": 30096961.0,
+          "peak_rss_kib": 10348,
+          "hash": "8b6abffadc342bc9"
+        },
+        "verified": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.045929746,
+          "ns_per_operation": 45929746,
+          "peak_rss_kib": 7828,
+          "hash": "f770ca9c792d75f9"
+        },
+        "before": {
+          "width": 1024,
+          "height": 1024,
+          "bytes": 3145728,
+          "iterations": 1,
+          "seconds": 0.047692433,
+          "ns_per_operation": 47692433,
+          "peak_rss_kib": 7980,
+          "hash": "f770ca9c792d75f9"
+        }
+      },
+      "samples": {
+        "image": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 11,
+            "seconds": 0.258928872,
+            "ns_per_operation": 23538988.36363636,
+            "peak_rss_kib": 10296,
+            "hash": "8b6abffadc342bc9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 11,
+            "seconds": 0.276083438,
+            "ns_per_operation": 25098494.363636363,
+            "peak_rss_kib": 10348,
+            "hash": "8b6abffadc342bc9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 16,
+            "seconds": 0.425179902,
+            "ns_per_operation": 26573743.875,
+            "peak_rss_kib": 10352,
+            "hash": "8b6abffadc342bc9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 10,
+            "seconds": 0.260109435,
+            "ns_per_operation": 26010943.5,
+            "peak_rss_kib": 10232,
+            "hash": "8b6abffadc342bc9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 11,
+            "seconds": 0.272601139,
+            "ns_per_operation": 24781921.727272727,
+            "peak_rss_kib": 10356,
+            "hash": "8b6abffadc342bc9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 11,
+            "seconds": 0.308027524,
+            "ns_per_operation": 28002502.181818184,
+            "peak_rss_kib": 10340,
+            "hash": "8b6abffadc342bc9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 20,
+            "seconds": 0.504930327,
+            "ns_per_operation": 25246516.349999998,
+            "peak_rss_kib": 10236,
+            "hash": "8b6abffadc342bc9"
+          }
+        ],
+        "verified": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 12,
+            "seconds": 0.485096756,
+            "ns_per_operation": 40424729.7,
+            "peak_rss_kib": 7892,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 7,
+            "seconds": 0.286124733,
+            "ns_per_operation": 40874961.9,
+            "peak_rss_kib": 7844,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 7,
+            "seconds": 0.259618303,
+            "ns_per_operation": 37088329,
+            "peak_rss_kib": 7828,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 7,
+            "seconds": 0.287832121,
+            "ns_per_operation": 41118874.4,
+            "peak_rss_kib": 7896,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 7,
+            "seconds": 0.254735389,
+            "ns_per_operation": 36390769.9,
+            "peak_rss_kib": 7852,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 12,
+            "seconds": 0.466494838,
+            "ns_per_operation": 38874569.8,
+            "peak_rss_kib": 7956,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 6,
+            "seconds": 0.250457555,
+            "ns_per_operation": 41742925.8,
+            "peak_rss_kib": 7892,
+            "hash": "f770ca9c792d75f9"
+          }
+        ],
+        "before": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 7,
+            "seconds": 0.262660809,
+            "ns_per_operation": 37522972.7,
+            "peak_rss_kib": 7936,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 7,
+            "seconds": 0.262015635,
+            "ns_per_operation": 37430805,
+            "peak_rss_kib": 7980,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 7,
+            "seconds": 0.275374748,
+            "ns_per_operation": 39339249.7,
+            "peak_rss_kib": 8060,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 10,
+            "seconds": 0.402398123,
+            "ns_per_operation": 40239812.3,
+            "peak_rss_kib": 7944,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 7,
+            "seconds": 0.268854391,
+            "ns_per_operation": 38407770.1,
+            "peak_rss_kib": 8004,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 12,
+            "seconds": 0.478872451,
+            "ns_per_operation": 39906037.6,
+            "peak_rss_kib": 7988,
+            "hash": "f770ca9c792d75f9"
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 3145728,
+            "iterations": 12,
+            "seconds": 0.464109151,
+            "ns_per_operation": 38675762.6,
+            "peak_rss_kib": 7924,
+            "hash": "f770ca9c792d75f9"
+          }
+        ]
+      },
+      "median_ms": {
+        "image": 25.246516349999997,
+        "verified": 40.4247297,
+        "before": 38.6757626
+      },
+      "max_channel_error": 1,
+      "differing_bytes": 82054
+    }
+  },
+  "verified_over_image": {
+    "all": 0.8446762479058224,
+    "uncompressed": 0.7665871122743555,
+    "packbits": 0.7802535499436596,
+    "lzw": 0.562467532669493,
+    "deflate": 0.9004297937026335,
+    "jpeg": 1.5682539891017857
+  }
+}

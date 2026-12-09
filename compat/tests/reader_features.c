@@ -365,6 +365,13 @@ int main(int argc,char **argv){
     uint32_t w=0,h=0;assert(TIFFGetField(t,TIFFTAG_IMAGEWIDTH,&w)&&TIFFGetField(t,TIFFTAG_IMAGELENGTH,&h));
     size_t size=(size_t)w*h*4;uint32_t *rgba=malloc(size+16);assert(rgba);memset(rgba,0xa5,size+16);
     assert(!TIFFReadRGBAImageOriented(t,w,h,rgba,ORIENTATION_TOPLEFT,1));for(size_t i=0;i<size+16;i++)assert(((uint8_t*)rgba)[i]==0xa5);free(rgba);save(argv[3],"ok",2);
+  }else if(!strcmp(mode,"rejectstrip")){
+    tmsize_t n=TIFFStripSize(t);assert(n>0);
+    uint8_t *strip=malloc((size_t)n+16);assert(strip);
+    memset(strip,0xa5,(size_t)n+16);
+    assert(TIFFReadEncodedStrip(t,0,strip,n)==-1);
+    for(size_t i=0;i<(size_t)n+16;i++)assert(strip[i]==0xa5);
+    free(strip);save(argv[3],"ok",2);
   }else if(!strcmp(mode,"reject")){
     uint32_t rows=0;assert(TIFFGetField(t,TIFFTAG_IMAGELENGTH,&rows) && rows>1);
     tmsize_t n=TIFFScanlineSize(t);

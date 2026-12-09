@@ -1,0 +1,104 @@
+{
+  "method": "SIGPROF interrupted instruction; flat self CPU samples",
+  "includes": "process startup, preflight, warmup, timed batch; no call graph",
+  "header": "samples 726 dropped 0 interval_us 1000",
+  "samples": 726,
+  "cpu": 4,
+  "command": [
+    "/workspace/verified-tiff/target/image-rs-bench/target/release/image-rs-tiff-bench",
+    "target/reader-benchmark/inputs/rgb-deflate.tif",
+    "direct",
+    "2500"
+  ],
+  "binary_sha256": "592daaca91ddc0f9bf8009c5e4441f76f005b2f2bbbb0a124843f7ef3333b54a",
+  "input_sha256": "b632fc15ac1a2f0e11879be2ada455cb358f097c2948163f3ad32aca5cd21403",
+  "sampler_sha256": "ed650b8f36d81e61b28bfbfc2f7c97ae60e4d46ce634b98b297d32f021f3cc77",
+  "resolver_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2",
+  "diagnostic_run": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 3145728,
+    "iterations": 3792,
+    "seconds": 2.902308013,
+    "ns_per_operation": 765376.585706751,
+    "peak_rss_kib": 7888,
+    "hash": "cf57ce8ffd4c3325"
+  },
+  "functions": [
+    {
+      "function": "libc.so.6::[unresolved]",
+      "samples": 346,
+      "percent": 47.65840220385675
+    },
+    {
+      "function": "image-rs-tiff-bench::simd_adler32::imp::sse2::imp::update",
+      "samples": 162,
+      "percent": 22.31404958677686
+    },
+    {
+      "function": "image-rs-tiff-bench::miniz_oxide::inflate::core::decompress_fast",
+      "samples": 98,
+      "percent": 13.49862258953168
+    },
+    {
+      "function": "image-rs-tiff-bench::miniz_oxide::inflate::core::transfer",
+      "samples": 44,
+      "percent": 6.0606060606060606
+    },
+    {
+      "function": "image-rs-tiff-bench::miniz_oxide::inflate::core::init_tree",
+      "samples": 35,
+      "percent": 4.820936639118457
+    },
+    {
+      "function": "image-rs-tiff-bench::miniz_oxide::inflate::core::apply_match",
+      "samples": 16,
+      "percent": 2.203856749311295
+    },
+    {
+      "function": "image-rs-tiff-bench::miniz_oxide::inflate::core::decompress_with_limit",
+      "samples": 15,
+      "percent": 2.0661157024793386
+    },
+    {
+      "function": "image-rs-tiff-bench::tiff::decoder::fix_endianness_and_predict",
+      "samples": 3,
+      "percent": 0.4132231404958678
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::ValueReader<core::io::cursor::Cursor<&[u8]>> as tiff::decoder::tag_reader::EntryDecoder>::entry_val",
+      "samples": 1,
+      "percent": 0.13774104683195593
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::ifd::Entry>::decode_values::<core::io::cursor::Cursor<&[u8]>, <tiff::decoder::ifd::Entry>::val<core::io::cursor::Cursor<&[u8]>>::{closure#5}>",
+      "samples": 1,
+      "percent": 0.13774104683195593
+    },
+    {
+      "function": "image-rs-tiff-bench::<image::codecs::tiff::TiffDecoder<core::io::cursor::Cursor<&[u8]>> as image::io::decoder::ImageDecoder>::read_image",
+      "samples": 1,
+      "percent": 0.13774104683195593
+    },
+    {
+      "function": "libc.so.6::malloc@@GLIBC_2.2.5",
+      "samples": 1,
+      "percent": 0.13774104683195593
+    },
+    {
+      "function": "image-rs-tiff-bench::<hashbrown::raw::RawTable<(tiff::decoder::cycles::ComponentId, tiff::decoder::cycles::ComponentId)>>::reserve_rehash::<hashbrown::map::make_hasher<tiff::decoder::cycles::ComponentId, tiff::decoder::cycles::ComponentId, std::hash::random::RandomState>::{closure#0}>",
+      "samples": 1,
+      "percent": 0.13774104683195593
+    },
+    {
+      "function": "image-rs-tiff-bench::<flate2::zlib::read::ZlibDecoder<&mut core::io::cursor::Cursor<&[u8]>> as std::io::Read>::read",
+      "samples": 1,
+      "percent": 0.13774104683195593
+    },
+    {
+      "function": "image-rs-tiff-bench::image_rs_tiff_bench::main",
+      "samples": 1,
+      "percent": 0.13774104683195593
+    }
+  ]
+}

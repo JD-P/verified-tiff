@@ -1,0 +1,19 @@
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running tests/lanes.rs (target/release/deps/lanes-5c654a56ef97956d)
+
+running 13 tests
+test byte_prediction_chain ... ok
+test checksum_sums_match_independent_weighted_reference ... ok
+test color_multiply_exhaustive_and_pack_edges ... ok
+test constant_quads ... ok
+test dispatch_configuration ... ok
+test filter_pack_and_transpose ... ok
+test horizontal_byte_prefixes ... ok
+test identical_chroma_rows ... ok
+test lossless_integer_operations ... ok
+test paired_chroma_rows ... ok
+test rgb_packing_and_alpha_rounding ... ok
+test wide_lanes_boundaries_and_random ... ok
+test wide_rgb_packing ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s

@@ -354,6 +354,35 @@ class ReaderFeatures(unittest.TestCase):
                 self.run_reader('reject',file,oracle=False)
                 self.assertEqual(self.run_reader('crop', file, 2, 2, 1, 0, 0),
                                  bytes([0,0,0,255])*2 + bytes([1,1,1,255])*2)
+
+    def test_aligned_rgb_jpeg_capture_requires_valid_ending(self):
+        from jpeg_fixtures import generated_oracle, make_jpeg_tiff
+
+        for mode in ("self", "shared"):
+            options = dict(w=32, h=48, ch=3, hs=1, vs=1, photo=2, mode=mode,
+                           strip_rows=48, restart=7, quality=95)
+            references = []
+            data = make_jpeg_tiff(**options, references=references)
+            source = self.p / "aligned-rgb.tif"
+            output = self.p / "aligned-rgb.raw"
+            source.write_bytes(data)
+            subprocess.run([str(OUT / "dump"), str(source), "native", str(output)], check=True)
+            expected = generated_oracle(options, references, self.p)
+            actual = output.read_bytes()
+            self.assertEqual(len(actual), len(expected))
+            self.assertLessEqual(max(abs(a-b) for a, b in zip(actual, expected)), 3)
+
+            directory = struct.unpack_from("<I", data, 4)[0]
+            entries = struct.unpack_from("<H", data, directory)[0]
+            tags = {}
+            for offset in range(directory+2, directory+2+12*entries, 12):
+                tag, _, _, value = struct.unpack_from("<HHII", data, offset)
+                tags[tag] = value
+            end = tags[273] + tags[279]
+            self.assertEqual(data[end-2:end], b"\xff\xd9")
+            invalid = data[:end-1] + b"\xd8" + data[end:]
+            self.assertEqual(self.run_reader("rejectstrip", invalid, oracle=False), b"ok")
+
     def test_regions(self):
         for photo,ch in [(1,1),(2,3),(5,4),(8,3)]:
             for tiled,orientation in itertools.product([False,True],[1,2,3,4]):

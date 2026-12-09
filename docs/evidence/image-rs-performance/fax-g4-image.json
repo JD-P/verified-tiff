@@ -1,0 +1,93 @@
+{
+  "method": "SIGPROF interrupted instruction; flat self CPU samples",
+  "includes": "process startup, preflight, warmup, timed batch; no call graph",
+  "header": "samples 1184 dropped 0 interval_us 1000",
+  "samples": 1184,
+  "cpu": 4,
+  "command": [
+    "/workspace/verified-tiff/target/image-rs-bench/target/release/image-rs-tiff-bench",
+    "target/reader-benchmark/inputs/fax-g4.tif",
+    "2500"
+  ],
+  "binary_sha256": "db57f4db914b81e26898be5b6ab36ae99b265b080eea13694dca0ae7bc6dddc1",
+  "input_sha256": "08805714e6c03d6ec3f25e3adcbfcea8ebe0d022827436d106b2509a36404120",
+  "sampler_sha256": "ed650b8f36d81e61b28bfbfc2f7c97ae60e4d46ce634b98b297d32f021f3cc77",
+  "resolver_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2",
+  "diagnostic_run": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 4194304,
+    "iterations": 364,
+    "seconds": 4.713366393,
+    "ns_per_operation": 12948808.771978023,
+    "peak_rss_kib": 7028,
+    "hash": "cd2741ba8eac5b9d"
+  },
+  "functions": [
+    {
+      "function": "image-rs-tiff-bench::<image::metadata::cicp::CicpRgb>::cast_pixels_by_layout::<u8, u8>",
+      "samples": 560,
+      "percent": 47.2972972972973
+    },
+    {
+      "function": "image-rs-tiff-bench::roundf",
+      "samples": 272,
+      "percent": 22.972972972972972
+    },
+    {
+      "function": "image-rs-tiff-bench::image::utils::expand_bits",
+      "samples": 167,
+      "percent": 14.10472972972973
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::stream::Group4Reader<&mut core::io::cursor::Cursor<&[u8]>> as std::io::Read>::read",
+      "samples": 133,
+      "percent": 11.233108108108109
+    },
+    {
+      "function": "libc.so.6::[unresolved]",
+      "samples": 19,
+      "percent": 1.6047297297297298
+    },
+    {
+      "function": "image-rs-tiff-bench::<fax::maps::Entry<fax::maps::Mode>>::find::<fax::ByteReader<std::io::Bytes<std::io::buffered::bufreader::BufReader<core::io::util::Take<&mut core::io::cursor::Cursor<&[u8]>>>>>>",
+      "samples": 17,
+      "percent": 1.4358108108108107
+    },
+    {
+      "function": "libc.so.6::realloc@@GLIBC_2.2.5",
+      "samples": 4,
+      "percent": 0.33783783783783783
+    },
+    {
+      "function": "image-rs-tiff-bench::<fax::maps::Entry<u16>>::find::<fax::ByteReader<std::io::Bytes<std::io::buffered::bufreader::BufReader<core::io::util::Take<&mut core::io::cursor::Cursor<&[u8]>>>>>>",
+      "samples": 4,
+      "percent": 0.33783783783783783
+    },
+    {
+      "function": "image-rs-tiff-bench::<alloc::raw_vec::RawVec<u8>>::grow_one",
+      "samples": 4,
+      "percent": 0.33783783783783783
+    },
+    {
+      "function": "image-rs-tiff-bench::<hashbrown::map::HashMap<tiff::decoder::cycles::ComponentId, tiff::decoder::cycles::ComponentId, std::hash::random::RandomState>>::insert",
+      "samples": 1,
+      "percent": 0.08445945945945946
+    },
+    {
+      "function": "image-rs-tiff-bench::<tiff::decoder::cycles::IfdCycles>::new",
+      "samples": 1,
+      "percent": 0.08445945945945946
+    },
+    {
+      "function": "image-rs-tiff-bench::<alloc::raw_vec::RawVec<u16>>::grow_one",
+      "samples": 1,
+      "percent": 0.08445945945945946
+    },
+    {
+      "function": "image-rs-tiff-bench::image_rs_tiff_bench::main",
+      "samples": 1,
+      "percent": 0.08445945945945946
+    }
+  ]
+}

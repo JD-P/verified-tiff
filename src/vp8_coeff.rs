@@ -150,30 +150,36 @@ pub(super) fn decode(s:&[u8],r:&mut ar::Reader,h:&[i32;1096],kind:usize,ctx:usiz
         res.is_ok() && res.unwrap()<=1 ==> forall|k:int|1<=k<16 ==> #[trigger] final(out)@[k]==old(out)@[k],
 {
     let ghost initial=State {reader:*r,n:first,ctx,zero:false,done:false};
+    // Keep the arithmetic decoder in a private local for the whole block.
+    // This lets the machine-code loop retain its range, value and reservoir in
+    // registers instead of publishing every intermediate symbol through the
+    // macroblock's nested reader field.  Only a complete coefficient block is
+    // committed to the caller.
+    let mut reader=*r;
     let mut n=first;let mut context=ctx;let mut zero=false;let mut done=false;let mut fuel=17usize;
     let ghost goal=finish(s@,h@,kind,q0,q1,initial,out@,17);
     loop
-        invariant r.valid(s@),kind<4,context<3,first<=n<=16,fuel<=17,first<=1,
+        invariant reader.valid(s@),kind<4,context<3,first<=n<=16,fuel<=17,first<=1,
             goal==finish(s@,h@,kind,q0,q1,initial,old(out)@,17),
-            goal==finish(s@,h@,kind,q0,q1,State {reader:*r,n,ctx:context,zero,done},out@,fuel as nat),
+            goal==finish(s@,h@,kind,q0,q1,State {reader,n,ctx:context,zero,done},out@,fuel as nat),
             initial==(State {reader:*old(r),n:first,ctx,zero:false,done:false}),
             forall|i:int|0<=i<16 ==> -32768<=#[trigger] out@[i]<=32767,
             n<=1 ==> forall|k:int|1<=k<16 ==> #[trigger] out@[k]==old(out)@[k],
         decreases fuel,
     {
         reveal_with_fuel(finish,1);
-        if n==16 || done{return Ok(n);}
+        if n==16 || done{*r=reader;return Ok(n);}
         if fuel==0{return Err(Error::Invalid);}
-        let ghost prev=State {reader:*r,n,ctx:context,zero,done};let ghost before=out@;
-        let token=token(s,r,h,kind,n,context,zero)?;
+        let ghost prev=State {reader,n,ctx:context,zero,done};let ghost before=out@;
+        let token=token(s,&mut reader,h,kind,n,context,zero)?;
         if token==0{done=true;}
         else if token==1{n+=1;context=0;zero=true;}
         else{
-            let q=if n==0{q0}else{q1};let (v,reader)=dequant(s,*r,token,q)?;*r=reader;
+            let q=if n==0{q0}else{q1};let (v,next)=dequant(s,reader,token,q)?;reader=next;
             let z=ZIGZAG[n];assert(z<16);out[z]=v;
             n+=1;context=if token==2{1}else{2};zero=false;
         }
-        assert(advance(s@,h@,kind,q0,q1,prev,before)==Some((State {reader:*r,n,ctx:context,zero,done},out@)));fuel-=1;
+        assert(advance(s@,h@,kind,q0,q1,prev,before)==Some((State {reader,n,ctx:context,zero,done},out@)));fuel-=1;
     }
 }
 }

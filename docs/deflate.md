@@ -16,8 +16,10 @@ Predictor 2, 16-bit alpha, BigTIFF, JPEG, and CCITT remain unsupported.
 
 The reader implements RFC 1951 stored, fixed-Huffman, and dynamic-Huffman
 blocks, canonical code assignment, literal/length and distance codes, and
-LZ77 overlapping copies. A fixed 32,768-byte circular buffer retains history
-across blocks. Each strip/tile starts a new history. Distances must refer to
+LZ77 overlapping copies. The streaming decoder retains history across blocks
+in a fixed 32,768-byte circular buffer. When the output buffer covers the
+expansion cap, whole-segment decoding uses its already-written prefix as
+history. Each strip or tile starts a new history. Distances must refer to
 already produced bytes and fit the window declared by the zlib header.
 
 The zlib CMF/FLG check, compression method, window size, and Adler-32 checksum
@@ -46,9 +48,8 @@ the same 250,000 image bytes as libtiff.
 The allocation-free core borrows the immutable source and uses caller-owned
 native-image scratch, followed by the existing verified pixel conversion.
 Scratch and output are each independently limited by `max_output`. Fixed
-Huffman state and the 32 KiB history are additional stack state; this is not a
-claim about exact compiled stack size or process RSS. There is no runtime
-recursion, unsafe codec, C call, or new Cargo dependency.
+Huffman state and the streaming cursor's 32 KiB history are additional stack
+state. Exact compiled stack size and process RSS depend on the build.
 
 For a segment with encoded byte count `C` and expansion cap `B`, the interpreter
 allows `F = 8*C + 2*B + 64` state transitions. Inspection reserves `F+1` work
@@ -158,6 +159,16 @@ is introduced. Applications must explicitly use the combined API to receive
 this whole-image API's one-pass benefit; the existing CLI retains its API.
 Separately, complete native Deflate segment reads through the C adapter now
 decode and validate once into private staging, preserving failure atomicity.
+
+Complete output-backed reads copy whole stored spans and expand overlapping
+matches from the initialized output prefix. The copy contracts prove that a
+match repeats the same bytes as the original one-byte transitions and consumes
+the same fuel. Once the exact stream ending is known, the decoder folds
+Adler-32 over the decoded bytes in batches of up to 4 KiB. The adapter applies
+prediction after the checksum passes. Medium complete reads reserve the
+streaming path's work allowance before fetching payload bytes. Partial reads
+and short final strips whose expansion cap exceeds the output buffer use the
+ring-backed decoder.
 
 The shared Deflate cursor now reduces Adler-32 accumulators every 256 bytes,
 with proved overflow bounds and equivalence modulo 65521. Buffered fields and

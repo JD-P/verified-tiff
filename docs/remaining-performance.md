@@ -1,5 +1,76 @@
 # Remaining reader performance gaps
 
+The separate [image-rs comparison](image-rs-performance.md) profiles the Rust
+`image` 0.25.10 / `tiff` 0.11.3 stack. On 12 mutually supported direct
+native-buffer cases, verified-tiff takes 1.139× image-rs time: it is faster on
+uncompressed, PackBits, and LZW inputs, while Deflate and JPEG remain slower.
+The high-level RGBA result is reported separately because generic color
+conversion dominates image-rs there.
+
+## December 2026 follow-up
+
+The current exact-output sweep covers 95 main decode operations. Relative to
+the freshly retained baseline, their geometric-mean time fell by **8.6%**
+(**1.094× baseline/final**). The resulting aggregate is **0.955× C time**:
+the verified reader is about 4.5% faster than libtiff on this equal-weight
+population. This does not mean every API path is faster. C has the lower median
+on 49 workloads, and 34 are more than 10% slower than C. No main workload is
+more than 10% slower than the local baseline.
+
+All 116 complete output preflights match the baseline byte for byte. Of those,
+114 match libtiff exactly; the two textured-JPEG outputs retain their existing
+bounded channel differences. The run used five shuffled 100 ms rounds on one
+AMD EPYC 9V74 CPU, with a fresh handle and memory callbacks for every operation.
+
+| Family | Workloads | Final/C geometric mean |
+| --- | ---: | ---: |
+| JPEG | 4 | 1.857× |
+| LZW | 15 | 1.187× |
+| Float/complex predictors | 6 | 1.028× |
+| Deflate | 15 | 1.024× |
+| Zstandard | 8 | 1.018× |
+| WebP | 24 | 0.910× |
+| Fax | 8 | 0.879× |
+| LERC | 5 | 0.869× |
+| Other | 10 | 0.545× |
+
+Families are disjoint in this table: float/complex predictor cases take
+precedence over their storage codec. The largest remaining absolute gaps are:
+
+| Workload / operation | Final ms | C ms | Excess ms | Final/C |
+| --- | ---: | ---: | ---: | ---: |
+| JPEG texture / native | 46.996 | 24.336 | 22.660 | 1.931× |
+| JPEG texture / RGBA | 43.621 | 24.859 | 18.762 | 1.755× |
+| VP8 texture / native | 51.832 | 39.700 | 12.132 | 1.306× |
+| Complex64 LZW / scan | 20.584 | 9.833 | 10.751 | 2.093× |
+| VP8 texture / RGBA | 53.407 | 42.877 | 10.529 | 1.246× |
+| Large-strip LZW / crop | 18.185 | 9.808 | 8.377 | 1.854× |
+
+Fresh flat instruction samples from the exact final binaries locate these
+residuals as follows. Shares are percentages of each implementation's sampled
+CPU time, not percentages of the gap to C.
+
+| Workload | Final hotspot | Share | C hotspot |
+| --- | --- | ---: | --- |
+| JPEG texture / native | `jpeg_scan::Cursor::next_samples` (combined entropy and IDCT after fusion) | 82.1% | `decode_mcu` 61.8%; `jpeg_idct_islow` 32.9% |
+| VP8 texture / native | `vp8_image::decode_step` | 80.5% | coefficient/value decode 70.9% |
+| Complex64 LZW / scan | `DirectLzw::advance` | 72.4% | `LZWDecode` 97.9% |
+| Large-strip LZW / crop | `DirectLzw::advance` | 78.6% | `LZWDecode` 75.7% |
+| CMYK Deflate / RGBA | `adapter_color::cmyk` plus generic RGBA placement | 77.8% | CMYK tile conversion 61.1%; zlib 38.2% |
+
+The follow-up already removes the JPEG coefficient-array handoff, complete-LZW
+replay, Predictor 3 scratch image, repeated Zstandard scratch allocation and
+large-image Lab nonlinear arithmetic. The remaining gaps are therefore
+algorithm/code-generation gaps in the loops above, plus small fixed handle/API
+costs on sub-millisecond uncompressed reads. The profiles do not identify work
+limits, allocation checks, checksum validation or strict endings as material
+hotspots, so they do not support a security argument that these residuals are
+necessary costs of verification.
+
+[Proof, benchmark and validation receipt](evidence/performance-followup/summary.json)
+
+## Before the December follow-up
+
 After the [LERC/fax pass](lerc-fax-parity.md), the geometric mean across the
 **95 main decode workloads is 1.000× C time**, down from **1.255×** in the
 freshly rebuilt baseline. The 15 targets average **0.879× C** in this full run;
@@ -12,7 +83,7 @@ in twelve balanced adjacent pairs; their changes were +2.1% (gray LZW scan),
 −0.8% (gray native) and −1.4% (RGB native). Complete outputs of all 116 cases,
 including JPEG, match the rebuilt baseline byte for byte.
 
-## Current measurements
+## Pre-follow-up measurements
 
 These are the frozen seven-round medians in milliseconds, including a fresh
 handle and the complete public operation. The reference is libtiff 4.7.1 with

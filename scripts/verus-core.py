@@ -35,7 +35,7 @@ workers=['--num-threads',str(worker_count)] if native and host.startswith('aarch
 imports=[]
 for name,modules,trust in [
  ('float',['lib.rs','model.rs','cpu.rs'],'Nine numerical contracts and a platform capability are trusted; bodies are not verified.'),
- ('simd',['lib.rs','cpu.rs'],'Thirty fixed-size SIMD integer operation contracts and CPU dispatch are trusted; bodies are not verified.')]:
+ ('simd',['lib.rs','cpu.rs'],'Thirty-one fixed-size SIMD integer operation contracts and CPU dispatch are trusted; bodies are not verified.')]:
  folder=root/('target/trusted-'+name);folder.mkdir(parents=True,exist_ok=True)
  sources=[root/('trusted-'+name)/'src'/m for m in modules]
  paths=sources+[root/'toolchain-lock.json',pathlib.Path(__file__),package/'version.json']

@@ -265,6 +265,40 @@ impl Lzw {
     pub fn width(&self)->(r:usize) requires self.valid(),
         ensures r==code_width(self.dict(),self.legacy()),9<=r<=12,
     {reveal(code_width);LzTable::width(self.table.next,self.legacy)}
+    /// Check a code and report its decoded phrase length without changing the
+    /// dictionary.  A streaming adapter can use this to skip a phrase that is
+    /// wholly before the requested output range instead of expanding 4 KiB
+    /// merely to discover its exact length.
+    #[inline(always)]
+    pub fn phrase_len(&self,c:usize)->(r:Result<usize,Error>)
+        requires self.valid(),
+        ensures
+            r.is_ok()==(c<4096 && (!self.first()||c==256) &&
+                (c==256||c==257||code_valid(self.dict(),self.previous(),c as int,self.legacy()))),
+            r.is_ok() && (c==256||c==257) ==> r.unwrap()==0,
+            r.is_ok() && c!=256 && c!=257 ==> {
+                &&& r.unwrap()==phrase(self.dict(),self.previous(),c as int).len()
+                &&& 1<=r.unwrap()<=4096
+            },
+    {
+        reveal(code_valid);reveal(phrase);
+        if c>=4096||(self.first&&c!=256){return Err(Error::Invalid);}
+        if c==256||c==257{return Ok(0);}
+        if self.table.prev!=256 && self.table.next==4096 && !self.legacy {
+            return Err(Error::Invalid);
+        }
+        if c>self.table.next || (c==self.table.next && self.table.prev==256) {
+            return Err(Error::Invalid);
+        }
+        if c==self.table.next {
+            let (n,_)=self.table.info(self.table.prev);
+            proof { self.table.entry(self.table.prev as int); }
+            Ok(n+1)
+        } else {
+            let (n,_)=self.table.info(c);
+            Ok(n)
+        }
+    }
     #[inline(always)]
     pub fn code(&mut self,c:usize,out:&mut[u8;4096])->(r:Result<usize,Error>)
         requires old(self).valid(),

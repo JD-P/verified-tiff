@@ -47,6 +47,35 @@ mod sse2 {
         (_mm_cvtsi128_si32(sum) as u32,_mm_cvtsi128_si32(weighted) as u32)
     }
 
+    #[cfg_attr(target_arch="x86",target_feature(enable="sse2"))]
+    #[cfg_attr(target_arch="x86_64",inline(always))]
+    pub unsafe fn adler64(a:[u8;64])->(u32,u32) {
+        let x0:__m128i=std::mem::transmute([a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9],a[10],a[11],a[12],a[13],a[14],a[15]]);
+        let x1:__m128i=std::mem::transmute([a[16],a[17],a[18],a[19],a[20],a[21],a[22],a[23],a[24],a[25],a[26],a[27],a[28],a[29],a[30],a[31]]);
+        let x2:__m128i=std::mem::transmute([a[32],a[33],a[34],a[35],a[36],a[37],a[38],a[39],a[40],a[41],a[42],a[43],a[44],a[45],a[46],a[47]]);
+        let x3:__m128i=std::mem::transmute([a[48],a[49],a[50],a[51],a[52],a[53],a[54],a[55],a[56],a[57],a[58],a[59],a[60],a[61],a[62],a[63]]);
+        let z=_mm_setzero_si128();
+        let weighted0=_mm_add_epi32(
+            _mm_madd_epi16(_mm_unpacklo_epi8(x0,z),_mm_setr_epi16(64,63,62,61,60,59,58,57)),
+            _mm_madd_epi16(_mm_unpackhi_epi8(x0,z),_mm_setr_epi16(56,55,54,53,52,51,50,49)));
+        let weighted1=_mm_add_epi32(
+            _mm_madd_epi16(_mm_unpacklo_epi8(x1,z),_mm_setr_epi16(48,47,46,45,44,43,42,41)),
+            _mm_madd_epi16(_mm_unpackhi_epi8(x1,z),_mm_setr_epi16(40,39,38,37,36,35,34,33)));
+        let weighted2=_mm_add_epi32(
+            _mm_madd_epi16(_mm_unpacklo_epi8(x2,z),_mm_setr_epi16(32,31,30,29,28,27,26,25)),
+            _mm_madd_epi16(_mm_unpackhi_epi8(x2,z),_mm_setr_epi16(24,23,22,21,20,19,18,17)));
+        let weighted3=_mm_add_epi32(
+            _mm_madd_epi16(_mm_unpacklo_epi8(x3,z),_mm_setr_epi16(16,15,14,13,12,11,10,9)),
+            _mm_madd_epi16(_mm_unpackhi_epi8(x3,z),_mm_setr_epi16(8,7,6,5,4,3,2,1)));
+        let weighted=_mm_add_epi32(_mm_add_epi32(weighted0,weighted1),_mm_add_epi32(weighted2,weighted3));
+        let weighted=_mm_add_epi32(weighted,_mm_srli_si128::<8>(weighted));
+        let weighted=_mm_add_epi32(weighted,_mm_srli_si128::<4>(weighted));
+        let sum=_mm_add_epi64(_mm_add_epi64(_mm_sad_epu8(x0,z),_mm_sad_epu8(x1,z)),
+                              _mm_add_epi64(_mm_sad_epu8(x2,z),_mm_sad_epu8(x3,z)));
+        let sum=_mm_add_epi64(sum,_mm_srli_si128::<8>(sum));
+        (_mm_cvtsi128_si32(sum) as u32,_mm_cvtsi128_si32(weighted) as u32)
+    }
+
     #[inline]
     #[target_feature(enable="sse2")]
     pub unsafe fn add(a:[i32;4],b:[i32;4])->[i32;4] {save(_mm_add_epi32(load(a),load(b)))}
@@ -634,6 +663,15 @@ pub fn yuv32_rgb(y:[u8;32],u:[u8;32],v:[u8;32])->[u8;96] {
 pub fn adler16(a:[u8;16])->(u32,u32) {
     #[cfg(any(target_arch="x86",target_arch="x86_64"))]
     if available(){return unsafe{sse2::adler16(a)};}
+    let mut sum=0u32;let mut weighted=0u32;
+    for v in a {sum+=u32::from(v);weighted+=sum;}
+    (sum,weighted)
+}
+
+#[inline(always)]
+pub fn adler64(a:[u8;64])->(u32,u32) {
+    #[cfg(any(target_arch="x86",target_arch="x86_64"))]
+    if available(){return unsafe{sse2::adler64(a)};}
     let mut sum=0u32;let mut weighted=0u32;
     for v in a {sum+=u32::from(v);weighted+=sum;}
     (sum,weighted)

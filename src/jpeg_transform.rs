@@ -96,40 +96,53 @@ proof fn dc_col(c:Seq<i64>,y:int,x:int,n:nat)
         else if y==4 {} else if y==5 {} else if y==6 {} else {}
     }
 }
-pub(super) fn idct(c:[i64;64]) -> (out:[u8;64])
-    requires forall|k:int| 0<=k<64 ==> -524288<=#[trigger] c@[k]<=524288,
-    ensures forall|k:int| 0<=k<64 ==> out@[k]==sample(c@,k),
+pub(super) fn idct_dc(c:i32) -> (out:[u8;64])
+    requires -524288<=c<=524288,
+    ensures forall|k:int|0<=k<64 ==> out@[k]==sample(Seq::new(64,|i:int|if i==0 {c as i64}else{0i64}),k),
 {
+    let ghost input=Seq::new(64,|i:int|if i==0 {c as i64}else{0i64});
+    let shifted = c as i64*11585*11585 + 137975824384;
+    let value = if shifted<=0 {0u8} else if shifted>=273804165120 {255u8} else {(shifted/1073741824) as u8};
+    assert forall|k:int|0<=k<64 implies value==#[trigger] sample(input,k) by {dc_col(input,k/8,k%8,8);}
+    [value;64]
+}
+pub(super) fn idct(c:[i32;64]) -> (out:[u8;64])
+    requires forall|k:int| 0<=k<64 ==> -524288<=#[trigger] c@[k]<=524288,
+    ensures forall|k:int| 0<=k<64 ==> out@[k]==sample(Seq::new(64,|i:int|c@[i] as i64),k),
+{
+    let ghost input=Seq::new(64,|i:int|c@[i] as i64);
+    assert(input.len()==64);
     let mut ac = 1usize;
     while ac < 64 && c[ac] == 0
-        invariant 1<=ac<=64, forall|j:int|1<=j<ac ==> c@[j]==0,
+        invariant 1<=ac<=64,input==Seq::new(64,|i:int|c@[i] as i64),forall|j:int|1<=j<ac ==> input[j]==0,
         decreases 64-ac,
     { ac += 1; }
     if ac == 64 {
-        let shifted = c[0]*11585*11585 + 137975824384;
+        let shifted = c[0] as i64*11585*11585 + 137975824384;
         let value = if shifted<=0 {0u8} else if shifted>=273804165120 {255u8} else {(shifted/1073741824) as u8};
-        assert forall|k:int|0<=k<64 implies value==#[trigger] sample(c@,k) by {dc_col(c@,k/8,k%8,8);}
+        assert forall|k:int|0<=k<64 implies value==#[trigger] sample(input,k) by {dc_col(input,k/8,k%8,8);}
         return [value;64];
     }
     let mut t=[0i64;64];let mut v=0usize;
     while v<8
-        invariant v<=8,forall|j:int| 0<=j<64 ==> -524288<=#[trigger] c@[j]<=524288,
-            forall|j:int| 0<=j<v as int*8 ==> t@[j] as int==row(c@,j/8,j%8,8) && -68719476736<=t@[j]<=68719476736,
+        invariant v<=8,input.len()==64,input==Seq::new(64,|i:int|c@[i] as i64),
+            forall|j:int| 0<=j<64 ==> -524288<=#[trigger] input[j]<=524288,
+            forall|j:int| 0<=j<v as int*8 ==> t@[j] as int==row(input,j/8,j%8,8) && -68719476736<=t@[j]<=68719476736,
         decreases 8-v,
     {
         let i=v*8;
-        let a=[c[i],c[i+1],c[i+2],c[i+3],c[i+4],c[i+5],c[i+6],c[i+7]];
-        assert(a@ =~= Seq::new(8,|j:int| c@[v as int*8+j]));
+        let a=[c[i] as i64,c[i+1] as i64,c[i+2] as i64,c[i+3] as i64,c[i+4] as i64,c[i+5] as i64,c[i+6] as i64,c[i+7] as i64];
+        assert(a@ =~= Seq::new(8,|j:int| input[v as int*8+j]));
         let r=transform(a,524288);let mut x=0usize;
         while x<8
-            invariant v<8,i==v*8,x<=8,a@==Seq::new(8,|j:int| c@[v as int*8+j]),
-                forall|j:int| 0<=j<64 ==> -524288<=#[trigger] c@[j]<=524288,
+            invariant v<8,i==v*8,x<=8,input.len()==64,a@==Seq::new(8,|j:int| input[v as int*8+j]),
+                forall|j:int| 0<=j<64 ==> -524288<=#[trigger] input[j]<=524288,
                 forall|j:int| 0<=j<8 ==> r@[j] as int==line(a@,j,8) && -68719476736<=r@[j]<=68719476736,
-                forall|j:int| 0<=j<v as int*8+x ==> t@[j] as int==row(c@,j/8,j%8,8) && -68719476736<=t@[j]<=68719476736,
+                forall|j:int| 0<=j<v as int*8+x ==> t@[j] as int==row(input,j/8,j%8,8) && -68719476736<=t@[j]<=68719476736,
             decreases 8-x,
         {
             proof {
-                line_row(c@,v as int,x as int,8);
+                line_row(input,v as int,x as int,8);
                 vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(i as int+x,8,v as int,x as int);
             }
             t[i+x]=r[x];x=x+1;
@@ -138,23 +151,23 @@ pub(super) fn idct(c:[i64;64]) -> (out:[u8;64])
     }
     let mut out=[0u8;64];let mut x=0usize;
     while x<8
-        invariant x<=8,
-            forall|j:int| 0<=j<64 ==> t@[j] as int==row(c@,j/8,j%8,8) && -68719476736<=t@[j]<=68719476736,
-            forall|j:int| 0<=j<64 && j%8<x ==> out@[j]==sample(c@,j),
+        invariant x<=8,input.len()==64,t@.len()==64,
+            forall|j:int| 0<=j<64 ==> t@[j] as int==row(input,j/8,j%8,8) && -68719476736<=t@[j]<=68719476736,
+            forall|j:int| 0<=j<64 && j%8<x ==> out@[j]==sample(input,j),
         decreases 8-x,
     {
         let a=[t[x],t[8+x],t[16+x],t[24+x],t[32+x],t[40+x],t[48+x],t[56+x]];
         assert(a@ =~= Seq::new(8,|j:int| t@[j*8+x]));
         let r=transform(a,68719476736);let mut y=0usize;
         while y<8
-            invariant x<8,y<=8,a@==Seq::new(8,|j:int| t@[j*8+x]),
-                forall|j:int| 0<=j<64 ==> t@[j] as int==row(c@,j/8,j%8,8) && -68719476736<=t@[j]<=68719476736,
+            invariant x<8,y<=8,input.len()==64,t@.len()==64,a@==Seq::new(8,|j:int| t@[j*8+x]),
+                forall|j:int| 0<=j<64 ==> t@[j] as int==row(input,j/8,j%8,8) && -68719476736<=t@[j]<=68719476736,
                 forall|j:int| 0<=j<8 ==> r@[j] as int==line(a@,j,8) && -9007199254740992<=r@[j]<=9007199254740992,
-                forall|j:int| 0<=j<64 && (j%8<x || (j%8==x && j/8<y)) ==> out@[j]==sample(c@,j),
+                forall|j:int| 0<=j<64 && (j%8<x || (j%8==x && j/8<y)) ==> out@[j]==sample(input,j),
             decreases 8-y,
         {
             let k=y*8+x;
-            proof {line_col(c@,t@,x as int,y as int,8);
+            proof {line_col(input,t@,x as int,y as int,8);
                 vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(k as int,8,y as int,x as int);}
             let v=r[y];let shifted=v+137975824384;
             out[k]=if shifted<=0 {0} else if shifted>=273804165120 {255} else {(shifted/1073741824) as u8};

@@ -8,11 +8,11 @@ This is an attempt at a formally verified replacement library for
 [libtiff](https://en.wikipedia.org/wiki/LibTIFF) written in
 [Rust](https://rust-lang.org/) and [Verus](https://www.cs.cmu.edu/~csd-phd-blog/2023/rust-verification-with-verus/).
 
-The LERC/fax performance pass reduces the geometric mean across 95 public
-reader workloads from 1.26× to 1.00× C libtiff time on the measured x86-64
+The December performance follow-up reduces the geometric mean across 95 public
+reader workloads from 1.045× to 0.955× C libtiff time on the measured x86-64
 host. All 116 benchmark outputs match the rebuilt baseline byte for byte,
-including JPEG. Work budgets, allocation limits and scalar fallbacks remain.
-[Timings, invariants, trust boundary and validation](docs/lerc-fax-parity.md) ·
+including JPEG. Work budgets, allocation limits, strict completing-read endings
+and scalar fallbacks remain. [Current measurements and proof](docs/run-optimization.md#december-2026-parity-follow-up) ·
 [Remaining performance gaps](docs/remaining-performance.md)
 
 In the preceding WebP pass, eighteen targeted public reads took a geometric

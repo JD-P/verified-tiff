@@ -22,6 +22,32 @@ pub(super) fn empty() -> (v:[usize;32])
 {
     [0usize;32]
 }
+// Interleave one complete RGB block row.  Slice bounds are established once
+// at the call site, instead of rechecked for every planar load and packed
+// store in the renderer's inner loop.
+#[inline(always)]
+pub(super) fn interleave_rgb8(red:&[u8],green:&[u8],blue:&[u8],output:&mut[u8])
+    requires red.len()>=8,green.len()>=8,blue.len()>=8,old(output).len()>=24,
+    ensures final(output).len()==old(output).len(),
+        forall|j:int|0<=j<8 ==> final(output)@[3*j]==red@[j]
+            && final(output)@[3*j+1]==green@[j] && final(output)@[3*j+2]==blue@[j],
+        forall|j:int|24<=j<old(output).len() ==> final(output)@[j]==old(output)@[j],
+{
+    let ghost before=output@;
+    output[0]=red[0];output[1]=green[0];output[2]=blue[0];
+    output[3]=red[1];output[4]=green[1];output[5]=blue[1];
+    output[6]=red[2];output[7]=green[2];output[8]=blue[2];
+    output[9]=red[3];output[10]=green[3];output[11]=blue[3];
+    output[12]=red[4];output[13]=green[4];output[14]=blue[4];
+    output[15]=red[5];output[16]=green[5];output[17]=blue[5];
+    output[18]=red[6];output[19]=green[6];output[20]=blue[6];
+    output[21]=red[7];output[22]=green[7];output[23]=blue[7];
+    assert forall|j:int|0<=j<8 implies output@[3*j]==red@[j]
+        && output@[3*j+1]==green@[j] && output@[3*j+2]==blue@[j] by {
+        if j==0{}else if j==1{}else if j==2{}else if j==3{}else if j==4{}else if j==5{}else if j==6{}else{}
+    };
+    assert forall|j:int|24<=j<output.len() implies output@[j]==before[j] by {};
+}
 pub struct JpegSegment<'a> {
     pub(super) input:&'a [u8],pub(super) v:[usize;32],pub(super) bits:Bits,pub(super) count:usize,
     pub(super) legacy:bool,pub(super) ycbcr:bool,pub(super) limited:bool,
@@ -106,6 +132,78 @@ impl<'a> JpegSegment<'a> {
                 decreases w-x,
             {
                 let n=if w-x<8 {w-x} else {8};let count=n*ch;
+                proof {
+                    assert(y as int*row+x as int*ch+count<=self.output) by(nonlinear_arith)
+                        requires y<h,x+n<=w,row as int==w as int*ch,count as int==n as int*ch,
+                            self.output as int==h as int*row,ch>0;
+                }
+                let dst=y*row+x*ch;let mut col=0usize;
+                if ch==3 && hs==1 && self.v[16]==1 && !self.ycbcr && n==8 {
+                    proof {
+                        crate::jpeg_layout::rgb_run(self.v@,x as int,y as int);
+                        assert(y as int*row+x as int*3+24<=self.output) by(nonlinear_arith)
+                            requires y<h,x+8<=w,row as int==w as int*3,
+                                self.output as int==h as int*row;
+                    }
+                    let across=(w+7)/8;
+                    let base=((y/8)*across+x/8)*192+(y%8)*8;
+                    let a=base;let b=base+64;let d=base+128;
+                    proof {
+                        assert(across as int==crate::jpeg_scan::across(self.v@));
+                        assert(a as int==crate::jpeg_layout::index(self.v@,x as int,y as int,0));
+                        assert(b as int==crate::jpeg_layout::index(self.v@,x as int,y as int,1));
+                        assert(d as int==crate::jpeg_layout::index(self.v@,x as int,y as int,2));
+                        assert(a as int+136<=crate::jpeg_scan::total(self.v@)*64);
+                        assert(self.scratch as int==crate::jpeg_scan::total(self.v@)*64);
+                    }
+                    let (_,red_tail)=scratch.split_at(a);let (red,_)=red_tail.split_at(8);
+                    let (_,green_tail)=scratch.split_at(b);let (green,_)=green_tail.split_at(8);
+                    let (_,blue_tail)=scratch.split_at(d);let (blue,_)=blue_tail.split_at(8);
+                    assert forall|j:int,c:int|0<=j<8 && 0<=c<3 implies
+                        (if c==0{red@[j]}else if c==1{green@[j]}else{blue@[j]})
+                            ==#[trigger] self.decoded_byte(dst as int+3*j+c) by {
+                        crate::jpeg_layout::run_index(self.v@,x as int,y as int,0,j);
+                        crate::jpeg_layout::run_index(self.v@,x as int,y as int,1,j);
+                        crate::jpeg_layout::run_index(self.v@,x as int,y as int,2,j);
+                        assert(self.v@[15]==1);
+                        let chroma_phase=(x as int%(8*(self.v@[15] as int)))%(self.v@[15] as int);
+                        vstd::arithmetic::div_mod::lemma_mod_division_less_than_divisor(
+                            x as int%(8*(self.v@[15] as int)),self.v@[15] as int);
+                        assert(0<=chroma_phase<1);
+                        assert(chroma_phase==0) by(nonlinear_arith) requires 0<=chroma_phase<1;
+                        vstd::arithmetic::div_mod::lemma_div_basics(j);
+                        assert(crate::jpeg_layout::index(self.v@,x as int+j,y as int,0)==a as int+j);
+                        assert(crate::jpeg_layout::index(self.v@,x as int+j,y as int,1)==b as int+j);
+                        assert(crate::jpeg_layout::index(self.v@,x as int+j,y as int,2)==d as int+j);
+                        assert(red@[j]==self.sample(x as int+j,y as int,0));
+                        assert(green@[j]==self.sample(x as int+j,y as int,1));
+                        assert(blue@[j]==self.sample(x as int+j,y as int,2));
+                        let k=dst as int+3*j+c;let p=y as int*w+x+j;
+                        assert(k==p*3+c) by(nonlinear_arith)
+                            requires k==dst as int+3*j+c,p==y as int*w+x+j,
+                                dst as int==y as int*row+x as int*3,row as int==w as int*3;
+                        vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(k,3,p,c);
+                        vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(p,w as int,y as int,x as int+j);
+                        if c==0 {assert(red@[j]==self.sample(x as int+j,y as int,c));}
+                        else if c==1 {assert(green@[j]==self.sample(x as int+j,y as int,c));}
+                        else {assert(c==2);assert(blue@[j]==self.sample(x as int+j,y as int,c));}
+                    };
+                    let ghost before_output=output@;
+                    let (_,tail)=output.split_at_mut(dst);let (span,_)=tail.split_at_mut(24);
+                    interleave_rgb8(red,green,blue,span);
+                    assert forall|j:int|0<=j<dst as int+24 implies output@[j]==self.decoded_byte(j) by {
+                        if j<dst {assert(output@[j]==before_output[j]);assert(before_output[j]==self.decoded_byte(j));}
+                        else {
+                            let off=j-dst;let pixel=off/3;let c=off%3;
+                            assert(0<=off<24 && 0<=pixel<8 && 0<=c<3);
+                            vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(off,3,pixel,c);
+                            assert(span@[off]==if c==0{red@[pixel]}else if c==1{green@[pixel]}else{blue@[pixel]});
+                            assert((if c==0{red@[pixel]}else if c==1{green@[pixel]}else{blue@[pixel]})
+                                ==self.decoded_byte(dst as int+3*pixel+c));
+                        }
+                    };
+                    x=x+n;assert(x<w ==> x%8==0);continue;
+                }
                 let a=crate::jpeg_layout::source(&self.v,x,y,0);
                 let ae=crate::jpeg_layout::source(&self.v,x+n-1,y,0);
                 let b=if ch==3 {crate::jpeg_layout::source(&self.v,x,y,1)} else {a};
@@ -122,7 +220,6 @@ impl<'a> JpegSegment<'a> {
                     assert(y as int*row+x as int*ch+count<=self.output) by(nonlinear_arith)
                         requires y<h,x+n<=w,row as int==w as int*ch,count as int==n as int*ch,self.output as int==h as int*row,ch>0;
                 }
-                let dst=y*row+x*ch;let mut col=0usize;
                 while col<n
                     invariant self.well_formed(),w==self.v@[12],h==self.v@[13],ch==self.v@[14],hs==self.v@[15],
                         row as int==w as int*ch,y<h,x<w,x%8==0,0<n<=8,x+n<=w,
@@ -189,6 +286,14 @@ pub(super) open spec fn pixel(s:Seq<u8>,v:Seq<usize>,bits:Bits,legacy:bool,ycbcr
     if ycbcr && v[14]==3 {crate::jpeg_color::color(sample(s,v,bits,legacy,x,y,0),sample(s,v,bits,legacy,x,y,1),sample(s,v,bits,legacy,x,y,2),c,limited)} else {sample(s,v,bits,legacy,x,y,c)}
 }
 pub(super) open spec fn pixel_count(v:Seq<usize>) -> int {v[12] as int*v[13]*v[14]}
+pub(super) open spec fn capture_rgb(v:Seq<usize>,ycbcr:bool) -> bool {
+    !ycbcr && v[14]==3 && v[15]==1 && v[16]==1 && v[12]%8==0 && v[13]%8==0
+}
+pub(super) fn packed_rgb(v:&[usize;32],ycbcr:bool) -> (r:bool)
+    ensures r==capture_rgb(v@,ycbcr),
+{
+    !ycbcr && v[14]==3 && v[15]==1 && v[16]==1 && v[12]%8==0 && v[13]%8==0
+}
 pub(super) open spec fn work(v:Seq<usize>) -> int {js::total(v)*3136+pixel_count(v)}
 #[verifier::opaque]
 pub(super) open spec fn eligible(s:Seq<u8>,v:Seq<usize>,bits:Bits,legacy:bool,l:Limits) -> bool {
@@ -228,7 +333,10 @@ pub(super) fn prepare_into<'a>(s:&'a [u8],v:[usize;32],bits:Bits,legacy:bool,ycb
         forall|k:int|limits.max_output<=k<old(scratch).len() ==> final(scratch)@[k]==old(scratch)@[k],
         r.is_ok() && !r.unwrap().1 ==> final(scratch)@==old(scratch)@,
         r.is_ok() ==> r.unwrap().1==(old(scratch).len()>=r.unwrap().0.scratch),
-        r.is_ok() && r.unwrap().1 ==> forall|k:int|0<=k<r.unwrap().0.scratch ==> final(scratch)@[k]==crate::jpeg_transform::sample(r.unwrap().0.coefficient_blocks()[k/64],k%64),
+        r.is_ok() && r.unwrap().1 && !capture_rgb(v@,ycbcr) ==> forall|k:int|0<=k<r.unwrap().0.scratch
+            ==> final(scratch)@[k]==crate::jpeg_transform::sample(r.unwrap().0.coefficient_blocks()[k/64],k%64),
+        r.is_ok() && r.unwrap().1 && capture_rgb(v@,ycbcr) ==> r.unwrap().0.output<=old(scratch).len()
+            && forall|k:int|0<=k<r.unwrap().0.output ==> final(scratch)@[k]==pixel(s@,v@,bits,legacy,ycbcr,limited,k),
         final(budget).remaining<=old(budget).remaining,
         r.is_ok()==(eligible(s@,v@,bits,legacy,*limits) && old(budget).remaining as int>=work(v@)),
         r.is_ok() ==> final(budget).remaining as int+work(v@)==old(budget).remaining,
@@ -251,7 +359,21 @@ pub(super) fn prepare_into<'a>(s:&'a [u8],v:[usize;32],bits:Bits,legacy:bool,ycb
     assert(work as int<=3137*(limits.max_output as int));
     spend(budget,work)?;
     let capture=scratch.len()>=raw;
-    if capture{js::decode_checked(s,v,bits,count,legacy,scratch)?;}else{js::validate(s,v,bits,count,legacy)?;}
+    if capture {
+        if packed_rgb(&v,ycbcr) {
+            proof {crate::jpeg_layout::rgb_grid(v@);}
+            assert(output==raw);
+            js::decode_rgb_checked(s,v,bits,count,legacy,output,scratch)?;
+            assert forall|k:int|0<=k<output implies scratch@[k]==pixel(s@,v@,bits,legacy,ycbcr,limited,k) by {
+                let blocks=js::finish(s@,v@,js::initial(bits),count as nat,legacy).unwrap().blocks;
+                assert(scratch@[k]==js::rgb_pixel(v@,blocks,k));
+            };
+        } else {
+            js::decode_checked(s,v,bits,count,legacy,scratch)?;
+        }
+    } else {
+        js::validate(s,v,bits,count,legacy)?;
+    }
     Ok((JpegSegment {input:s,v,bits,count,legacy,ycbcr,limited,scratch:raw,output,work},capture))
 }
 pub(super) fn materialize<'a>(s:&'a [u8],v:[usize;32],bits:Bits,legacy:bool,ycbcr:bool,limited:bool,limits:&Limits) -> (r:Result<JpegSegment<'a>,Error>)

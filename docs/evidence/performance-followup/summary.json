@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-09",
+  "baseline_commit": "858cabdbebcf2a04bead88fc79e585c75f3f2e42",
+  "scope": "JPEG, LZW, VP8, Predictor 3, Zstandard and CIELab reader follow-up",
+  "changed_inputs_sha256": {
+    "compat/src/color.rs": "13fb1b3a1db67e1551019d5c6cfa69bebd3aa776ff1f37382280330d5a708b98",
+    "compat/src/decoder.rs": "886980dc1d169b2cc6cdc042e9a5ea85fb043a0b7246d30f4c24947527cd8aac",
+    "compat/src/lib.rs": "1c44ae19763361eb85eff2938cfa9a69b828ac5c86aef29997ac222c46c6b4d3",
+    "compat/src/stream.rs": "b179879072805f1fa6cd221c57e974d60676f8b8ceec988cf6946e0709881284",
+    "src/jpeg_block.rs": "33b46b814ee410b7ed538bacea47e04a22c132fc579f6d87d43daed087e829e1",
+    "src/jpeg_scan.rs": "87ef9ff310c59f35039848e31455a1746005a648df3e15c4d835402379bf2135",
+    "src/native_fp.rs": "0080eb2840c6365fe427394fa5eb69d3478dc54ce3aaf25edca164bafdd99723",
+    "src/native_samples.rs": "e42bb7f81db5bb3a9ffe55a268d5c8e551fa522c57af6f37e16d9f98398ad070",
+    "src/native_stream.rs": "d4fb97ae9b9be94b0ccb72be648e0919f35b3bef4debb6d3fc5eb95ccf107c64",
+    "src/vp8_coeff.rs": "9c4b3cfe1d336925143fd29030bde82293c08ec96593a3d1f0bdd0f262f02bde",
+    "scripts/reject-kernel-optimization.py": "858b21326d086210e796dae4510ee98ccf38ea67f7cf92ec1c8e32b2b7f1dbf5",
+    "scripts/reject-run-optimization.py": "396df5570cf3cca680a177331cfcf0e0430e1e758100d63b8f4e3ff93d500fbf"
+  },
+  "proof": {
+    "whole_crate": true,
+    "verified_obligations": 2641,
+    "errors": 0,
+    "verification_json_sha256": "5f1fca0b626e69bd44d5400eedc8968563c6b2d5ea15c47985fcf4b5e26b6f35",
+    "verification_summary_sha256": "ad6b2ce602403d12b756cad4772204a866d81b2684e6bfd6ec7c6accfa4db8e8",
+    "current_manifest_check": "All 146 core, three trusted-float and two trusted-simd files still match the proof receipt. The later Lab dispatch adjustment is in the unverified C adapter."
+  },
+  "relevant_negative_checks": {
+    "semantic_rejections": 10,
+    "checks": [
+      "jpeg-private-sample",
+      "lerc-round64",
+      "lerc-narrow",
+      "vp8-dc",
+      "vp8-filter",
+      "webp-coordinates",
+      "fp-coordinates",
+      "fp-fused-coordinates",
+      "match-output",
+      "match-work"
+    ],
+    "nightly_policy": "The complete mutation suite remains a nightly/manual gate."
+  },
+  "benchmark": {
+    "host": "AMD EPYC 9V74 80-Core Processor",
+    "cpu": 4,
+    "rounds": 5,
+    "batch_ms": 100,
+    "method": "Shuffled serial runs, fresh handle, memory callbacks, complete output preflight",
+    "raw_receipt": "target/perf-next/final-current.json.gz",
+    "raw_receipt_sha256": "9998dea196d76763242418372de09667ff71640008394c8f64d506e9b0229627",
+    "baseline_library_sha256": "b41f6b9ae3ee6a55932cf8231a90f2c3b5355bccbbbe1c7c7cc20d085798ede6",
+    "final_library_sha256": "a14267433ec9272efe0b153b4c0fbc5beae40369df5412a9526b51ed3849419d",
+    "main_reader_sha256": "1e7215d0d490e2f30d96ae0d899cdb7d8ce47c1432b8c0482721046362bea112",
+    "reference_reader_sha256": "1b833ad8a7e7d48f6082d399c5dffd128db5f051cb876b3ac1c1dc6a6bb41ffe",
+    "output_preflight": {
+      "baseline_final_byte_exact": 116,
+      "libtiff_byte_exact": 114,
+      "bounded_jpeg_differences": 2
+    },
+    "aggregates": [
+      {
+        "population": "main decode",
+        "count": 95,
+        "baseline_over_final": 1.0937742169560656,
+        "final_over_libtiff": 0.9551188539033967,
+        "at_or_faster_than_libtiff": 46
+      },
+      {
+        "population": "all decode",
+        "count": 106,
+        "baseline_over_final": 1.0859883397833237,
+        "final_over_libtiff": 0.9711480453562699,
+        "at_or_faster_than_libtiff": 50
+      },
+      {
+        "population": "all workloads",
+        "count": 116,
+        "baseline_over_final": 1.0764777238661818,
+        "final_over_libtiff": 0.75207206351648,
+        "at_or_faster_than_libtiff": 60
+      }
+    ],
+    "main_regressions_over_ten_percent": 0,
+    "families": [
+      {"family": "JPEG", "count": 4, "baseline_over_final": 1.1667520579829078, "final_over_libtiff": 1.857232092184501},
+      {"family": "WebP", "count": 24, "baseline_over_final": 1.0112685206872976, "final_over_libtiff": 0.9101083512751358},
+      {"family": "Zstandard", "count": 8, "baseline_over_final": 1.2613955306364397, "final_over_libtiff": 1.0182501335355678},
+      {"family": "Predictor 3 float16", "count": 2, "baseline_over_final": 1.678005640191738, "final_over_libtiff": 0.6331606296052952},
+      {"family": "Predictor 3 float32", "count": 2, "baseline_over_final": 1.7822746545154369, "final_over_libtiff": 0.9260317496221052},
+      {"family": "CIELab", "count": 2, "baseline_over_final": 1.2993969649376746, "final_over_libtiff": 0.8198112477662448}
+    ]
+  },
+  "selected_median_ms": [
+    {"fixture": "original-lzw-single-strip.tiff", "mode": "native", "baseline": 6.5397, "final": 0.8989, "libtiff": 1.1178},
+    {"fixture": "float16-deflate-p3", "mode": "native", "baseline": 7.2617, "final": 4.1159, "libtiff": 6.7481},
+    {"fixture": "float32-deflate-p3", "mode": "native", "baseline": 14.8623, "final": 8.5533, "libtiff": 8.4410},
+    {"fixture": "noise-zstd", "mode": "native", "baseline": 0.3460, "final": 0.1046, "libtiff": 0.0903},
+    {"fixture": "lab-deflate", "mode": "rgba", "baseline": 25.7188, "final": 15.1479, "libtiff": 21.3316},
+    {"fixture": "lab-deflate", "mode": "crop", "baseline": 0.4805, "final": 0.4832, "libtiff": 0.5105},
+    {"fixture": "jpeg-smooth", "mode": "native", "baseline": 8.1531, "final": 6.1510, "libtiff": 3.1478},
+    {"fixture": "jpeg-texture", "mode": "native", "baseline": 47.5487, "final": 46.9958, "libtiff": 24.3362},
+    {"fixture": "webp-lossy-texture", "mode": "native", "baseline": 58.6514, "final": 51.8321, "libtiff": 39.7001}
+  ],
+  "fresh_profiles": [
+    {"fixture": "jpeg-texture", "mode": "native", "final_hotspot": "jpeg_scan::Cursor::next_samples", "final_percent": 82.10, "reference_hotspots": "decode_mcu 61.82%; jpeg_idct_islow 32.88%", "final_profile_sha256": "fc9bbc0fd0a9175436e72f24bedbbf2f6c04afafbe46971280c8cb4562e87cc2", "reference_profile_sha256": "3bc100199a4cf1a67937d604438fb1a6860025115c8c4dd4966a64cd5a4fc6c8"},
+    {"fixture": "webp-lossy-texture", "mode": "native", "final_hotspot": "vp8_image::decode_step", "final_percent": 80.50, "reference_hotspots": "GetCoeffsFast 46.28%; GetLargeValue 24.64%", "final_profile_sha256": "d79c693ebecc4606f00aa0671f66a9a89580057db98bcb1b01a99143d4b0c35a", "reference_profile_sha256": "2d9e2e5b4782e075b21ea94c7c609ca20068d96122752d00ca98c8caf7e48666"},
+    {"fixture": "complex64-lzw", "mode": "scan", "final_hotspot": "stream::DirectLzw::advance", "final_percent": 72.35, "reference_hotspots": "LZWDecode 97.85%", "final_profile_sha256": "eaae196928bf4e4017c9b14dcc8ba2f84213bfbfcdb27706bfd81036096e43ad", "reference_profile_sha256": "72f4daae8e072b6847f22d96937bd81389ec95ff429096be7b5f23d468ae26d27"},
+    {"fixture": "large-strip-lzw", "mode": "crop", "final_hotspot": "stream::DirectLzw::advance", "final_percent": 78.61, "reference_hotspots": "LZWDecode 75.66%", "final_profile_sha256": "47b95b9261b978fd2a5fceb80623970b2ba911b1976cb4fa269548a87a69cf7d", "reference_profile_sha256": "e1768b63794e15a6f9075c7c2787a313605e32faf23edaa09a545cdd052fbbbb"},
+    {"fixture": "cmyk-deflate", "mode": "rgba", "final_hotspot": "adapter_color::cmyk", "final_percent": 49.75, "reference_hotspots": "putRGBcontig8bitCMYKtile 61.11%; zlib 38.24%", "final_profile_sha256": "f18137ab3dff6c353e6851a0adb610813e4268f699a05038707beb9c2f77e17e", "reference_profile_sha256": "9e3152cb8b7e949e7f22d96937bd81389ec95ff429096be7b5f23d468ae26d27"}
+  ],
+  "validation": [
+    "cargo test --locked --workspace",
+    "bash scripts/test-compat.sh",
+    "CC=cc VTIFF_SANITIZE=1 VTIFF_COMPAT_OUTPUT=target/compat-sanitize bash scripts/test-compat.sh",
+    "All 116 benchmark output preflights"
+  ]
+}

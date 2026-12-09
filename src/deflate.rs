@@ -101,11 +101,34 @@ proof fn sum_bounds(bytes:Seq<u8>,n:nat)
                 0<=verified_tiff_simd::byte_sum(bytes,n)<=n*255,n>0;
     }
 }
+/// Twice the largest unreduced Adler B value after `p` bytes. Keeping the
+/// factor of two makes the triangular byte-weight bound exact in invariants.
+pub(super) open spec fn checksum_b_bound(p:int) -> int {
+    131040 + 131040*p + 255*p*(p+1)
+}
+proof fn checksum_b_fits(p:int,b:int)
+    requires 0<=p<=4096,0<=b,2*b<=checksum_b_bound(p),
+    ensures b<=usize::MAX,
+{
+    reveal(checksum_b_bound);
+    assert(0<=4096-p && 0<=4097+p);
+    assert(0<=(4096-p)*(4097+p)) by(nonlinear_arith)
+        requires 0<=4096-p,0<=4097+p;
+    assert(p*(p+1)<=4096*4097) by(nonlinear_arith)
+        requires 0<=(4096-p)*(4097+p);
+    assert(checksum_b_bound(p)<=4816105440) by(nonlinear_arith)
+        requires p<=4096,p*(p+1)<=4096*4097;
+    assert(2*b<=4816105440);
+    assert(b<=2408052720) by(nonlinear_arith) requires 2*b<=4816105440;
+    assert(2408052720<=usize::MAX);
+}
 #[inline(always)]
 fn checksum_eight(bytes:&[u8],a:usize,b:usize,pending:usize,Ghost(history):Ghost<Seq<u8>>) -> (r:(usize,usize))
-    requires bytes.len()==8,pending+8<=256,a<=65520+pending*255,b<=65520+pending*130800,
+    requires bytes.len()==8,pending+8<=4096,a<=65520+pending*255,
+        2*(b as int)<=checksum_b_bound(pending as int),
         a%65521==adler1(history),b%65521==adler2(history),
-    ensures r.0<=65520+(pending+8)*255,r.1<=65520+(pending+8)*130800,
+    ensures r.0<=65520+(pending+8)*255,
+        2*(r.1 as int)<=checksum_b_bound((pending+8) as int),
         r.0%65521==adler1(history+bytes@),r.1%65521==adler2(history+bytes@),
 {
     let input=[bytes[0],bytes[1],bytes[2],bytes[3],bytes[4],bytes[5],bytes[6],bytes[7],0u8,0,0,0,0,0,0,0];
@@ -123,26 +146,57 @@ fn checksum_eight(bytes:&[u8],a:usize,b:usize,pending:usize,Ghost(history):Ghost
     assert(0<=weighted<=9180) by(nonlinear_arith) requires 0<=weighted,2*weighted<=255*8*9;
     assert(sums.0<=2040 && 8*sums.0 as int<=sums.1 && sums.1 as int-8*sums.0<=9180);
     let weight=sums.1-8*sums.0;
-    assert(b as int+8*a+weight<=65520+(pending+8)*130800) by(nonlinear_arith)
-        requires b<=65520+pending*130800,a<=65520+pending*255,weight<=9180,pending+8<=256;
+    assert(2*(b as int+8*a+weight)<=checksum_b_bound((pending+8) as int)) by(nonlinear_arith)
+        requires 2*(b as int)<=checksum_b_bound(pending as int),
+            a<=65520+pending*255,2*weight<=255*8*9;
+    proof {checksum_b_fits((pending+8) as int,b as int+8*a+weight);}
     (a+sums.0 as usize,b+8*a+weight as usize)
 }
 /// Four bytes advance B by four times the initial A plus their weighted sum.
 #[inline(always)]
 fn checksum_span(bytes:&[u8], mut a:usize, mut b:usize, pending:usize, Ghost(history):Ghost<Seq<u8>>) -> (r:(usize,usize))
-    requires pending+bytes.len()<=256, a<=65520+pending*255, b<=65520+pending*130800,
+    requires pending+bytes.len()<=4096, a<=65520+pending*255,
+        2*(b as int)<=checksum_b_bound(pending as int),
         a%65521==adler1(history), b%65521==adler2(history),
-    ensures r.0<=65520+(pending+bytes.len())*255, r.1<=65520+(pending+bytes.len())*130800,
+    ensures r.0<=65520+(pending+bytes.len())*255,
+        2*(r.1 as int)<=checksum_b_bound((pending+bytes.len()) as int),
         r.0%65521==adler1(history+bytes@), r.1%65521==adler2(history+bytes@),
 {
     let mut i=0usize;
     while i<bytes.len()
-        invariant i<=bytes.len(), pending+bytes.len()<=256,
-            a<=65520+(pending+i)*255, b<=65520+(pending+i)*130800,
+        invariant i<=bytes.len(), pending+bytes.len()<=4096,
+            a<=65520+(pending+i)*255,
+            2*(b as int)<=checksum_b_bound((pending+i) as int),
             a%65521==adler1(history+bytes@.take(i as int)), b%65521==adler2(history+bytes@.take(i as int)),
         decreases bytes.len()-i,
     {
         let ghost prior=history+bytes@.take(i as int);
+        if bytes.len()-i>=64 && verified_tiff_simd::available() {
+            let span=&bytes[i..i+64];
+            let input=[span[0],span[1],span[2],span[3],span[4],span[5],span[6],span[7],
+                span[8],span[9],span[10],span[11],span[12],span[13],span[14],span[15],
+                span[16],span[17],span[18],span[19],span[20],span[21],span[22],span[23],
+                span[24],span[25],span[26],span[27],span[28],span[29],span[30],span[31],
+                span[32],span[33],span[34],span[35],span[36],span[37],span[38],span[39],
+                span[40],span[41],span[42],span[43],span[44],span[45],span[46],span[47],
+                span[48],span[49],span[50],span[51],span[52],span[53],span[54],span[55],
+                span[56],span[57],span[58],span[59],span[60],span[61],span[62],span[63]];
+            assert(input@ =~= span@);
+            let sums=verified_tiff_simd::adler64(input);
+            proof {adler_span(prior,input@,64,a as int,b as int);}
+            assert(input@.take(64) =~= input@);
+            assert(prior+input@ =~= history+bytes@.take(i as int+64));
+            assert((a as int+sums.0)%65521==adler1(history+bytes@.take(i as int+64)));
+            assert((b as int+64*a+sums.1)%65521==adler2(history+bytes@.take(i as int+64)));
+            assert(a as int+sums.0<=65520+(pending+i+64)*255);
+            proof {sum_bounds(input@,64);}
+            assert(2*(b as int+64*a+sums.1)<=checksum_b_bound((pending+i+64) as int)) by(nonlinear_arith)
+                requires 2*(b as int)<=checksum_b_bound((pending+i) as int),
+                    a<=65520+(pending+i)*255,2*(sums.1 as int)<=255*64*65;
+            proof {checksum_b_fits((pending+i+64) as int,b as int+64*a+sums.1);}
+            b+=64*a+sums.1 as usize;a+=sums.0 as usize;i+=64;
+            continue;
+        }
         if bytes.len()-i>=16 && verified_tiff_simd::available() {
             let span=&bytes[i..i+16];
             let input=[span[0],span[1],span[2],span[3],span[4],span[5],span[6],span[7],span[8],span[9],span[10],span[11],span[12],span[13],span[14],span[15]];
@@ -154,8 +208,11 @@ fn checksum_span(bytes:&[u8], mut a:usize, mut b:usize, pending:usize, Ghost(his
             assert((a as int+sums.0)%65521==adler1(history+bytes@.take(i as int+16)));
             assert((b as int+16*a+sums.1)%65521==adler2(history+bytes@.take(i as int+16)));
             assert(a as int+sums.0<=65520+(pending+i+16)*255);
-            assert(b as int+16*a+sums.1<=65520+(pending+i+16)*130800) by(nonlinear_arith)
-                requires b<=65520+(pending+i)*130800,a<=65520+(pending+i)*255,sums.1<=34680,pending+i+16<=256;
+            proof {sum_bounds(input@,16);}
+            assert(2*(b as int+16*a+sums.1)<=checksum_b_bound((pending+i+16) as int)) by(nonlinear_arith)
+                requires 2*(b as int)<=checksum_b_bound((pending+i) as int),
+                    a<=65520+(pending+i)*255,2*(sums.1 as int)<=255*16*17;
+            proof {checksum_b_fits((pending+i+16) as int,b as int+16*a+sums.1);}
             b+=16*a+sums.1 as usize;a+=sums.0 as usize;i+=16;
             continue;
         }
@@ -179,12 +236,22 @@ fn checksum_span(bytes:&[u8], mut a:usize, mut b:usize, pending:usize, Ghost(his
                 adler_byte(p2,z as u8,a as int+x+y,b as int+2*a+2*x+y);
                 adler_byte(p3,t as u8,a as int+x+y+z,b as int+3*a+3*x+2*y+z);
                 assert(p3.push(t as u8) =~= history+bytes@.take(i as int+4));
+                assert(2*(4*x+3*y+2*z+t)<=255*4*5) by(nonlinear_arith)
+                    requires x<=255,y<=255,z<=255,t<=255;
+                assert(2*(b as int+4*a+4*x+3*y+2*z+t)<=checksum_b_bound((pending+i+4) as int)) by(nonlinear_arith)
+                    requires 2*(b as int)<=checksum_b_bound((pending+i) as int),
+                        a<=65520+(pending+i)*255,2*(4*x+3*y+2*z+t)<=255*4*5;
+                checksum_b_fits((pending+i+4) as int,b as int+4*a+4*x+3*y+2*z+t);
             }
             b += 4*a + 4*x + 3*y + 2*z + t;
             a += x+y+z+t;
             i += 4;
         } else {
             assert(prior.push(x as u8) =~= history+bytes@.take(i as int+1));
+            assert(2*(b as int+a+x)<=checksum_b_bound((pending+i+1) as int)) by(nonlinear_arith)
+                requires 2*(b as int)<=checksum_b_bound((pending+i) as int),
+                    a<=65520+(pending+i)*255,x<=255;
+            proof {checksum_b_fits((pending+i+1) as int,b as int+a+x);}
             a += x;
             b += a;
             i += 1;
@@ -193,6 +260,7 @@ fn checksum_span(bytes:&[u8], mut a:usize, mut b:usize, pending:usize, Ghost(his
     assert(bytes@.take(bytes.len() as int) =~= bytes@);
     (a,b)
 }
+
 pub(super) struct Model {
     pub pos:int,pub mode:u8,pub left:usize,pub distance:usize,pub last:bool,
     pub lit:HModel,pub dist:HModel,pub bytes:Seq<u8>,pub window:usize,
@@ -299,52 +367,132 @@ pub(super) proof fn finish_chunk(s:Seq<u8>,end:int,cap:int,v:Model,n:nat,fuel:na
     }
 }
 
-pub(super) struct Cursor {
+pub(super) struct Cursor<const RING:usize=32768> {
     pub bits:Bits,pub mode:u8,pub left:usize,pub distance:usize,pub last:bool,pub lit:Huff,pub dist:Huff,
-    pub ring:[u8;32768],pub produced:usize,pub window:usize,pub a:usize,pub b:usize,pub pending:usize,
+    pub ring:[u8;RING],pub produced:usize,pub window:usize,pub a:usize,pub b:usize,pub pending:usize,
     pub history:Ghost<Seq<u8>>,
 }
-impl Cursor {
+impl<const RING:usize> Cursor<RING> {
     pub(super) open spec fn model(&self) -> Model {
         Model {pos:self.bits.pos(),mode:self.mode,left:self.left,distance:self.distance,last:self.last,
             lit:self.lit.model(),dist:self.dist.model(),bytes:self.history@,window:self.window}
     }
     pub(super) open spec fn end(&self) -> int {self.bits.end as int}
-    pub(super) open spec fn valid(&self,s:Seq<u8>,cap:int) -> bool {
+    pub(super) open spec fn state_valid(&self,s:Seq<u8>,cap:int) -> bool {
         &&& self.bits.valid(s) && self.bits.end as int+4<=s.len()
         &&& self.mode<=5 && self.lit.valid() && self.dist.valid()
         &&& 1<=self.window<=32768 && self.left<=65535
         &&& self.history@.len()==self.produced && self.produced<=cap
+    }
+
+    /// Parse a block header or Huffman token without publishing a literal.
+    /// Both history representations use exactly the same transition parser.
+    #[inline(always)]
+    fn control(&mut self,s:&[u8],cap:usize) -> (r:Result<Option<u8>,Error>)
+        requires old(self).state_valid(s@,cap as int),
+            old(self).mode==0 || old(self).mode==2 || (old(self).mode==1 || old(self).mode==3) && old(self).left==0,
+        ensures r.is_ok()==transition(s@,old(self).end(),cap as int,old(self).model()).is_some(),
+            r.is_ok() ==> final(self).state_valid(s@,cap as int) && final(self).end()==old(self).end() && final(self).mode<5,
+            r.is_ok() && final(self).mode==1 ==> final(self).bits.bit==0,
+            r.is_ok() ==> final(self).produced==old(self).produced && final(self).history@==old(self).history@,
+            r.is_ok() ==> final(self).a==old(self).a && final(self).b==old(self).b
+                && final(self).pending==old(self).pending && final(self).ring@==old(self).ring@,
+            r.is_ok() ==> match r.unwrap() {
+                Some(byte)=>final(self).produced<cap
+                    && append(final(self).model(),byte)==transition(s@,old(self).end(),cap as int,old(self).model()).unwrap(),
+                None=>final(self).model()==transition(s@,old(self).end(),cap as int,old(self).model()).unwrap(),
+            },
+    {
+        reveal(transition);
+        if self.mode==0 {
+            let last=self.bits.read(s,1)?!=0;let kind=self.bits.read(s,2)?;
+            if kind==0 {
+                self.bits.align();
+                let n=self.bits.read(s,16)?;let inv=self.bits.read(s,16)?;
+                if n+inv!=65535 {return Err(Error::Invalid);}
+                self.left=n;self.mode=1;
+            } else if kind==1 {
+                self.lit=fixed(false)?;self.dist=fixed(true)?;self.mode=2;
+            } else if kind==2 {
+                let (lit,dist)=dynamic(s,&mut self.bits)?;
+                self.lit=lit;self.dist=dist;self.mode=2;
+            } else {return Err(Error::Invalid);}
+            self.last=last;
+        } else if self.mode==2 {
+            let c=self.lit.read(s,&mut self.bits)?;
+            if c<256 {
+                if self.produced==cap {return Err(Error::Invalid);}
+                return Ok(Some(c as u8));
+            } else if c==256 {
+                self.mode=if self.last {4} else {0};
+            } else {
+                if c>285 {return Err(Error::Invalid);}
+                let (base,nb)=length_info(c);
+                let n=base+self.bits.read(s,nb)?;
+                let d=self.dist.read(s,&mut self.bits)?;
+                if d>=30 {return Err(Error::Invalid);}
+                let (base,nb)=distance_info(d);
+                let distance=base+self.bits.read(s,nb)?;
+                if distance>self.produced || distance>self.window || n>cap-self.produced {return Err(Error::Invalid);}
+                self.distance=distance;self.left=n;self.mode=3;
+            }
+        } else if self.mode==1 {
+            self.mode=if self.last {4} else {0};
+        } else {
+            self.mode=2;
+        }
+        Ok(None)
+    }
+
+    pub(super) fn done(&self) -> (r:bool) ensures r==(self.model().mode==5) {self.mode==5}
+}
+impl Cursor {
+    pub(super) open spec fn valid(&self,s:Seq<u8>,cap:int) -> bool {
+        &&& self.state_valid(s,cap)
         &&& self.a%65521==adler1(self.history@) && self.b%65521==adler2(self.history@)
-            && self.pending<=256 && self.a<=65520+self.pending*255 && self.b<=65520+self.pending*130800
+            && self.pending<=4096 && self.a<=65520+self.pending*255
+            && 2*(self.b as int)<=checksum_b_bound(self.pending as int)
         &&& forall|k:int| 0<=k<self.produced && self.produced as int-32768<=k ==> self.ring@[k%32768]==self.history@[k]
     }
     #[inline(always)]
     pub(super) fn push(&mut self,byte:u8,cap:usize)
         requires old(self).produced==old(self).history@.len(),old(self).produced<cap,
             old(self).a%65521==adler1(old(self).history@),old(self).b%65521==adler2(old(self).history@),
-            old(self).pending<=256,old(self).a<=65520+old(self).pending*255,old(self).b<=65520+old(self).pending*130800,
+            old(self).pending<=4096,old(self).a<=65520+old(self).pending*255,
+            2*(old(self).b as int)<=checksum_b_bound(old(self).pending as int),
             forall|k:int| 0<=k<old(self).produced && old(self).produced as int-32768<=k ==> old(self).ring@[k%32768]==old(self).history@[k],
         ensures
             final(self).produced==old(self).produced+1 && final(self).produced<=cap,
             final(self).model()==append(old(self).model(),byte),
             final(self).a%65521==adler1(final(self).history@) && final(self).b%65521==adler2(final(self).history@)
-                && final(self).pending<=256 && final(self).a<=65520+final(self).pending*255 && final(self).b<=65520+final(self).pending*130800,
+                && final(self).pending<=4096 && final(self).a<=65520+final(self).pending*255
+                && 2*(final(self).b as int)<=checksum_b_bound(final(self).pending as int),
             forall|k:int| 0<=k<final(self).produced && final(self).produced as int-32768<=k ==> final(self).ring@[k%32768]==final(self).history@[k],
             final(self).bits==old(self).bits,final(self).lit==old(self).lit,final(self).dist==old(self).dist,
             final(self).history@.len()==final(self).produced,
     {
         let at=self.produced%32768;
         self.ring[at]=byte;
-        // Accumulate bounded chunks; reduction is needed only every 256 bytes.
-        if self.pending==256 {
+        // Accumulate bounded chunks; reduction is needed only every 4 KiB.
+        if self.pending==4096 {
             self.a=self.a%65521;self.b=self.b%65521;self.pending=0;
         }
-        let ghost prior_a=self.a;let ghost prior_b=self.b;
+        let ghost prior_a=self.a;let ghost prior_b=self.b;let ghost prior_pending=self.pending;
+        proof {
+            assert(2*(prior_b as int+prior_a+byte as int)<=checksum_b_bound(prior_pending as int+1)) by(nonlinear_arith)
+                requires 2*(prior_b as int)<=checksum_b_bound(prior_pending as int),
+                    prior_a<=65520+prior_pending*255,byte<=255;
+            checksum_b_fits(prior_pending as int+1,prior_b as int+prior_a+byte as int);
+        }
         self.a=self.a+byte as usize;self.b=self.b+self.a;self.pending=self.pending+1;
         proof {
             assert(self.a%65521==(prior_a%65521+byte as int)%65521);
             assert(self.b%65521==(prior_b%65521+self.a%65521)%65521);
+            assert(2*(self.b as int)<=checksum_b_bound(self.pending as int)) by(nonlinear_arith)
+                requires 2*(prior_b as int)<=checksum_b_bound(prior_pending as int),
+                    prior_a<=65520+prior_pending*255,byte<=255,
+                    self.b as int==prior_b as int+prior_a as int+byte as int,
+                    self.pending==prior_pending+1;
         }
         proof {self.history=Ghost(self.history@.push(byte));}
         self.produced=self.produced+1;
@@ -374,13 +522,15 @@ impl Cursor {
     pub(super) fn emit(&mut self,byte:u8,cap:usize) -> (r:Result<(),Error>)
         requires old(self).produced==old(self).history@.len(),old(self).produced<=cap,
             old(self).a%65521==adler1(old(self).history@),old(self).b%65521==adler2(old(self).history@),
-            old(self).pending<=256,old(self).a<=65520+old(self).pending*255,old(self).b<=65520+old(self).pending*130800,
+            old(self).pending<=4096,old(self).a<=65520+old(self).pending*255,
+            2*(old(self).b as int)<=checksum_b_bound(old(self).pending as int),
             forall|k:int| 0<=k<old(self).produced && old(self).produced as int-32768<=k ==> old(self).ring@[k%32768]==old(self).history@[k],
         ensures r.is_ok()==(old(self).produced<cap),
             r.is_ok() ==> final(self).produced==old(self).produced+1 && final(self).produced<=cap,
             r.is_ok() ==> final(self).model()==append(old(self).model(),byte),
             r.is_ok() ==> final(self).a%65521==adler1(final(self).history@) && final(self).b%65521==adler2(final(self).history@)
-                && final(self).pending<=256 && final(self).a<=65520+final(self).pending*255 && final(self).b<=65520+final(self).pending*130800,
+                && final(self).pending<=4096 && final(self).a<=65520+final(self).pending*255
+                && 2*(final(self).b as int)<=checksum_b_bound(final(self).pending as int),
             r.is_ok() ==> forall|k:int| 0<=k<final(self).produced && final(self).produced as int-32768<=k ==> final(self).ring@[k%32768]==final(self).history@[k],
             final(self).bits==old(self).bits,final(self).lit==old(self).lit,final(self).dist==old(self).dist,
             r.is_ok() ==> final(self).history@.len()==final(self).produced,
@@ -395,12 +545,14 @@ impl Cursor {
         requires old(self).produced==old(self).history@.len(),old(self).produced<=cap,
             bytes.len()<=cap-old(self).produced,bytes.len()<=32768-old(self).produced%32768,
             old(self).a%65521==adler1(old(self).history@),old(self).b%65521==adler2(old(self).history@),
-            old(self).pending<=256,old(self).a<=65520+old(self).pending*255,old(self).b<=65520+old(self).pending*130800,
+            old(self).pending<=4096,old(self).a<=65520+old(self).pending*255,
+            2*(old(self).b as int)<=checksum_b_bound(old(self).pending as int),
             forall|k:int|0<=k<old(self).produced && old(self).produced as int-32768<=k ==> old(self).ring@[k%32768]==old(self).history@[k],
         ensures final(self).produced==old(self).produced+bytes.len(),final(self).produced<=cap,
             final(self).model()==(Model{bytes:old(self).history@+bytes@,..old(self).model()}),
             final(self).a%65521==adler1(final(self).history@),final(self).b%65521==adler2(final(self).history@),
-            final(self).pending<=256,final(self).a<=65520+final(self).pending*255,final(self).b<=65520+final(self).pending*130800,
+            final(self).pending<=4096,final(self).a<=65520+final(self).pending*255,
+            2*(final(self).b as int)<=checksum_b_bound(final(self).pending as int),
             forall|k:int|0<=k<final(self).produced && final(self).produced as int-32768<=k ==> final(self).ring@[k%32768]==final(self).history@[k],
             final(self).bits==old(self).bits,final(self).lit==old(self).lit,final(self).dist==old(self).dist,
     {
@@ -411,16 +563,17 @@ impl Cursor {
             invariant i<=n,n==bytes.len(),start==old(self).produced,dst==start%32768,n<=32768-dst,n<=cap-start,
                 self.produced==start,self.history@==old(self).history@+bytes@.take(i as int),
                 self.a%65521==adler1(self.history@),self.b%65521==adler2(self.history@),
-                self.pending<=256,self.a<=65520+self.pending*255,self.b<=65520+self.pending*130800,
+                self.pending<=4096,self.a<=65520+self.pending*255,
+                2*(self.b as int)<=checksum_b_bound(self.pending as int),
                 self.ring@==ring,self.bits==old(self).bits,self.mode==old(self).mode,self.left==old(self).left,
                 self.distance==old(self).distance,self.last==old(self).last,self.window==old(self).window,
                 self.lit==old(self).lit,self.dist==old(self).dist,
             decreases n-i,
         {
-            if self.pending==256{self.a=self.a%65521;self.b=self.b%65521;self.pending=0;}
+            if self.pending==4096{self.a=self.a%65521;self.b=self.b%65521;self.pending=0;}
             // Fold a bounded checksum span. The reduction check is outside
-            // the byte loop, including for an input ending exactly at 256.
-            let count = (256-self.pending).min(n-i);
+            // the byte loop, including for an input ending exactly at 4 KiB.
+            let count = (4096-self.pending).min(n-i);
             let end = i+count;
             let (_,tail)=bytes.split_at(i);
             let (span,_)=tail.split_at(count);
@@ -497,7 +650,6 @@ impl Cursor {
         self.left=self.left-n;
         if self.mode==1{self.bits.at=self.bits.at+n;}
     }
-    pub(super) fn done(&self) -> (r:bool) ensures r==(self.model().mode==5) {self.mode==5}
     #[inline(always)]
     pub(super) fn match_byte(&mut self,s:&[u8],cap:usize) -> (byte:u8)
         requires old(self).valid(s@,cap as int),old(self).mode==3,old(self).left>0,
@@ -544,45 +696,17 @@ impl Cursor {
             },
     {
         reveal(transition);
-        if self.mode==0 {
-            let last=self.bits.read(s,1)?!=0;let kind=self.bits.read(s,2)?;
-            if kind==0 {
-                self.bits.align();
-                let n=self.bits.read(s,16)?;let inv=self.bits.read(s,16)?;
-                if n+inv!=65535 {return Err(Error::Invalid);}
-                self.left=n;self.mode=1;
-            } else if kind==1 {
-                self.lit=fixed(false)?;self.dist=fixed(true)?;self.mode=2;
-            } else if kind==2 {
-                let (lit,dist)=dynamic(s,&mut self.bits)?;
-                self.lit=lit;self.dist=dist;self.mode=2;
-            } else {return Err(Error::Invalid);}
-            self.last=last;Ok(None)
+        if self.mode==0 || self.mode==2 || (self.mode==1 || self.mode==3) && self.left==0 {
+            let value=self.control(s,cap)?;
+            if let Some(byte)=value {self.push(byte,cap);}
+            Ok(value)
         } else if self.mode==1 {
-            if self.left==0 {self.mode=if self.last {4} else {0};Ok(None)}
-            else {let v=self.bits.read(s,8)? as u8;self.left=self.left-1;self.emit(v,cap)?;Ok(Some(v))}
-        } else if self.mode==2 {
-            let c=self.lit.read(s,&mut self.bits)?;
-            if c<256 {self.emit(c as u8,cap)?;Ok(Some(c as u8))}
-            else if c==256 {self.mode=if self.last {4} else {0};Ok(None)}
-            else {
-                if c>285 {return Err(Error::Invalid);}
-                let (base,nb)=length_info(c);
-                let n=base+self.bits.read(s,nb)?;
-                let d=self.dist.read(s,&mut self.bits)?;
-                if d>=30 {return Err(Error::Invalid);}
-                let (base,nb)=distance_info(d);
-                let distance=base+self.bits.read(s,nb)?;
-                if distance>self.produced || distance>self.window || n>cap-self.produced {return Err(Error::Invalid);}
-                self.distance=distance;self.left=n;self.mode=3;Ok(None)
-            }
+            let v=self.bits.read(s,8)? as u8;self.left=self.left-1;self.emit(v,cap)?;Ok(Some(v))
         } else if self.mode==3 {
-            if self.left==0 {self.mode=2;Ok(None)} else {
-                if self.distance==0 || self.distance>self.produced || self.distance>self.window {return Err(Error::Invalid);}
-                let at=(self.produced-self.distance)%32768;let byte=self.ring[at];
-                assert(byte==self.history@[self.produced as int-self.distance]);
-                self.left=self.left-1;self.emit(byte,cap)?;Ok(Some(byte))
-            }
+            if self.distance==0 || self.distance>self.produced || self.distance>self.window {return Err(Error::Invalid);}
+            let at=(self.produced-self.distance)%32768;let byte=self.ring[at];
+            assert(byte==self.history@[self.produced as int-self.distance]);
+            self.left=self.left-1;self.emit(byte,cap)?;Ok(Some(byte))
         } else {
             if (self.bits.at!=self.bits.end && self.bits.end-self.bits.at!=1)
                 || (self.bits.at!=self.bits.end && self.bits.bit==0) {return Err(Error::Invalid);}
@@ -602,12 +726,13 @@ pub(super) open spec fn initial(s:Seq<u8>,start:int,count:int) -> Option<Model> 
             bytes:Seq::empty(),window:pow(cmf/16+8) as usize})}
     }
 }
-impl Cursor {
-    pub(super) fn new(s:&[u8],start:usize,count:usize,cap:usize) -> (r:Result<Self,Error>)
+impl<const RING:usize> Cursor<RING> {
+    fn new_state(s:&[u8],start:usize,count:usize,cap:usize) -> (r:Result<Self,Error>)
         ensures r.is_ok()==initial(s@,start as int,count as int).is_some(),
-            r.is_ok() ==> r.unwrap().valid(s@,cap as int),
+            r.is_ok() ==> r.unwrap().state_valid(s@,cap as int),
             r.is_ok() ==> r.unwrap().model()==initial(s@,start as int,count as int).unwrap(),
             r.is_ok() ==> r.unwrap().end()==start as int+count-4 && r.unwrap().produced==0,
+            r.is_ok() ==> r.unwrap().a==1 && r.unwrap().b==0 && r.unwrap().pending==0,
     {
         if !checked_range(s.len(),start,count) {return Err(Error::Truncated);}
         if count<6 {return Err(Error::Invalid);}
@@ -631,7 +756,19 @@ impl Cursor {
         assert(blank.model()==huff(Seq::new(288,|i:int|0u8)));
         let history=Ghost(Seq::empty());
         Ok(Self {bits:Bits {at:start+2,bit:0,end:start+count-4},mode:0,left:0,distance:0,last:false,
-            lit:blank,dist:blank,ring:[0u8;32768],produced:0,window,a:1,b:0,pending:0,history})
+            lit:blank,dist:blank,ring:[0u8;RING],produced:0,window,a:1,b:0,pending:0,history})
+    }
+}
+impl Cursor {
+    pub(super) fn new(s:&[u8],start:usize,count:usize,cap:usize) -> (r:Result<Self,Error>)
+        ensures r.is_ok()==initial(s@,start as int,count as int).is_some(),
+            r.is_ok() ==> r.unwrap().valid(s@,cap as int),
+            r.is_ok() ==> r.unwrap().model()==initial(s@,start as int,count as int).unwrap(),
+            r.is_ok() ==> r.unwrap().end()==start as int+count-4 && r.unwrap().produced==0,
+    {
+        let cursor=Self::new_state(s,start,count,cap)?;
+        reveal_with_fuel(adler1,1);reveal_with_fuel(adler2,1);
+        Ok(cursor)
     }
 }
 proof fn zero_number(i:int,n:nat)
@@ -690,6 +827,280 @@ pub(super) fn validate(s:&[u8],start:usize,count:usize,cap:usize,fuel:usize) -> 
     process(s,start,count,cap,fuel,&mut output,0)
 }
 
+spec fn repeated(v:Model,n:nat)->Seq<u8> {
+    Seq::new(n,|i:int|v.bytes[v.bytes.len() as int-v.distance+i%(v.distance as int)])
+}
+
+spec fn repeated_match(v:Model,n:nat)->Model {
+    Model{left:(v.left-n) as usize,bytes:v.bytes+repeated(v,n),..v}
+}
+
+// An overlapping reference repeats the last distance bytes. After one
+// transition those bytes rotate by one, which preserves the remaining run.
+proof fn repeat_step(s:Seq<u8>,end:int,cap:int,v:Model,n:nat)
+    requires v.mode==3,0<n<=v.left,0<v.distance<=v.bytes.len(),v.distance<=v.window,
+        v.bytes.len()+n<=cap,
+    ensures transition(s,end,cap,v).is_some(),
+        repeated_match(v,n)==repeated_match(transition(s,end,cap,v).unwrap(),(n-1) as nat),
+        transition(s,end,cap,v).unwrap().bytes.len()==v.bytes.len()+1,
+        transition(s,end,cap,v).unwrap().left==v.left-1,
+        transition(s,end,cap,v).unwrap().mode==3,
+        transition(s,end,cap,v).unwrap().distance==v.distance,
+        transition(s,end,cap,v).unwrap().window==v.window,
+{
+    reveal(transition);
+    let next=transition(s,end,cap,v).unwrap();
+    let start=v.bytes.len() as int;let distance=v.distance as int;
+    let whole=repeated_match(v,n).bytes;
+    let tail=repeated_match(next,(n-1) as nat).bytes;
+    assert(next.bytes==v.bytes.push(v.bytes[start-distance]));
+    assert(whole.len()==start+n && tail.len()==start+n);
+    assert(whole =~= tail) by {
+        assert forall|k:int|0<=k<start+n implies whole[k]==tail[k] by {
+            if k<start {
+                assert(whole[k]==v.bytes[k]);
+                assert(tail[k]==next.bytes[k]);
+            } else if k==start {
+                quotient_remainder(0,distance);
+                assert(whole[k]==v.bytes[start-distance]);
+                assert(tail[k]==next.bytes[k]);
+                assert(next.bytes[k]==v.bytes[start-distance]);
+            } else {
+                let j=k-start-1;
+                quotient_remainder(j,distance);
+                let lane=j%distance;
+                let from=start+1-distance+lane;
+                assert(0<=from<=start);
+                if lane+1==distance {
+                    assert(j+1==distance*(j/distance+1)) by(nonlinear_arith)
+                        requires j==distance*(j/distance)+lane,lane+1==distance;
+                    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(j+1,distance,j/distance+1,0);
+                    assert(next.bytes[from]==v.bytes[start-distance]);
+                } else {
+                    assert(j+1==distance*(j/distance)+lane+1) by(nonlinear_arith)
+                        requires j==distance*(j/distance)+lane;
+                    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(j+1,distance,j/distance,lane+1);
+                    assert(next.bytes[from]==v.bytes[from]);
+                }
+                assert(tail[k]==next.bytes[from]);
+                assert(whole[k]==v.bytes[start-distance+(j+1)%distance]);
+            }
+        };
+    };
+}
+
+proof fn finish_repeat(s:Seq<u8>,end:int,cap:int,v:Model,n:nat,fuel:nat)
+    requires v.mode==3,n<=v.left,0<v.distance<=v.bytes.len(),v.distance<=v.window,
+        v.bytes.len()+n<=cap,n<=fuel,
+    ensures finish(s,end,cap,v,fuel)==finish(s,end,cap,repeated_match(v,n),(fuel-n) as nat),
+    decreases n,
+{
+    if n==0 {
+        assert(v.bytes+repeated(v,0) =~= v.bytes);
+    } else {
+        repeat_step(s,end,cap,v,n);
+        reveal_with_fuel(finish,1);
+        finish_repeat(s,end,cap,transition(s,end,cap,v).unwrap(),(n-1) as nat,(fuel-1) as nat);
+    }
+}
+
+/// The copied prefix grows by at least a factor of two for overlapping
+/// references. Every read stays in already-initialized output.
+#[inline(always)]
+#[verifier::spinoff_prover]
+fn copy_match(out:&mut[u8],start:usize,distance:usize,count:usize)
+    requires 0<distance<=start,start as int+count<=old(out).len(),
+    ensures final(out).len()==old(out).len(),
+        forall|k:int|0<=k<count ==> #[trigger] final(out)@[start as int+k]
+            ==old(out)@[start as int-distance+k%(distance as int)],
+        forall|i:int|0<=i<old(out).len() && !(start<=i<start as int+count)
+            ==> final(out)@[i]==old(out)@[i],
+{
+    let source=start-distance;
+    if distance==1 {
+        let value=out[source];
+        fill_byte_run(out,start,count,value);
+        assert forall|k:int|0<=k<count implies #[trigger] out@[start as int+k]
+            ==old(out)@[start as int-distance+k%(distance as int)] by {quotient_remainder(k,1);}
+        return;
+    }
+    let mut written=0usize;
+    while written<count
+        invariant 0<distance<=start,source as int==start as int-distance,written<=count,
+            written<count ==> (written as int)%(distance as int)==0,
+            start as int+count<=out.len(),out.len()==old(out).len(),
+            forall|k:int|0<=k<written ==> #[trigger] out@[start as int+k]
+                ==old(out)@[source as int+k%(distance as int)],
+            forall|i:int|0<=i<old(out).len() && !(start<=i<start as int+written)
+                ==> #[trigger] out@[i]==old(out)@[i],
+        decreases count-written,
+    {
+        let size=(distance+written).min(count-written);
+        let ghost before=out@;
+        copy_from_prefix(out,source,start+written,size);
+        assert forall|k:int|0<=k<written+size implies #[trigger] out@[start as int+k]
+            ==old(out)@[source as int+k%(distance as int)] by {
+            if k>=written {
+                let j=k-written;
+                let d=distance as int;
+                quotient_remainder(j,d);quotient_remainder(written as int,d);
+                assert(k==d*((written as int)/d+j/d)+j%d) by(nonlinear_arith)
+                    requires k==written as int+j,written as int==d*((written as int)/d),
+                        j==d*(j/d)+j%d;
+                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(k,d,(written as int)/d+j/d,j%d);
+                assert(0<=j<size);
+                assert(out@[start as int+written+j]==before[source as int+j]);
+                if j<distance {
+                    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(j,d,0,j);
+                    assert(before[source as int+j]==old(out)@[source as int+j]);
+                } else {
+                    assert(0<=j-d<written);
+                    assert(source as int+j==start as int+(j-d));
+                    quotient_remainder(j-d,d);
+                    assert(j==d*((j-d)/d+1)+(j-d)%d) by(nonlinear_arith)
+                        requires j-d==d*((j-d)/d)+(j-d)%d;
+                    vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(j,d,(j-d)/d+1,(j-d)%d);
+                }
+            } else {assert(out@[start as int+k]==before[start as int+k]);}
+        };
+        assert forall|i:int|0<=i<out.len() && !(start<=i<start as int+written+size)
+            implies out@[i]==old(out)@[i] by {assert(out@[i]==before[i]);};
+        proof {
+            if written+size<count {
+                let d=distance as int;let end=written as int+size;
+                quotient_remainder(written as int,d);
+                assert(end==d*(2*((written as int)/d)+1)) by(nonlinear_arith)
+                    requires size as int==d+written,written as int==d*((written as int)/d),end==written as int+size;
+                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(end,d,2*((written as int)/d)+1,0);
+            }
+        }
+        written+=size;
+    }
+}
+
+fn output_adler(out:&[u8],len:usize)->(r:usize)
+    requires len<=out.len(),
+    ensures r==65536*adler2(out@.take(len as int))+adler1(out@.take(len as int)),
+{
+    let mut start=0usize;let mut a=1usize;let mut b=0usize;
+    while start<len
+        invariant start<=len<=out.len(),a<=65520,b<=65520,
+            a==adler1(out@.take(start as int)),b==adler2(out@.take(start as int)),
+        decreases len-start,
+    {
+        let n=(len-start).min(4096);
+        let (_,tail)=out.split_at(start);let (span,_)=tail.split_at(n);
+        let (new_a,new_b)=checksum_span(span,a,b,0,Ghost(out@.take(start as int)));
+        assert(out@.take(start as int)+span@ =~= out@.take(start as int+n));
+        a=new_a%65521;b=new_b%65521;
+        start+=n;
+    }
+    b*65536+a
+}
+
+// A full private decode buffer already retains the entire history. Defer
+// the checksum until all bytes are available, then fold them in wide batches.
+#[verifier::spinoff_prover]
+fn process_output(s:&[u8],start:usize,count:usize,cap:usize,fuel:usize,output:&mut[u8])->(r:Result<usize,Error>)
+    requires cap<=old(output).len(),
+    ensures r.is_ok()==result(s@,start as int,count as int,cap as int,fuel as nat).is_some(),
+        r.is_ok() ==> r.unwrap()==result(s@,start as int,count as int,cap as int,fuel as nat).unwrap().len(),
+        r.is_ok() ==> r.unwrap()<=cap,
+        final(output).len()==old(output).len(),
+        r.is_ok() ==> forall|k:int|0<=k<r.unwrap() ==> final(output)@[k]
+            ==result(s@,start as int,count as int,cap as int,fuel as nat).unwrap()[k],
+        forall|k:int|cap<=k<old(output).len() ==> final(output)@[k]==old(output)@[k],
+{
+    reveal(result);
+    let mut cursor=Cursor::<0>::new_state(s,start,count,cap)?;
+    assert(output@.take(0) =~= cursor.history@);
+    let mut left=fuel;
+    while left>0
+        invariant cursor.state_valid(s@,cap as int),cursor.mode<5,cursor.mode==1 ==> cursor.bits.bit==0,
+            left<=fuel,cursor.end()==start as int+count-4,
+            result(s@,start as int,count as int,cap as int,fuel as nat)
+                ==finish(s@,cursor.end(),cap as int,cursor.model(),left as nat),
+            cap<=output.len(),output.len()==old(output).len(),
+            output@.take(cursor.produced as int)==cursor.history@,
+            forall|k:int|cap<=k<output.len() ==> #[trigger] output@[k]==old(output)@[k],
+        decreases left,
+    {
+        reveal_with_fuel(finish,1);
+        let ghost prior=cursor.model();
+        let ghost before=output@;
+        let pos=cursor.produced;
+        if cursor.mode==4 {
+            reveal(transition);
+            if (cursor.bits.at!=cursor.bits.end && cursor.bits.end-cursor.bits.at!=1)
+                || (cursor.bits.at!=cursor.bits.end && cursor.bits.bit==0) {return Err(Error::Invalid);}
+            let checksum=read32(s,cursor.bits.end,false)?;
+            if checksum as usize!=output_adler(output,pos) {return Err(Error::Invalid);}
+            assert(transition(s@,cursor.end(),cap as int,prior)==Some(Model{mode:5,..prior}));
+            reveal_with_fuel(finish,2);
+            return Ok(pos);
+        }
+        if cursor.left>0 && (cursor.mode==1 || cursor.mode==3) {
+            reveal(transition);
+            let n=cursor.left.min(left).min(cap-pos);
+            let (size,Ghost(next))=if cursor.mode==1 {
+                let at=cursor.bits.at;
+                if at==cursor.bits.end {return Err(Error::Truncated);}
+                if n==0 {return Err(Error::Invalid);}
+                let size=n.min(cursor.bits.end-at);
+                proof {finish_chunk(s@,cursor.end(),cap as int,prior,size as nat,left as nat);}
+                copy_byte_run(s,at,output,pos,size,false);
+                cursor.bits.at+=size;
+                let ghost next=chunk(s@,prior,size as nat);
+                assert forall|q:int|0<=q<pos as int+size implies #[trigger] output@[q]==next.bytes[q] by {
+                    if q<pos {
+                        assert(output@[q]==before[q]);
+                        assert(before[q]==prior.bytes[q]);
+                    } else {
+                        let j=q-pos;
+                        assert(0<=j<size);
+                        assert(output@[pos as int+j]==s@[at as int+j]);
+                    }
+                };
+                (size,Ghost(next))
+            } else {
+                let distance=cursor.distance;
+                if distance==0 || distance>pos || distance>cursor.window || n==0 {return Err(Error::Invalid);}
+                proof {finish_repeat(s@,cursor.end(),cap as int,prior,n as nat,left as nat);}
+                copy_match(output,pos,distance,n);
+                let ghost next=repeated_match(prior,n as nat);
+                assert forall|q:int|0<=q<pos as int+n implies #[trigger] output@[q]==next.bytes[q] by {
+                    if q<pos {
+                        assert(output@[q]==before[q]);
+                        assert(before[q]==prior.bytes[q]);
+                    } else {
+                        let j=q-pos;
+                        let source=pos as int-distance+j%(distance as int);
+                        quotient_remainder(j,distance as int);
+                        assert(output@[pos as int+j]==before[source]);
+                        assert(before[source]==prior.bytes[source]);
+                    }
+                };
+                (n,Ghost(next))
+            };
+            cursor.produced+=size;cursor.left-=size;
+            cursor.history=Ghost(next.bytes);
+            assert(output@.take(cursor.produced as int) =~= cursor.history@);
+            assert(cursor.model()==next);
+            left-=size;
+        } else {
+            if let Some(byte)=cursor.control(s,cap)? {
+                output[pos]=byte;
+                cursor.produced+=1;
+                cursor.history=Ghost(cursor.history@.push(byte));
+                assert(output@.take(cursor.produced as int) =~= cursor.history@);
+            }
+            left-=1;
+        }
+    }
+    reveal_with_fuel(finish,1);
+    Err(Error::Limit)
+}
+
 // Validate and emit in the same traversal. The original validator uses an
 // empty sink; TIFF's combined path supplies the visible strip buffer.
 pub(super) fn process(s:&[u8],start:usize,count:usize,cap:usize,fuel:usize,output:&mut [u8],write:usize) -> (r:Result<usize,Error>)
@@ -701,6 +1112,7 @@ pub(super) fn process(s:&[u8],start:usize,count:usize,cap:usize,fuel:usize,outpu
         r.is_ok() ==> forall|k:int| 0<=k<write && k<r.unwrap() ==> final(output)@[k]==result(s@,start as int,count as int,cap as int,fuel as nat).unwrap()[k],
         forall|k:int| write<=k<old(output).len() ==> final(output)@[k]==old(output)@[k],
 {
+    if cap==write {return process_output(s,start,count,cap,fuel,output);}
     reveal(result);
     let mut c=Cursor::new(s,start,count,cap)?;
     let mut left=fuel;

@@ -1,0 +1,146 @@
+{
+  "date": "2026-12-09",
+  "comparison": "image crate 0.25.10 with tiff 0.11.3",
+  "host": {
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "logical_cpu": 4,
+    "kernel": "Linux 6.18.64 x86_64",
+    "rustc": "1.98.1 (48a229cea 2026-09-01)"
+  },
+  "method": {
+    "rounds": 7,
+    "batch_ms": 200,
+    "ordering": "shuffled serial",
+    "input": "preloaded before timing",
+    "decoder_lifetime": "fresh decoder or handle per operation",
+    "hashing": "outside timed region",
+    "primary_image_api": "image::codecs::tiff::TiffDecoder plus ImageDecoder::read_image into reused exact-size buffer",
+    "primary_verified_api": "existing C reader benchmark native operation into reused output",
+    "profile": "SIGPROF process CPU timer at 1 ms; flat self samples; diagnostic only"
+  },
+  "versions_and_hashes": {
+    "verified_reader_sha256": "1e7215d0d490e2f30d96ae0d899cdb7d8ce47c1432b8c0482721046362bea112",
+    "libtiff_reader_sha256": "1b833ad8a7e7d48f6082d399c5dffd128db5f051cb876b3ac1c1dc6a6bb41ffe",
+    "measured_direct_image_binary_sha256": "592daaca91ddc0f9bf8009c5e4441f76f005b2f2bbbb0a124843f7ef3333b54a",
+    "measured_rgba_image_binary_sha256": "db57f4db914b81e26898be5b6ab36ae99b265b080eea13694dca0ae7bc6dddc1",
+    "measured_harness_source_sha256": "a47dc443d3532f4933fb7bbacff23381a938fbd5bcf0f25482e8ac3b1ad80fb0",
+    "tracked_harness_source_sha256": "f8c23f99fe5a73b8a8258cb542b379e91a4672405eb3cbbf1b6b8a5280a17bc4",
+    "tracked_manifest_sha256": "2ae8a48f36b97ec3bdebe99e83fadae790006da07d66b0d3d4ead9b9fe28f99a",
+    "cargo_lock_sha256": "0bd6be0580be076533ac017951d13c4bae695db47a3dafb2f220a229410d21a3",
+    "profile_sampler_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2"
+  },
+  "raw_receipts": [
+    {
+      "path": "direct-results.json",
+      "population": "first nine direct native-buffer cases",
+      "sha256": "9225849b43791be73c5dcbff653e6f619d371867aa8b1cdc35455d9a405a6fc8"
+    },
+    {
+      "path": "direct-extra.json",
+      "population": "three additional direct native-buffer cases",
+      "sha256": "6a958eacbcf3c5d5baafd5c540276f99359b471695480f601d07ba050a82327d"
+    },
+    {
+      "path": "rgba-results.json",
+      "population": "14 high-level RGBA cases",
+      "sha256": "cfc6fa20c00cc883a952656bdd256edf4251eae0e9408988131e969ea5ce2908"
+    },
+    {
+      "path": "native-owned-results.json",
+      "population": "nine high-level owned native-byte cases",
+      "sha256": "097a51966fc5acffe1a4c539079099f142d66f384da2d195484930f506b7322a"
+    }
+  ],
+  "direct_native_buffer": {
+    "count": 12,
+    "output_check": {
+      "byte_exact": 11,
+      "jpeg_texture": {
+        "bytes": 3145728,
+        "different_bytes_verified_vs_image": 82054,
+        "maximum_absolute_difference": 1,
+        "mean_absolute_difference": 0.026084264119466145
+      }
+    },
+    "geometric_means": {
+      "verified_over_image": 1.1394249273453243,
+      "image_over_libtiff": 1.2341607390561455,
+      "verified_over_libtiff": 1.4062335104315007
+    },
+    "families_verified_over_image": {
+      "uncompressed_2": 0.8283344334099385,
+      "packbits_1": 0.7560448092619109,
+      "lzw_3": 0.5524119906256647,
+      "deflate_4": 1.7458352672825646,
+      "jpeg_2": 2.427915932469905
+    },
+    "median_ms": [
+      {"fixture": "gray-none", "verified": 0.0552369773, "image": 0.064770625375171, "libtiff": 0.0294179706},
+      {"fixture": "rgb-none", "verified": 0.154034595, "image": 0.191451448019802, "libtiff": 0.07652078720000001},
+      {"fixture": "gray-packbits", "verified": 0.6153647210000001, "image": 0.813926256038647, "libtiff": 1.17700619},
+      {"fixture": "gray-lzw", "verified": 1.25058567, "image": 2.4661763012048192, "libtiff": 0.9032718279999999},
+      {"fixture": "rgb-lzw", "verified": 4.35196059, "image": 7.9474687, "libtiff": 2.89546144},
+      {"fixture": "gray-deflate", "verified": 0.491629645, "image": 0.27626371165644203, "libtiff": 0.420513767},
+      {"fixture": "rgb-deflate", "verified": 1.20597297, "image": 0.6679571666666669, "libtiff": 1.24305995},
+      {"fixture": "jpeg-smooth", "verified": 6.09438255, "image": 1.9852062588235289, "libtiff": 3.13723879},
+      {"fixture": "jpeg-texture", "verified": 47.1012138, "image": 24.5295106875, "libtiff": 23.9143897},
+      {"fixture": "noise-lzw", "verified": 5.447825969999999, "image": 8.97386208695652, "libtiff": 2.34011908},
+      {"fixture": "noise-deflate", "verified": 0.47528558600000004, "image": 0.212867779386712, "libtiff": 0.381309206},
+      {"fixture": "gray16-deflate-p2", "verified": 5.15328333, "image": 3.979411638888889, "libtiff": 4.462596690000001}
+    ]
+  },
+  "high_level": {
+    "rgba": {
+      "count": 14,
+      "verified_over_image": 0.2310060521260582,
+      "image_over_libtiff": 4.538662798730909,
+      "verified_over_libtiff": 1.0484585750662336,
+      "byte_exact": 12,
+      "bounded_max_channel_difference_one": ["jpeg-texture", "cmyk-deflate"]
+    },
+    "owned_native_bytes": {
+      "count": 9,
+      "verified_over_image": 0.5253290667052349,
+      "image_over_libtiff": 2.6360337794691393,
+      "verified_over_libtiff": 1.3847851651719962
+    }
+  },
+  "support_survey": {
+    "unique_main_fixtures": 46,
+    "accepted": 21,
+    "rejected": 25,
+    "accepted_fixtures": [
+      "gray-none", "rgb-none", "gray-packbits", "gray-lzw", "rgb-lzw",
+      "gray-deflate", "rgb-deflate", "noise-lzw", "noise-deflate",
+      "jpeg-smooth", "jpeg-texture", "rgb-tiled-lzw",
+      "gray16-deflate-p2", "fax-g4", "cmyk-deflate", "large-strip-none",
+      "large-strip-lzw", "large-strip-deflate", "many-strips",
+      "original-lzw-single-strip.tiff", "original-testfax4.tiff"
+    ],
+    "rejected_classes": [
+      {"class": "Zstandard compression", "count": 3},
+      {"class": "float16, float32, or complex Predictor 3 sample formats", "count": 3},
+      {"class": "CCITT RLE or Group 3", "count": 2},
+      {"class": "WebP compression", "count": 8},
+      {"class": "LERC compression/sample combinations", "count": 7},
+      {"class": "CIELab", "count": 1},
+      {"class": "legacy LSB/late-change LZW original", "count": 1}
+    ],
+    "interpretation": "Deliberately unsupported inputs are support differences, not conformance failures."
+  },
+  "profiles": [
+    {"fixture": "rgb-lzw", "engine": "image", "samples": 1186, "top": "weezl advance 81.11%; derive_burst 11.64%", "sha256": "77c30371304116a2acfeb706736803b27b7f77dec8aea1bc08a9607359c75c8d"},
+    {"fixture": "rgb-lzw", "engine": "verified", "samples": 829, "top": "lz_decode_once 73.58%; unresolved libc 25.93%", "sha256": "42e3365bafb31809c9011f7762fc6c7acb2ba6ca6aa456051661a34dc1566b6a"},
+    {"fixture": "rgb-deflate", "engine": "image", "samples": 726, "top": "unresolved libc 47.66%; SSE2 Adler-32 22.31%; miniz fast inflate 13.50%", "sha256": "bac7f307787d104b9b9175f841e67de80d1d773e3a446cf75ba0f24282e3b450"},
+    {"fixture": "rgb-deflate", "engine": "verified", "samples": 629, "top": "verified inflater pull 62.32%; unresolved libc 31.32%", "sha256": "9734d819d6a749fb35dafa6ec7f1f398a6ec1c4ac6307928958dcf023a09bcb9"},
+    {"fixture": "jpeg-texture", "engine": "image", "samples": 1199, "top": "zune MCU/entropy decode 81.40%; AVX2 IDCT 7.42%", "sha256": "148e594bef6c184418ab872a8fb6c5bf57dd6a5ea318feb525ff8168cf3dd068"},
+    {"fixture": "jpeg-texture", "engine": "verified", "samples": 954, "top": "combined entropy/IDCT cursor 84.17%; render 4.30%", "sha256": "e7c77015df8c828f76fccf2bee69e08ad398db010c533ea52429d92d8e56cd99"},
+    {"fixture": "gray-packbits", "engine": "image", "samples": 1066, "top": "PackBits reader 66.32%; unresolved libc 27.77%", "sha256": "fe821c801c1e610824574d5b99b80cea7b672f071b33a6403728d9f45ad5722f"}
+  ],
+  "limitations": [
+    "The primary aggregate covers only mutually supported tightly packed native outputs.",
+    "The high-level RGBA comparison includes allocation and image-rs color conversion and is not an isolated codec comparison.",
+    "Flat profiles report shares of each engine's own sampled CPU time, not shares of the gap.",
+    "The shared virtual host is not dedicated benchmark hardware."
+  ]
+}

@@ -15,7 +15,7 @@ impl Handle{
     pub fn segment(&mut self,k:usize,budget:&mut Budget)->R<()>{
         if self.cache.as_ref().is_some_and(|(i,_)|*i==k){return Ok(());}
         let rows=self.meta.segment_rows(k)?;
-        let recycled=if matches!(self.meta.compression,2|3|4|34887) {
+        let recycled=if matches!(self.meta.compression,2|3|4|34887|50000) {
             if self.meta.compression!=34887 || self.lerc_workspace.as_ref().is_some_and(|w|w.rows!=rows) {self.lerc_workspace=None;self.lerc_buffers=None;}
             let (row,_)=self.native_layout(self.meta.bw,rows)?;
             let needed=product(row,rows)?;
@@ -33,7 +33,7 @@ impl Handle{
     pub fn decode_segment(&mut self,k:usize,encoded:Buf<u8>,budget:&mut Budget)->R<Buf<u8>>{
         self.decode_segment_into(k,encoded,budget,None)
     }
-    fn decode_segment_into(&mut self,k:usize,mut encoded:Buf<u8>,budget:&mut Budget,recycled:Option<Buf<u8>>)->R<Buf<u8>>{
+    fn decode_segment_into(&mut self,k:usize,mut encoded:Buf<u8>,budget:&mut Budget,mut recycled:Option<Buf<u8>>)->R<Buf<u8>>{
         if self.meta.compression!=34887 {self.lerc_workspace=None;self.lerc_buffers=None;}
         let m=&self.meta;let (row,rows)=self.native_layout(m.bw,m.segment_rows(k)?)?;
         let needed=product(row,rows)?;
@@ -49,10 +49,19 @@ impl Handle{
             if m.fill==2{ns::reverse_bits(&mut encoded);}
             let cap=if matches!(m.compression,8|32946|50000) && !m.tiled{let (a,b)=self.native_layout(m.bw,m.bh)?;product(a,b)?}else{needed};
             if cap>self.limits.max_output{return Err((LIMIT,"decoded padding limit"));}
-            let mut raw=Buf::zeros(if m.compression==50000{cap}else{needed},self.limits.max_output,mem)?;
+            let raw_len=if m.compression==50000{cap}else{needed};
+            let mut raw=if m.compression==50000{
+                match recycled.take().filter(|b|b.len()==raw_len){
+                    Some(bytes)=>bytes,None=>Buf::zeros(raw_len,self.limits.max_output,mem)?,
+                }
+            }else{Buf::zeros(raw_len,self.limits.max_output,mem)?};
             if m.compression==50000{
-                let mut scratch=Buf::zeros(verified_tiff::native_zstd::scratch_len(cap),self.limits.max_output,mem)?;
+                let scratch_len=verified_tiff::native_zstd::scratch_len(cap);
+                let mut scratch=match self.zstd_scratch.take().filter(|b|b.len()==scratch_len){
+                    Some(bytes)=>bytes,None=>Buf::zeros(scratch_len,self.limits.max_output,mem)?,
+                };
                 verified_tiff::native_zstd::decode(&encoded,needed,cap,&mut raw,&mut scratch,budget).map_err(err)?;
+                self.zstd_scratch=Some(scratch);
                 raw.truncate(needed);
             }else{native::decode(&encoded,m.compression,row,needed,cap,&mut raw,budget).map_err(err)?;}
             self.transform_native(raw,row)?

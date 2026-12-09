@@ -1,0 +1,16 @@
+[package]
+name = "image-rs-tiff-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Keep this comparison harness independent of the verified-tiff workspace.
+[workspace]
+
+[dependencies]
+image = { version = "=0.25.10", default-features = false, features = ["tiff"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+debug = 1

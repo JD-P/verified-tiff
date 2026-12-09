@@ -62,7 +62,7 @@ fn batch_rejection_preserves_suffix_and_handles_empty_output(){
 
 #[test]
 fn stored_block_checksum_boundaries_and_partial_groups() {
-    for size in [3usize, 4, 5, 255, 256, 257, 32769] {
+    for size in [3usize, 4, 5, 255, 256, 257, 4095, 4096, 4097, 32769] {
         let bytes: Vec<u8> = (0..size).map(|i| (i * 113 + i / 11) as u8).collect();
         let length = size as u16;
         let mut wire = vec![0x78, 0x01, 1];
@@ -79,7 +79,16 @@ fn stored_block_checksum_boundaries_and_partial_groups() {
         for chunk in [7, 255, 256, 257] {
             assert_eq!(batched(&wire, size, 4096, chunk, fee).unwrap().0, bytes);
         }
+        let mut output = vec![0xa5; size+13];
+        let mut budget = Budget { remaining: fee };
+        verified_tiff::native::decode(&wire, 8, size, size, size, &mut output, &mut budget).unwrap();
+        assert_eq!(&output[..size], bytes);
+        assert_eq!(&output[size..], &[0xa5; 13]);
+        assert_eq!(budget.remaining, 0);
         *wire.last_mut().unwrap() ^= 1;
         assert!(batched(&wire, size, 4096, 255, fee).is_err());
+        assert!(verified_tiff::native::decode(&wire, 8, size, size, size, &mut output,
+            &mut Budget { remaining: fee }).is_err());
+        assert_eq!(&output[size..], &[0xa5; 13]);
     }
 }

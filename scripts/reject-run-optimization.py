@@ -76,19 +76,24 @@ CHANGES=[
 ('lzw-copy-prefix','lib.rs','dest.copy_from_slice(source);','dest.copy_from_slice(source);if dst>0{prefix[dst-1]=0;}','','copy_from_prefix','fn copy_from_prefix('),
 ('lzw-needed-frame','lib.rs','if n>needed-produced{return Err(Error::Invalid);}','if n>needed-produced{if needed<output.len(){output[needed]=0;}return Err(Error::Invalid);}','','LzwOutput::append'),
 ('jpeg-prefix-length','jpeg_huffman.rs','let entry=n*256+value;','let entry=(n+1)*256+value;','jpeg_huffman','prefix_entry'),
-('jpeg-prefix-symbol','jpeg_huffman.rs','let symbol=(entry%256) as u8;','let symbol=((entry%256) as u8)^1u8;','jpeg_huffman','decode_fast'),
+('jpeg-prefix-symbol','jpeg_huffman.rs','let symbol=(entry%256) as u8;','let symbol=((entry%256) as u8)^1u8;','jpeg_huffman','decode_peeked'),
 ('jpeg-equal-buffer','jpeg_bits.rs','if n<=b.left{','if n<b.left{','jpeg_bits','read_fast'),
-('jpeg-huffman-stuffing','jpeg_huffman.rs','return Ok((symbol,next));','return Ok((symbol,Bits{at:if next.byte==255 && next.at>0{next.at-1}else{next.at},..next}));','jpeg_huffman','decode_fast'),
+('jpeg-huffman-stuffing','jpeg_huffman.rs','return Ok((symbol,next));','return Ok((symbol,Bits{at:if next.byte==255 && next.at>0{next.at-1}else{next.at},..next}));','jpeg_huffman','decode_peeked'),
 ('jpeg-amplitude','jpeg_bits.rs','return Ok((value,Bits{left:b.left-n,..b}));','return Ok((value^1usize,Bits{left:b.left-n,..b}));','jpeg_bits','read_fast'),
-('jpeg-amplitude-stuffing','jpeg_bits.rs','return Ok((prefix*factor+tail,Bits{at:b.at+advance,byte,left:8-take,..b}));','return Ok((prefix*factor+tail,Bits{at:b.at+1,byte,left:8-take,..b}));','jpeg_bits','read_fast'),
+('jpeg-amplitude-stuffing','jpeg_bits.rs','return Ok((value,Bits {left:q.left-take,..q}));','return Ok((value,Bits {at:b.at,left:q.left-take,..q}));','jpeg_bits','read_fast'),
 ('jpeg-captured-sample','jpeg_scan.rs','output[i*64+j]=values[j];j=j+1;','output[i*64+j]=values[j]^1u8;j=j+1;','jpeg_scan','decode_checked','fn decode_checked('),
+('jpeg-private-sample','jpeg_block.rs','{crate::jpeg_transform::idct(b.coef)} else {','{let mut pixels=crate::jpeg_transform::idct(b.coef);pixels[0]^=1u8;pixels} else {','jpeg_block','samples'),
 ('jpeg-captured-ending','jpeg_scan.rs','if c.end(s,legacy){Ok(())}else{Err(Error::Invalid)}','Ok(())','jpeg_scan','decode_checked','fn decode_checked('),
-('jpeg-captured-reject','jpeg.rs','if capture{js::decode_checked(s,v,bits,count,legacy,scratch)?;}','if capture{return Err(Error::Invalid);}','jpeg','prepare_into'),
+('jpeg-captured-reject','jpeg.rs','js::decode_checked(s,v,bits,count,legacy,scratch)?;','return Err(Error::Invalid);','jpeg','prepare_into'),
 ('float-plane','native_fp.rs','let plane=if out_le{bytes-1-r}else{r};','let plane=r;','native_fp','unshuffle'),
 ('gray-tail','gray_rows.rs','table[src[x / 8] as usize][x % 8]','table[src[x / 8] as usize][7 - x % 8]','gray_rows','bilevel'),
 ('gray-polarity','gray_rows.rs','if set != invert','if set == invert','gray_rows','bilevel_table'),
 ('gray-alpha','gray_rows.rs','MaybeUninit::new(0xff000000u32 | (v * 65793))','MaybeUninit::new(v * 65793)','gray_rows','gray8'),
-('jpeg-prefix-cursor','jpeg_bits.rs','Bits { left: 8 - (n - b.left), ..lookahead }','lookahead','jpeg_bits','prefix_cursor'),
+('jpeg-prefix-cursor','jpeg_bits.rs','Bits { left: lookahead.left + 8 - n, ..lookahead }','lookahead','jpeg_bits','prefix_cursor'),
+('jpeg-long-symbol','jpeg_huffman.rs','return Ok((value,next));','return Ok((value^1,next));','jpeg_huffman','decode_long','fn decode_long('),
+('jpeg-packed-rgb','jpeg.rs','output[0]=red[0];output[1]=green[0];output[2]=blue[0];','output[0]=blue[0];output[1]=green[0];output[2]=red[0];','jpeg','interleave_rgb8'),
+('deflate-output-history','deflate.rs','let value=out[source];','let value=out[source]^1;','deflate','copy_match'),
+('deflate-output-checksum','deflate.rs','if checksum as usize!=output_adler(output,pos) {return Err(Error::Invalid);}','if checksum as usize!=(output_adler(output,pos)^1) {return Err(Error::Invalid);}','deflate','process_output'),
 ('word-byte-store','native_samples.rs','if bytes==1 {out[at]=(v%256) as u8;return;}','if bytes==1 {out[at]=0;return;}','native_samples','store'),
 ('lerc-cached-row', 'lerc_block.rs', 'target.copy_from_slice(source);', 'target.copy_from_slice(source);target[0]=target[0]^1;', 'lerc_block', 'reconstruct_cached'),
 ('lerc-batch-minimum', 'lerc_block.rs', 'verified_tiff_float::reconstruct4(hardware,error,offset,maximum,q)', 'verified_tiff_float::reconstruct4(hardware,error,offset,offset,q)', 'lerc_block', 'four_fast'),
@@ -243,7 +248,7 @@ def main():
  parser=argparse.ArgumentParser();parser.add_argument('--only',action='append',default=[]);parser.add_argument('--check-targets',action='store_true')
  parser.add_argument('--resume',action='store_true',default=os.environ.get('VTIFF_REJECT_RESUME')=='1');parser.add_argument('--jobs',type=int,default=int(os.environ.get('VTIFF_REJECT_JOBS','1')));parser.add_argument('--previous-script',type=pathlib.Path,default=os.environ.get('VTIFF_REJECT_PREVIOUS_SCRIPT'),help='validate unchanged checkpoints after editing only the mutation harness');args=parser.parse_args()
  assert 1<=args.jobs<=4
- assert len(CHANGES)==146
+ assert len(CHANGES)==151
  selected=[c for c in CHANGES if not args.only or c[0] in args.only]
  assert len(selected)==len(args.only) if args.only else len(selected)==len(CHANGES)
  for c in selected:mutated(c)

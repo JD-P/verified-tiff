@@ -247,4 +247,10 @@ pub fn adler16(a:[u8;16]) -> (r:(u32,u32))
     ensures r.0<=4080,r.1<=34680,r.0 as int==byte_sum(a@,16),r.1 as int==weighted_sum(a@,16),
 {cpu::adler16(a)}
 
+#[verifier::external_body]
+#[inline(always)]
+pub fn adler64(a:[u8;64]) -> (r:(u32,u32))
+    ensures r.0<=16320,r.1<=530400,r.0 as int==byte_sum(a@,64),r.1 as int==weighted_sum(a@,64),
+{cpu::adler64(a)}
+
 }

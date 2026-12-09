@@ -44,23 +44,29 @@ enum Engine {
     Pack { data: usize, left: usize, repeat: bool },
     Lzw { state: core::Lzw, phrase: [u8;4096], at: usize, len: usize, previous_data: bool },
     LzwOutput(IndexedLzw),
+    LzwDirect(DirectLzw),
     Zlib(core::Inflater),
 }
 
-struct IndexedLzw {
+struct DirectLzw {
     state: verified_tiff::LzwOutput,
-    samples: Buf<u8>,
     first: bool,
     previous_data: bool,
     legacy: bool,
 }
 
-impl IndexedLzw {
+struct IndexedLzw {
+    decoder: DirectLzw,
+    samples: Buf<u8>,
+}
+
+impl DirectLzw {
     // Work through one resident window at a time so the bit cursor stays local.
     // Charge for both code actions and every output byte of each data phrase.
-    fn advance(&mut self, input: &mut Input, source: &mut Source, end: usize, finish: bool,
+    fn advance(&mut self, output: &mut [u8], input: &mut Input, source: &mut Source,
+               end: usize, finish: bool,
                budget: &mut Budget) -> R<bool> {
-        let needed = self.samples.len();
+        let needed = output.len();
         while self.state.written() < end || finish {
             input.ensure(source, 3)?;
             let bytes = &input.data[..input.len];
@@ -84,7 +90,7 @@ impl IndexedLzw {
                 self.first = false;
                 self.previous_data = code != 256 && code != 257;
                 match code {
-                    256 => self.state.clear(&self.samples, needed),
+                    256 => self.state.clear(output, needed),
                     257 => {
                         if self.state.written() != needed || !last
                             || window::remaining(input.count, input.loaded, input.len, at, bit).map_err(err)? >= 8 {
@@ -94,7 +100,7 @@ impl IndexedLzw {
                         break;
                     }
                     _ => {
-                        self.state.append(code, self.legacy, needed, &mut self.samples).map_err(err)?;
+                        self.state.append(code, self.legacy, needed, output).map_err(err)?;
                     }
                 }
             }
@@ -110,6 +116,13 @@ impl IndexedLzw {
     }
 }
 
+impl IndexedLzw {
+    fn advance(&mut self, input: &mut Input, source: &mut Source, end: usize, finish: bool,
+               budget: &mut Budget) -> R<bool> {
+        self.decoder.advance(&mut self.samples, input, source, end, finish, budget)
+    }
+}
+
 struct Stream {
     input: Input,
     produced: usize,
@@ -121,7 +134,8 @@ struct Stream {
 }
 
 impl Stream {
-    fn open(source: &mut Source, spec: SegmentSpec, quota: usize, retain_lzw_output: bool) -> R<(Self, Engine)> {
+    fn open(source: &mut Source, spec: SegmentSpec, quota: usize, retain_lzw_output: bool,
+            direct_lzw_output: Option<&[u8]>) -> R<(Self, Engine)> {
         let SegmentSpec { off, count, codec, row, needed, cap, reverse } = spec;
         if row == 0 || needed == 0 || needed > cap { return Err((INVALID, "stream geometry")); }
         let mut input = Input::new(source, off, count, reverse)?;
@@ -132,12 +146,19 @@ impl Stream {
                 let legacy = input.data[0] == 0 && input.data[1] & 1 != 0;
                 // Recorded phrase positions can use the private decoded prefix
                 // directly. Leave space for later rows and predictor scratch.
-                let samples = if retain_lzw_output && source.mem.fits(needed, 4 * needed) {
+                let decoder = |output: &[u8]| DirectLzw {
+                    state: verified_tiff::LzwOutput::new(output, needed),
+                    first: true, previous_data: false, legacy,
+                };
+                let retained_total = needed.checked_mul(4);
+                let samples = if direct_lzw_output.is_none() && retain_lzw_output
+                    && retained_total.is_some_and(|total| source.mem.fits(needed, total)) {
                     Buf::zeros(needed, needed, &source.mem).ok()
                 } else { None };
-                if let Some(samples) = samples {
-                    Engine::LzwOutput(IndexedLzw { state: verified_tiff::LzwOutput::new(&samples, needed),
-                                                   samples, first: true, previous_data: false, legacy })
+                if let Some(output) = direct_lzw_output {
+                    Engine::LzwDirect(decoder(output))
+                } else if let Some(samples) = samples {
+                    Engine::LzwOutput(IndexedLzw { decoder: decoder(&samples), samples })
                 } else {
                     Engine::Lzw { state: core::Lzw::new(legacy), phrase: [0;4096], at: 0, len: 0, previous_data: false }
                 }
@@ -228,7 +249,8 @@ impl Stream {
                         input.bit = bit;
                         // Any phrase skipped this way ends before the first
                         // requested byte, even if it spans two scratch buffers.
-                        let skip_phrase = skip_until.saturating_sub(self.produced) >= phrase.len();
+                        let phrase_len = state.phrase_len(code).map_err(err)?;
+                        let skip_phrase = skip_until.saturating_sub(self.produced) >= phrase_len;
                         *len = if skip_phrase { state.skip(code) } else { state.code(code, phrase) }.map_err(err)?;
                         *at = 0;
                         if *len > self.needed - self.produced { return Err((INVALID, "excess LZW output")); }
@@ -255,6 +277,16 @@ impl Stream {
                 self.done = lzw.advance(input, source, end, out.len() > available, &mut self.budget)?;
                 if !discard { out[..written].copy_from_slice(&lzw.samples[self.produced..end]); }
                 self.produced = end;
+            }
+            Engine::LzwDirect(lzw) => {
+                // This mode is selected only for one complete private output.
+                // Its verified dictionary positions refer to this exact slice.
+                if self.produced != 0 || out.len() != self.needed {
+                    return Err((INVALID, "non-contiguous direct LZW output"));
+                }
+                written = out.len();
+                self.done = lzw.advance(out, input, source, self.needed, true, &mut self.budget)?;
+                self.produced = self.needed;
             }
             Engine::Zlib(state) => {
                 while written < out.len() {
@@ -381,14 +413,14 @@ impl Handle {
         if !(1..=6).contains(&m.format)||(m.format==3&&!matches!(m.bits,16|24|32|64))||(matches!(m.format,5|6)&&!matches!(m.bits,16|32|64|128)){return Err((NOTIMPL,"native sample format"));}
         if m.predictor==3{
             if m.format!=3||!matches!(m.bits,16|24|32|64)||!matches!(m.compression,5|8|32946|50000){return Err((NOTIMPL,"floating predictor layout"));}
-            let mut scratch=Buf::zeros(n,self.limits.max_output,mem)?;let mut out=Buf::zeros(n,self.limits.max_output,mem)?;
+            let mut out=Buf::zeros(n,self.limits.max_output,mem)?;
             let ch=if m.planar==2{1}else{m.ch};
             let r=match (ch,m.bits){
-                (1,16)=>verified_tiff::native_fp::decode(&raw,row,1,2,cfg!(target_endian="little"),&mut scratch,&mut out),
-                (1,24)=>verified_tiff::native_fp::decode(&raw,row,1,3,cfg!(target_endian="little"),&mut scratch,&mut out),
-                (1,32)=>verified_tiff::native_fp::decode(&raw,row,1,4,cfg!(target_endian="little"),&mut scratch,&mut out),
-                (1,64)=>verified_tiff::native_fp::decode(&raw,row,1,8,cfg!(target_endian="little"),&mut scratch,&mut out),
-                _=>verified_tiff::native_fp::decode(&raw,row,ch,m.bits/8,cfg!(target_endian="little"),&mut scratch,&mut out),
+                (1,16)=>verified_tiff::native_fp::decode_fused(&raw,row,1,2,cfg!(target_endian="little"),&mut out),
+                (1,24)=>verified_tiff::native_fp::decode_fused(&raw,row,1,3,cfg!(target_endian="little"),&mut out),
+                (1,32)=>verified_tiff::native_fp::decode_fused(&raw,row,1,4,cfg!(target_endian="little"),&mut out),
+                (1,64)=>verified_tiff::native_fp::decode_fused(&raw,row,1,8,cfg!(target_endian="little"),&mut out),
+                _=>verified_tiff::native_fp::decode_fused(&raw,row,ch,m.bits/8,cfg!(target_endian="little"),&mut out),
             };r.map_err(err)?;Ok(out)
         }else if m.predictor==2{
             if !matches!(m.bits,8|16|32|64)||matches!(m.format,5|6)||!matches!(m.compression,5|8|32946|50000){return Err((NOTIMPL,"horizontal predictor layout"));}
@@ -444,7 +476,8 @@ impl Handle {
 
     fn prepare_range(&mut self, k:usize, start:usize, len:usize, budget:&mut Budget,
                      previous:Option<Buf<u8>>, finish_tile:bool) -> R<NativeRange> {
-        let rows=self.meta.segment_rows(k)?;let (row,rows)=self.native_layout(self.meta.bw,rows)?;let needed=product(row,rows)?;
+        let segment_rows=self.meta.segment_rows(k)?;
+        let (row,rows)=self.native_layout(self.meta.bw,segment_rows)?;let needed=product(row,rows)?;
         if start>needed||len>needed-start{return Err((INVALID,"native range outside segment"));}
         if self.meta.compression != 1 && self.cache.as_ref().is_some_and(|(index, _)| *index == k) {
             return Ok(NativeRange::Cached(start..start+len));
@@ -477,9 +510,32 @@ impl Handle {
         let small = needed <= 65536 && count <= 65536;
         let whole = start == 0 && len == needed;
         let previous = previous.filter(|_| !whole);
-        if !self.streaming_codec() || (whole && small) {
+        // A full stored 64 KiB Deflate block is a few framing bytes larger
+        // than the old 64 KiB streaming cutoff. Admit that bounded fringe to
+        // the already-verified complete decoder instead of opening a 32 KiB
+        // persistent inflater solely because of zlib framing overhead.
+        let direct_deflate = whole && matches!(self.meta.compression,8|32946)
+            && needed<=WINDOW && count<=WINDOW+1024;
+        // For modest complete strips, use the private output prefix as
+        // Deflate history. Admission covers simultaneous encoded and output
+        // allocations, including a possible predictor or byte-order buffer.
+        let direct_complete_deflate = whole && matches!(self.meta.compression,8|32946)
+            && needed<=256*1024 && count<=256*1024
+            && needed<=self.limits.max_output && count<=self.source.input
+            && self.source.mem.fits(needed.max(count),2*needed+count);
+        if !self.streaming_codec() || (whole && (small || direct_deflate
+            || direct_complete_deflate && self.meta.predictor!=1)) {
             self.stream = None;
             self.segment(k, budget)?;
+            return Ok(NativeRange::Cached(start..start + len));
+        }
+        if direct_complete_deflate && (self.meta.tiled || segment_rows==self.meta.bh) {
+            // Preserve the large-window reservation before fetching the payload.
+            let work_cap = if self.meta.tiled { needed } else { product(row,self.meta.bh)? };
+            let quota = native::work_limit(count,work_cap).map_err(err)?;
+            verified_tiff::spend(budget,product(quota,2)?).map_err(err)?;
+            self.stream = None;
+            self.segment(k,&mut Budget{remaining:quota})?;
             return Ok(NativeRange::Cached(start..start + len));
         }
         let cap = if matches!(self.meta.compression, 8 | 32946) && !self.meta.tiled {
@@ -555,8 +611,18 @@ impl Handle {
         let transforms = self.meta.predictor != 1 || (self.meta.bits > 8 && self.meta.le != cfg!(target_endian="little"));
         let retain = !small || self.source.mem.fits(size.max(window), size + window + if transforms { 3 * out.len() } else { 0 });
         let mut storage = if retain { Some(Buf::new(1, &self.source.mem)?) } else { None };
-        let retain_lzw_output = retain && spec.needed <= 1024 * 1024 && spec.needed <= self.limits.max_output;
-        let (mut stream, mut engine) = Stream::open(&mut self.source, spec, quota, retain_lzw_output)?;
+        let direct_lzw = spec.codec == 5 && first == 0 && out.len() == spec.needed && finish;
+        // A retained prefix pays off for ordinary strips and genuinely late
+        // seeks.  Reserving a multi-megabyte image merely to serve an early
+        // row defeats the incremental API, so large strips stay streaming
+        // until the requested prefix itself is substantial.  Complete reads
+        // still use the direct private-output path below regardless.
+        let retain_lzw_output = retain
+            && (spec.needed <= 1024*1024 || first >= 1024*1024)
+            && spec.needed <= self.limits.max_output;
+        let direct_output = if direct_lzw { Some(&out[..]) } else { None };
+        let (mut stream, mut engine) = Stream::open(&mut self.source, spec, quota,
+                                                    retain_lzw_output, direct_output)?;
         stream.range(&mut engine, &mut self.source, first, out, finish)?;
         if !finish {
             if let Some(mut storage) = storage.take() {

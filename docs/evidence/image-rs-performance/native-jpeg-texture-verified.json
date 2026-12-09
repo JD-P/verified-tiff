@@ -1,0 +1,80 @@
+{
+  "method": "SIGPROF interrupted instruction; flat self CPU samples",
+  "includes": "process startup, preflight, warmup, timed batch; no call graph",
+  "header": "samples 954 dropped 0 interval_us 1000",
+  "samples": 954,
+  "cpu": 4,
+  "command": [
+    "/workspace/verified-tiff/target/perf-next/after-reader",
+    "target/reader-benchmark/inputs/jpeg-texture.tif",
+    "native",
+    "2000",
+    "memory"
+  ],
+  "binary_sha256": "1e7215d0d490e2f30d96ae0d899cdb7d8ce47c1432b8c0482721046362bea112",
+  "input_sha256": "93fcfeee5276a3381c7a2c4e748a3f9dc8fd5b709328b396d05e7922094931eb",
+  "sampler_sha256": "ed650b8f36d81e61b28bfbfc2f7c97ae60e4d46ce634b98b297d32f021f3cc77",
+  "resolver_sha256": "4b04019a703bb1444d8aa4fd0c85ebd58abbd0cc156a8b2434c5b8fad1ed08a2",
+  "diagnostic_run": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 3145728,
+    "iterations": 82,
+    "seconds": 3.76767835,
+    "ns_per_operation": 45947296.9,
+    "peak_rss_kib": 7892,
+    "hash": "f770ca9c792d75f9"
+  },
+  "functions": [
+    {
+      "function": "libtiff.so.6::<verified_tiff::jpeg_scan::Cursor>::next_samples",
+      "samples": 803,
+      "percent": 84.17190775681341
+    },
+    {
+      "function": "libc.so.6::[unresolved]",
+      "samples": 79,
+      "percent": 8.280922431865829
+    },
+    {
+      "function": "libtiff.so.6::<verified_tiff::jpeg::JpegSegment>::render",
+      "samples": 41,
+      "percent": 4.29769392033543
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::jpeg_tiff::inspect_segment_into",
+      "samples": 19,
+      "percent": 1.9916142557651992
+    },
+    {
+      "function": "libc.so.6::brk@@GLIBC_2.2.5",
+      "samples": 7,
+      "percent": 0.7337526205450734
+    },
+    {
+      "function": "libc.so.6::sbrk@@GLIBC_2.2.5",
+      "samples": 1,
+      "percent": 0.10482180293501048
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::jpeg_huffman::prefix_table",
+      "samples": 1,
+      "percent": 0.10482180293501048
+    },
+    {
+      "function": "libtiff.so.6::verified_tiff::jpeg_scan::read_restart",
+      "samples": 1,
+      "percent": 0.10482180293501048
+    },
+    {
+      "function": "libtiff.so.6::TIFFVStripSize64@@LIBTIFF_4.0",
+      "samples": 1,
+      "percent": 0.10482180293501048
+    },
+    {
+      "function": "after-reader::main",
+      "samples": 1,
+      "percent": 0.10482180293501048
+    }
+  ]
+}

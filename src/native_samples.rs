@@ -79,6 +79,25 @@ pub closed spec fn sample(s:Seq<u8>,row:usize,ch:usize,bytes:usize,le:bool,predi
 pub closed spec fn converted(s:Seq<u8>,row:usize,ch:usize,bytes:usize,le:bool,predict:bool,out_le:bool,k:int) -> u8 {
     f64model::digit(sample(s,row,ch,bytes,le,predict,k/(bytes as int)),if out_le {k%(bytes as int)} else {bytes as int-1-k%(bytes as int)})
 }
+/// The byte-wide Predictor 2/3 recurrence exposed to verified streaming
+/// compositions without opening the general multi-byte sample definition.
+pub proof fn byte_prediction_step(s:Seq<u8>,row:usize,ch:usize,n:int)
+    requires valid(s,row,ch,1),0<=n<s.len(),
+    ensures
+        0<=sample(s,row,ch,1,true,true,n)<256,
+        sample(s,row,ch,1,true,true,n)==
+            (s[n] as int+(if n%(row as int)<ch {0int}
+                          else {sample(s,row,ch,1,true,true,n-ch)}))%256,
+        converted(s,row,ch,1,true,true,true,n)==sample(s,row,ch,1,true,true,n) as u8,
+{
+    if n<ch {
+        assert(row>=ch) by(nonlinear_arith)
+            requires valid(s,row,ch,1),row>0,row as int%(ch as int)==0,ch>0;
+        vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(n,row as int,0,n);
+    }
+    reveal_with_fuel(sample,1);reveal(word);reveal(modulus);reveal(converted);
+    reveal(f64model::digit);reveal(f64model::scale);
+}
 pub open spec fn valid(s:Seq<u8>,row_bytes:usize,ch:usize,bytes:usize) -> bool {
     width_ok(bytes) && 0<ch<=64 && row_bytes>0 && (row_bytes as int)%(ch as int*bytes)==0 && (s.len() as int)%(row_bytes as int)==0
 }
