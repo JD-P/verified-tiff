@@ -8,9 +8,10 @@ whole-image `Image`/`Raster` acceptance theorem.
 
 ## Read-side API compatibility
 
-The public inventory now contains 170 implemented/restricted functions and 28
+The public inventory now contains 176 implemented/restricted functions and 22
 explicit ENOSYS stubs, out of the same 198 pinned libtiff 4.7.1 header symbols.
-Twenty-five former stubs now have read-side implementations:
+The reader pass supplied the following read-side implementations; the later six
+writer entries are documented separately in [writer.md](writer.md):
 
 | Family | Implemented behavior |
 | --- | --- |

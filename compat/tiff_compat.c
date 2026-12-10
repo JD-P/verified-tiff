@@ -175,7 +175,7 @@ void VTIFFClearError(void) {
   last_message[0] = 0;
 }
 const char *TIFFGetVersion(void) {
-  return "verified-tiff 0.1.0; partial read-only libtiff 4.7.1 C API; adapter "
+  return "verified-tiff 0.1.0; bounded libtiff 4.7.1 reader/writer subset; adapter "
          "is not formally verified";
 }
 static size_t configured_limit(const char *name, size_t fallback, int *invalid) {
@@ -342,7 +342,7 @@ static void destroy(TIFF *t) {
 }
 TIFF *TIFFFdOpenExt(int fd, const char *name, const char *mode,
                     TIFFOpenOptions *options) {
-  if(!readmode(mode)){vt_not_implemented("TIFFFdOpen unsupported write mode");return NULL;}
+  if(!readmode(mode)&&!writemode(mode)){vt_not_implemented("TIFFFdOpen unsupported mode");return NULL;}
   TIFF *t = new_handle(name, mode, options);
   if (!t)
     return NULL;
@@ -363,7 +363,7 @@ TIFF *TIFFFdOpen(int fd, const char *name, const char *mode) {
 }
 TIFF *TIFFOpenExt(const char *name, const char *mode,
                   TIFFOpenOptions *options) {
-  if (!readmode(mode)) {
+  if (!readmode(mode) && !writemode(mode)) {
     vt_not_implemented("TIFFOpen unsupported read/write mode");
     return NULL;
   }
@@ -371,9 +371,12 @@ TIFF *TIFFOpenExt(const char *name, const char *mode,
     fail(NULL, EINVAL, __func__, "null filename");
     return NULL;
   }
-  int fd = open(name, O_RDONLY | O_CLOEXEC);
+  int fd = writemode(mode)
+               ? open(name, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0666)
+               : open(name, O_RDONLY | O_CLOEXEC);
   if (fd < 0) {
-    fail(NULL, errno, __func__, "cannot open input");
+    fail(NULL, errno, __func__, writemode(mode) ? "cannot open output"
+                                                : "cannot open input");
     return NULL;
   }
   TIFF *t = TIFFFdOpenExt(fd, name, mode, options);
@@ -386,6 +389,9 @@ TIFF *TIFFOpenExt(const char *name, const char *mode,
 }
 TIFF *TIFFOpen(const char *name, const char *mode) {
   return TIFFOpenExt(name, mode, NULL);
+}
+static tmsize_t writer_empty_read(thandle_t client, void *buf, tmsize_t n) {
+  (void)client;(void)buf;(void)n;return 0;
 }
 TIFF *TIFFClientOpenExt(const char *name, const char *mode, thandle_t client,
                         TIFFReadWriteProc read, TIFFReadWriteProc write,
@@ -403,18 +409,19 @@ TIFF *TIFFClientOpenExt(const char *name, const char *mode, thandle_t client,
   t->size = size;
   t->map = map;
   t->unmap = unmap;
-  if (!read || !seek || !size || ((t->flags&4)&&!write)) {
-    fail(t, EINVAL, __func__, "read/seek/size callbacks required");
+  if ((t->flags&4) ? (!write || !seek) : (!read || !seek || !size)) {
+    fail(t, EINVAL, __func__, (t->flags&4) ? "write/seek callbacks required"
+                                           : "read/seek/size callbacks required");
     destroy(t);
     return NULL;
   }
-  uint64_t n = size(client);
+  uint64_t n = (t->flags&4) ? 0 : size(client);
   if (n > t->options.input || n > PTRDIFF_MAX) {
     fail(t, EFBIG, __func__, "input limit");
     destroy(t);
     return NULL;
   }
-  t->state=vt_open_client(client, read, seek, n, t->options.input,
+  t->state=vt_open_client(client, read ? read : writer_empty_read, seek, n, t->options.input,
       t->options.output, t->options.work, t->options.single, t->options.cumulative,
       sizeof(*t)+strlen(t->name)+1, t->flags);
   if (!t->state) {

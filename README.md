@@ -41,12 +41,12 @@ I have minimal experience with Rust and zero experience with Verus, so I'm left
 in the strange position of having this artifact but not really knowing if it's any
 good or not. I guess I'll find out.
 
-Right now it implements most of the reader/decoder side of libtiff, but doesn't
-implement writing tiff files at all. I do plan to add this in a future update, but
-since my motivation was to mitigate the further discovery of zero days in libtiff
-and these are of most consequence in e.g. zero click phone exploits it seemed more
-important to complete a somewhat performant version of the reader API than spend
-tokens on writing right away.
+The verified core remains reader/decoder focused. The libtiff-compatible C
+adapter now also has a bounded single-directory writer: scanlines, encoded and
+raw strips/tiles, Classic TIFF/BigTIFF, both byte orders, and built-in
+None/PackBits/LZW/Deflate encoding. It is safe Rust plus a tested C I/O shim,
+not a formally verified encoder, and it deliberately omits multipage/update
+writing and the other codec encoders. See the [writer profile](docs/writer.md).
 
 I have limited tokens and this project requires quite a few of them, so I am
 interested in patches from others. I am particularly interested in performance
@@ -83,7 +83,7 @@ On aarch64 Linux, including a PinePhone running postmarketOS:
 python3 scripts/bootstrap.py
 bash scripts/build.sh
 target/release/verified-tiff input.tif output.pnm
-# Optional libtiff-compatible C reader:
+# Optional libtiff-compatible C reader and bounded writer:
 bash scripts/build-compat.sh
 ```
 

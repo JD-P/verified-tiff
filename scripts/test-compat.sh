@@ -30,8 +30,10 @@ fi
 .tools/tiff-4.7.1/libtool --mode=link --tag=CC "$compiler" -std=c11 -O2 -I.tools/tiff-4.7.1/libtiff compat/tests/logluv_oracle.c .tools/tiff-4.7.1/libtiff/libtiff.la -lm -o "$output/consumer-libtiff"
 "$compiler" -std=c11 -O2 -g -Wall -Wextra -Werror "${extra[@]}" -Icompat/include compat/tests/reader_features.c -L"$output" -Wl,-rpath,"$output" -ltiff -lm -o "$output/reader-features"
 .tools/tiff-4.7.1/libtool --mode=link --tag=CC "$compiler" -std=c11 -O2 -DORACLE -I.tools/tiff-4.7.1/libtiff compat/tests/reader_features.c .tools/tiff-4.7.1/libtiff/libtiff.la -lm -o "$output/reader-features-libtiff"
+"$compiler" -std=c11 -O2 -g -Wall -Wextra -Werror "${extra[@]}" -Icompat/include compat/tests/writer.c -L"$output" -Wl,-rpath,"$output" -ltiff -o "$output/writer-test"
 # Ensure rebuilt consumers remain executable on materialized workspaces.
-chmod u+x "$output"/{api-test,stub-test,dump,dump-libtiff,prelinked-dump,mutate-test,coverage-test,consumer-test,consumer-libtiff,reader-features,reader-features-libtiff}
+chmod u+x "$output"/{api-test,stub-test,dump,dump-libtiff,prelinked-dump,mutate-test,coverage-test,consumer-test,consumer-libtiff,reader-features,reader-features-libtiff,writer-test}
+python3 compat/tests/writer.py
 python3 compat/tests/reader_features.py
 python3 compat/tests/consumers.py
 python3 compat/tests/test.py

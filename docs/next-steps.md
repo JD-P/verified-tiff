@@ -82,8 +82,10 @@ checks; do not broaden this into stopping at arbitrary trailing data.
 
 The partial reader-oriented C API is implemented; see `c-api.md` and
 `consumer-compatibility.md`. Typed custom metadata, EXIF/GPS directories and a
-metadata-only temporary writer are now available. Future adapter work includes
-deferred strile-array loading and broader codec subsets. Exact indices/associated samples/tile padding, independent
+bounded single-directory writer are now available. Its scanline and encoded/raw
+strip/tile profile is in `writer.md`. Future writer work includes multipage/update
+semantics, stronger compression, more codec encoders, and formal refinement;
+future adapter work includes broader codec subsets. Exact indices/associated samples/tile padding, independent
 segments, BigTIFF, SubIFDs and broader native widths are now implemented through
 new verified primitives; see `native-compatibility.md`. Broader ABI support and formal verification of the
 FFI/metadata/output adapter remain separate tasks. Keep current ENOSYS failures

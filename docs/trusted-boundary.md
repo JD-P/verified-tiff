@@ -264,7 +264,7 @@ below/above describe their historical software implementations.
 
 ## Current adapter proof boundary
 
-The [adapter proof extension](adapter-proofs.md) supersedes earlier statements that all metadata conversion, crop placement, window bookkeeping and allocation arithmetic are unverified. The listed executable decisions now have checked contracts. C pointer validity, varargs extraction, ownership/event matching, I/O correctness and complete pipeline composition remain outside those local proofs. No new trusted primitive or format is introduced.
+The [adapter proof extension](adapter-proofs.md) supersedes earlier statements that all metadata conversion, crop placement, window bookkeeping and allocation arithmetic are unverified. The listed executable decisions now have checked contracts. C pointer validity, varargs extraction, ownership/event matching, I/O correctness and complete pipeline composition remain outside those local proofs. The single-directory writer's codecs, predictor/endian transforms, serializer and publication path are also outside them; safe Rust memory safety is not an encoder-correctness proof. See [writer.md](writer.md). No new trusted primitive or decoder format is introduced.
 
 
 ## Codec metadata and ink consistency

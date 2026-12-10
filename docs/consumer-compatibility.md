@@ -13,12 +13,12 @@ remain unchanged; new features below belong to the C reader.
 | Priority | Implemented behavior | Boundary |
 | --- | --- | --- |
 | Optional metadata | Absent queries return zero quietly without modifying outputs; standard TIFF/EXIF/GPS descriptors, aligned host-type values and anonymous tags | Valid foreign varargs/pointers required; malformed present values can still fail |
-| Resource settings | Large seekable files open without an arbitrary 64 MiB file ceiling; environment and per-open allocation/output/work limits | Finite per-read work and allocation budgets; not process-wide CPU deadlines |
+| Resource settings | Large seekable files open without an arbitrary 64 MiB file ceiling; environment and per-open allocation/output/work limits | Finite per-operation work and allocation budgets; not process-wide CPU deadlines |
 | Read-side fields | SampleFormat, orientation, photometric/extra-sample metadata and registered custom fields; JPEG RGB; LogLuv float XYZ/native16 | In-memory interpretation only; reader geometry/codec changes and disk editing remain unsupported |
 | RGBA colors | CMYK8/16 and CIELab8/16, including separate planes; non-JPEG contiguous YCbCr8 clumps, sampling factors 1/2/4 | Numerical/color presentation in unverified adapter; no ICC color management |
 | Custom metadata | TIFFSetTagExtender/TIFFMergeFieldInfo, typed GeoTIFF-style arrays, anonymous field introspection, EXIF/GPS non-image directories | Not arbitrary private libtiff structure compatibility |
 | Codecs/prediction | CCITT Modified Huffman/RLE, both FillOrders; dictionary-free ZSTD; Predictor 3 for IEEE32/64 with LZW/Deflate/ZSTD; Lerc2 v4; static VP8/VP8L with alpha | Separate native proof boundaries; see [LERC](lerc.md) and [WebP](webp-native.md) |
-| Temporary decoding | TIFFReadFromUserBuffer; callback-based single-directory metadata writer, Classic/BigTIFF and either byte order; WriteCheck/WriteDirectory/Flush | No pixel encoding, multipage writing, path/fd writing, appending or in-place editing |
+| Temporary decoding and writing | TIFFReadFromUserBuffer; bounded single-directory path/fd/callback writer; scanlines and encoded/raw strips/tiles; Classic/BigTIFF and either byte order | No multipage, append/update, custom-directory, Predictor 3, or non-raw external-codec encoding |
 
 ## Limits
 
@@ -33,7 +33,7 @@ allocation setters remain errors and are not repaired by later setters.
 | --- | --- |
 | VTIFF_MAX_FILE_BYTES | PTRDIFF_MAX, with seekable reads and no whole-file allocation |
 | VTIFF_MAX_BUFFER_BYTES | 268435456 (256 MiB) |
-| VTIFF_MAX_WORK | 1000000000 core work units per read |
+| VTIFF_MAX_WORK | 1000000000 abstract work units per operation |
 | VTIFF_MAX_SINGLE_ALLOC | 268435456 (256 MiB) |
 | VTIFF_MAX_TOTAL_ALLOC | 536870912 (512 MiB) |
 
@@ -93,14 +93,19 @@ Negative gates corrupt the Predictor 3 permutation and remove RLE row
 alignment; both must fail their semantic contracts. Existing gates remain.
 These are local block/transform proofs, **not** an end-to-end C/BigTIFF theorem.
 
-## Temporary writer and user buffers
+## Writer and user buffers
 
-The writer is restricted to TIFFClientOpen/Ext modes `w`, optionally `b`/`l`,
-`8` and `+`, with read/write/seek/size callbacks. It serializes metadata and
-zero-valued strip/tile offset/count arrays into a temporary file. Validation
-and allocation finish before writes begin. A callback I/O failure can leave
-partial temporary bytes; caller-provided output from decoding remains atomic.
-TIFFClose flushes a dirty writer, while TIFFCleanup releases it without I/O.
+The writer accepts path, fd, and client handles in mode `w`, optionally
+`b`/`l`, `8`, and `+`. A client writer needs only write and seek callbacks.
+It implements scanlines, encoded/raw strips and tiles, coordinate tile writes,
+and finalization/flush for one directory. None, PackBits, LZW and Deflate have
+built-in bounded encoders; opaque raw blocks can carry other codecs. All data is
+allocation-accounted and a complete file is assembled before publication.
+Metadata becomes immutable after the first image-data write. A callback or fd
+I/O failure can still leave partial external bytes; retry reuses the completed
+private image. `TIFFClose` flushes a dirty writer, while `TIFFCleanup` releases
+it without I/O. Exact codec/layout restrictions and DoS accounting are in the
+[writer profile](writer.md).
 
 TIFFReadFromUserBuffer uses a bounded owned copy of the supplied encoded data,
 never modifies that input, and does not reuse/overwrite the source segment

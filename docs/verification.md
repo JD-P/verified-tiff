@@ -634,6 +634,13 @@ symbol audits, C contract tests, independent-source and libtiff comparisons,
 C-layer sanitizer runs and a separate mutation smoke target. See
 [c-api.md](c-api.md) and [recorded validation](validation.md).
 
+The bounded single-directory writer is in this same unverified adapter. Its
+PackBits, literal-run LZW, stored-block Deflate, prediction, endian conversion,
+IFD/strile serialization, resource composition, and C publication have
+independent libtiff round trips, failure injection, sanitizers, and complete C
+coverage, but no Verus refinement or end-to-end encoder theorem. See
+[writer.md](writer.md).
+
 ## Throughput refinements
 
 The second throughput pass preserves all original stream and pixel models:
@@ -688,7 +695,7 @@ exact local acceptance/output relations and suffix frames; RLE also has checked
 work conservation. Predictor 3 composes the prior per-channel accumulator with
 a proved byte permutation. Two additional negative semantic gates corrupt that
 permutation and disable row alignment. See [consumer-compatibility.md](consumer-compatibility.md).
-Metadata/custom-directory handling, resource configuration, temporary writing,
+Metadata/custom-directory handling, resource configuration, writer encoding/serialization,
 user-buffer orchestration, LogLuv float arithmetic and CMYK/Lab/YCbCr presentation
 remain unverified adapter code. This does not extend the public whole-image
 TIFF profile theorem or establish end-to-end C/BigTIFF verification.

@@ -87,7 +87,7 @@ pub struct ImageGeometry {
 }
 struct Handle{
     source:Source,header:container::Header,data:Buf<u8>,meta:Meta,page:u32,limits:Limits,
-    work:usize,chain_steps:usize,stream:Option<stream::Cached>,cache:Option<(usize,Buf<u8>)>,lerc_workspace:Option<lerc::Workspace>,lerc_buffers:Option<lerc::Buffers>,zstd_scratch:Option<Buf<u8>>,rendered:Option<Buf<u8>>,jpeg_rgb:bool,logluv16:bool,chop:bool,converted:Buf<metadata::Converted>,directory_kind:u32,writing:bool,
+    work:usize,chain_steps:usize,stream:Option<stream::Cached>,cache:Option<(usize,Buf<u8>)>,lerc_workspace:Option<lerc::Workspace>,lerc_buffers:Option<lerc::Buffers>,zstd_scratch:Option<Buf<u8>>,rendered:Option<Buf<u8>>,jpeg_rgb:bool,logluv16:bool,chop:bool,converted:Buf<metadata::Converted>,directory_kind:u32,writing:bool,writer:Option<writer::Writer>,
 }
 impl Handle{
     fn open(mut source:Source,output:usize,work:usize,flags:u32)->R<Self>{
@@ -98,12 +98,12 @@ impl Handle{
         let chop=flags&1!=0;
         let (data,meta)=if writing||flags&2!=0{empty_metadata(&source.mem,header)?}else{metadata(&mut source,header,header.first_ifd,&limits,chop)?};
         let converted=Buf::new(0,&source.mem)?;
-        Ok(Self{writing,converted,directory_kind:0,source,header,data,meta,page:0,limits,work,chain_steps:0,stream:None,cache:None,lerc_workspace:None,lerc_buffers:None,zstd_scratch:None,rendered:None,jpeg_rgb:false,logluv16:false,chop})
+        Ok(Self{writing,converted,directory_kind:0,source,header,data,meta,page:0,limits,work,chain_steps:0,stream:None,cache:None,lerc_workspace:None,lerc_buffers:None,zstd_scratch:None,rendered:None,jpeg_rgb:false,logluv16:false,chop,writer:None})
     }
     fn set_offset(&mut self,off:u64,page:u32)->R<()>{
         self.lerc_workspace=None;self.lerc_buffers=None;
         let (data,meta)=metadata(&mut self.source,self.header,off,&self.limits,self.chop)?;
-        self.converted=Buf::new(0,&self.source.mem)?;self.directory_kind=0;self.data=data;self.meta=meta;self.page=page;self.chain_steps=0;self.stream=None;self.cache=None;self.rendered=None;self.jpeg_rgb=false;self.logluv16=false;Ok(())
+        self.converted=Buf::new(0,&self.source.mem)?;self.directory_kind=0;self.data=data;self.meta=meta;self.page=page;self.chain_steps=0;self.stream=None;self.cache=None;self.rendered=None;self.jpeg_rgb=false;self.logluv16=false;self.writer=None;Ok(())
     }
     fn source_channels(&self)->R<usize>{Ok(self.meta.ch)}
     fn raw_row(&self,w:usize)->R<usize>{
@@ -208,6 +208,9 @@ pub unsafe extern "C" fn vt_scalar(p: *mut c_void, key: u32, defaulted: i32, out
 pub unsafe extern "C" fn vt_info(p: *mut c_void, key: u32) -> u64 {
     guard(u64::MAX, || {
         let h = handle(p)?;
+        if h.writing && matches!(key, 0 | 1 | 5 | 7..=12) {
+            h.write_check()?;
+        }
         let m = &h.meta;
         Ok(match key {
             0 => m.width as u64,
@@ -234,7 +237,7 @@ pub unsafe extern "C" fn vt_info(p: *mut c_void, key: u32) -> u64 {
 pub unsafe extern "C" fn vt_geometry(p:*mut c_void,out:*mut ImageGeometry)->i32{
     guard(0,||{
         if out.is_null(){return Err((INVALID,"null image geometry output"));}
-        let h=handle(p)?;let m=&h.meta;
+        let h=handle(p)?;if h.writing{h.write_check()?;}let m=&h.meta;
         ptr::write(out,ImageGeometry{
             width:m.width as u64,height:m.height as u64,
             block_width:m.bw as u64,block_height:m.bh as u64,
@@ -286,6 +289,7 @@ pub unsafe extern "C" fn vt_set_offset(p: *mut c_void, offset: u64) -> i32 {
 pub unsafe extern "C" fn vt_size(p: *mut c_void, kind: u32, rows: u32) -> i64 {
     guard(-1, || {
         let h = handle(p)?;
+        if h.writing {h.write_check()?;}
         let m = &h.meta;
         if h.meta.width==0 {return Err((INVALID,"no selected image directory"));}
         if kind > 3 {
@@ -392,6 +396,7 @@ pub unsafe extern "C" fn vt_user_buffer(p:*mut c_void,k:u32,input:*const u8,n:us
 #[no_mangle]
 pub unsafe extern "C" fn vt_strile(p:*mut c_void,k:u32,counts:i32,out:*mut u64)->i32{
     guard(0,||{let h=handle(p)?;if out.is_null(){return Err((INVALID,"null strile output"));}
+        if h.writing{h.write_check()?;}
         *out=if counts!=0{h.meta.counts.get(&mut h.source,k as usize)?}else{h.meta.offsets.get(&mut h.source,k as usize)?};Ok(1)})
 }
 
@@ -404,16 +409,18 @@ pub unsafe extern "C" fn vt_read_buffer(p:*mut c_void,buffer:*mut u8,n:usize)->i
 #[no_mangle]
 pub unsafe extern "C" fn vt_unset(p:*mut c_void,key:u32)->i32{
     guard(0,||{let h=handle(p)?;
+        if h.writing&&h.writer.as_ref().is_some_and(|writer|writer.has_data()){return Err((INVALID,"cannot change metadata after writing image data"));}
         if h.directory_kind==0&&key==334&&find(&h.meta.tags,333).is_some(){return Err((INVALID,"NumberOfInks is required by InkNames"));}
         let mut tags=Buf::new(h.meta.tags.len(),&h.source.mem)?;
         for t in h.meta.tags.iter(){if t.key as u32!=key{tags.push(*t)?;}}
-        h.meta.tags=tags;h.converted=Buf::new(0,&h.source.mem)?;h.stream=None;h.cache=None;h.lerc_workspace=None;h.lerc_buffers=None;h.rendered=None;Ok(1)})
+        h.meta.tags=tags;h.converted=Buf::new(0,&h.source.mem)?;h.stream=None;h.cache=None;h.lerc_workspace=None;h.lerc_buffers=None;h.rendered=None;h.writer=None;Ok(1)})
 }
 #[no_mangle]
 pub unsafe extern "C" fn vt_free_directory(p:*mut c_void)->i32{
     guard(0,||{let h=handle(p)?;let (data,mut meta)=empty_metadata(&h.source.mem,h.header)?;
+        if h.writing&&h.writer.as_ref().is_some_and(|writer|writer.has_data()){return Err((INVALID,"cannot free directory after writing image data"));}
         meta.off=h.meta.off;meta.next=h.meta.next;
-        h.meta=meta;h.data=data;h.converted=Buf::new(0,&h.source.mem)?;h.stream=None;h.cache=None;h.lerc_workspace=None;h.lerc_buffers=None;h.rendered=None;Ok(1)})
+        h.meta=meta;h.data=data;h.converted=Buf::new(0,&h.source.mem)?;h.stream=None;h.cache=None;h.lerc_workspace=None;h.lerc_buffers=None;h.rendered=None;h.writer=None;Ok(1)})
 }
 
 #[no_mangle]

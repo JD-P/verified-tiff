@@ -199,9 +199,9 @@
     },
     {
       "id": "write-and-unsupported-c-api-operations",
-      "class": "Image encoding, external codec registration, scanline reads of tiled images or vertically subsampled non-JPEG YCbCr, custom RGBA callbacks, and explicitly documented ENOSYS functions",
-      "reason": "The compatibility library is a bounded read adapter and does not claim all libtiff writer or extension behavior.",
-      "conformance": "These operations are outside the differential read target."
+      "class": "Writer calls, external codec registration, scanline reads of tiled images or vertically subsampled non-JPEG YCbCr, custom RGBA callbacks, and explicitly documented ENOSYS functions",
+      "reason": "This fuzzer is a differential reader target. The compatibility library's separately tested bounded writer does not claim multipage, append/update, custom-directory, Predictor 3, or additional built-in codec-encoder behavior.",
+      "conformance": "These operations are outside the differential read target; supported writer output has its own pinned-libtiff matrix."
     }
   ],
   "normalizations": [

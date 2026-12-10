@@ -288,8 +288,8 @@ Other compression codecs outside the separate JPEG, fax, WebP and LogLuv profile
 BigTIFF, 1-bit or higher-depth alpha, other bit
 depths beyond the documented palette and unsigned 16-bit and IEEE float64 extensions, float32 samples, Predictor 3, CMYK, orientation transformations,
 recursive SubIFDs/EXIF, writing TIFF, and streaming/mmap I/O. A partial
-read-only [C ABI adapter](c-api.md) is now available outside the verified core;
-its supported operations and proof boundary are explicit.
+[C ABI reader and bounded writer](c-api.md) is now available outside the
+verified core; its supported operations and proof boundary are explicit.
 The converter writes PGM/PPM/PAM for integers and NPY for float64. `--inspect`
 validates complete segment storage and derives sample addressability for
 uncompressed images; it performs full stream validation for

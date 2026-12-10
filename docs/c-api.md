@@ -10,17 +10,17 @@ the whole-core proof. Allocation accounting and work reservations remain in forc
 The [C shim hardening and coverage report](c-shim-hardening.md) records the current boundary tests, failure injection, fixes and 100% measured C function/line/branch coverage. This is test coverage, not a C proof.
 
 
-`compat/` is a **reader-oriented, unverified Linux LP64 C ABI adapter** around the
-Verus-verified Rust primitives. It targets libtiff 4.7.1's public `tiffio.h` and
+`compat/` is an **unverified Linux LP64 C ABI adapter** around the
+Verus-verified Rust decoder primitives and a bounded safe-Rust writer. It targets libtiff 4.7.1's public `tiffio.h` and
 exports all 198 functions with their standard symbol versions and SONAME 6.
-There are 170 implemented or explicitly restricted entry points and 28
+There are 176 implemented or explicitly restricted entry points and 22
 unsupported entry points (all generated ENOSYS stubs).
 The exact inventory is [compat/api.json](../compat/api.json).
 
-Export coverage is not full feature coverage. Image encoding, codec registration,
-private symbols, Windows APIs, C++ stream wrappers and other ABI majors remain
-outside this implementation. A restricted metadata-only callback writer supports
-read-side temporary decoder contexts. See [consumer compatibility](consumer-compatibility.md)
+Export coverage is not full feature coverage. The writer is single-directory
+and has a deliberately limited encoder set; codec registration, private symbols,
+Windows APIs, C++ stream wrappers and other ABI majors remain outside this
+implementation. See the [writer profile](writer.md) and [consumer compatibility](consumer-compatibility.md)
 for custom fields, EXIF/GPS, limits, color conversions, RLE/Predictor 3, and the
 completed native LERC and static WebP codec additions. See [LERC](lerc.md) and [WebP](webp-native.md) for sample, bitstream and proof boundaries.
 
@@ -49,21 +49,23 @@ single-strip chopping; it is enabled by default, with an approximately 8 KiB
 strip target. `B` requests the default MSB-first output. `h` reads only the
 header until directory selection. `D`/`O` are accepted optimization hints;
 strile metadata arrays are currently eager. No mode uses mmap, so `M` cannot
-force it. `r+`, path/fd writing, LSB-output flags and unknown flags fail with
-`ENOSYS`. Callback writing has the restricted temporary-directory behavior
-described in [consumer compatibility](consumer-compatibility.md).
+force it. Writer modes start with `w` and accept `b`/`l`, `8`, and `+`;
+path, fd, and callback writers are supported. `+` does not provide read-back,
+append, or in-place update behavior. `r+`, unknown flags, and the broader writer
+classes listed in the [writer profile](writer.md) fail explicitly.
 
 File descriptors are borrowed by the Rust backend and owned by the C handle
 only after a successful open. `TIFFClose` closes the descriptor or invokes
 the client close callback. `TIFFCleanup` releases the handle without closing
-its source. Failed opens retain caller-owned resources. Client read/seek/size
-callbacks are required; short positive reads work. File reads use `pread`.
+its source. Failed opens retain caller-owned resources. Client readers require
+read/seek/size callbacks; client writers require write/seek and may omit
+read/size. Short positive reads and writes work. File reads use `pread`.
 The reader fetches bytes on demand. Its backing source must remain available,
 and cached or replayed reads rely on the same offsets returning the same bytes.
 
 Default file size is PTRDIFF_MAX, with seekable reads and no full-file snapshot.
 Output/scratch buffers and single allocations default to 256 MiB, total live
-adapter allocations to 512 MiB, and core work to one billion units per read.
+adapter allocations to 512 MiB, and work to one billion units per operation.
 `VTIFFOpenOptionsSetLimits` overrides file/output/work limits before an `Ext`
 open; zero is an actual zero limit. Unmodified applications can configure the
 five `VTIFF_MAX_*` environment variables documented in consumer-compatibility.md.
@@ -76,13 +78,15 @@ pass rather than repeatedly rescanning every preceding tag.
 `TIFFOpenOptionsSetMaxSingleMemAlloc` and `SetMaxCumulatedMemAlloc` constrain
 requested heap capacities for live adapter buffers plus a conservative fixed
 handle/name charge. Standard zero means unlimited. Buffers are charged before
-allocation and released on drop; temporary metadata, encoded bytes, decoding
-scratch, cached segments and rendered output all count. Allocator rounding,
+allocation and released on drop; temporary metadata, native/encoded writer
+blocks, decoding scratch, cached segments and rendered/final output all count. Allocator rounding,
 bookkeeping, stack space and caller allocations are outside these counters.
 The legacy `_TIFFmalloc` utilities are not per-handle allocations. Tiny runtime
 bookkeeping allocations can still abort on process-wide OOM. These limits
-are not lifetime CPU or wall-clock deadlines. Adapter metadata/render loops
-are structurally bounded but are outside the verified work counter.
+are not lifetime CPU or wall-clock deadlines. Writer setup, input copies,
+encoding and serialization consume the adapter's per-operation work allowance.
+Other adapter metadata/render loops are structurally bounded but remain outside
+the verified decoder work counter.
 
 Global and per-handle error/warning handlers work, including `ExtR` forms.
 `TIFFOpenOptionsSetWarnAboutUnknownTags` controls warnings for tags the adapter
@@ -151,6 +155,22 @@ the host type and element count and leaves the whole output structure unchanged
 on failure. Legacy `TIFFGetField` remains ABI-compatible, including the unusual
 libtiff rule that a defaulted single-channel TransferFunction consumes one
 output pointer while the ordinary getter consumes three.
+
+## Pixel and raw writes
+
+The compatibility library implements scanline, encoded strip/tile, raw
+strip/tile, and coordinate-tile writing for one image directory. Built-in
+encoding covers None, PackBits, bounded literal TIFF LZW, and stored-block zlib
+Deflate; Predictor 2 covers 8/16/32/64-bit LZW/Deflate samples. Raw writes can
+carry other independently encoded codecs, including JPEG. Complete metadata,
+payloads, strile tables, and the final file are privately staged under output,
+allocation, segment, and work limits before publication begins.
+
+Metadata becomes immutable after the first pixel/raw write. Unsupported codec
+encoders, Predictor 3, multipage/append/update writing, and custom-directory
+writing remain explicit failures. See [the writer profile](writer.md) for exact
+layouts, transport ownership, publication behavior, denial-of-service bounds,
+tests, and the unverified proof boundary.
 
 ## Pixel and raw reads
 
@@ -227,10 +247,11 @@ handle requires exclusive access and cannot be closed or reentered during its
 callbacks. Separate handles work on separate threads. Callbacks are trusted
 caller code and must honor declared buffer and return-value contracts.
 
-The C shim, Rust FFI adapter, seekable metadata assembly, synthetic container
-adaptation, allocator accounting and RGBA presentation are **not formally
-verified**. The core verifies local records, streams and sample transforms;
-there is no end-to-end theorem for the new BigTIFF/C pipeline. The old complete
+The C shim, Rust FFI adapter, seekable metadata assembly, writer encoders and
+serialization, synthetic container adaptation, allocator accounting and RGBA
+presentation are **not formally verified**. The core verifies local decoder
+records, streams and sample transforms; there is no end-to-end theorem for the
+new BigTIFF/C read or write pipeline. The old complete
 Classic TIFF acceptance proof is preserved. C undefined behavior, foreign
 unwinding, malicious callbacks and allocator aborts are outside the guarantee.
 
@@ -248,8 +269,9 @@ python3 compat/tests/pillow_smoke.py
 The C shim and consumers are instrumented by ASan/UBSan; Rust internals are not.
 LeakSanitizer is disabled because of the environment's tracing restrictions;
 no successful leak check is claimed. Suites include 2,000 deterministic C API
-mutations, native and RGBA oracle matrices, failure frames, ownership, options,
-metadata, lazy I/O and BigTIFF/SubIFDs. These are not coverage-guided fuzzing.
+mutations, native/RGBA reader matrices, a pinned-libtiff writer round trip,
+failure frames, ownership, options, metadata, lazy I/O and BigTIFF/SubIFDs.
+These deterministic suites are not coverage-guided fuzzing.
 The unchanged upstream 108-test suite tests upstream libtiff itself, not this
 adapter. Original core, corpus, Rust/Python and negative-proof gates still run.
 

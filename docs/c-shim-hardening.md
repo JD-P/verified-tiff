@@ -146,3 +146,21 @@ differential corpus all pass. A fresh merged coverage run exercises all 198
 public symbols and all emitted production C code: **261/261 functions,
 1,539/1,539 lines and 1,735/1,735 branch outcomes**, with no exclusions. The
 bridge and C composition remain outside the Verus proof.
+
+## Bounded writer follow-up
+
+The single-directory writer implements scanline, encoded and raw strip and
+tile, coordinate-tile, flush, and close-time publication paths. The boundary
+harness injects Rust bridge errors, invalid geometry, layout and segment
+indices, metadata mutation after image data, short and oversized callback
+writes, `EINTR`, and seek, write and truncate failures. An independent pinned
+libtiff oracle decodes a writer matrix covering every supported codec, layout,
+sample width, byte order, FillOrder, predictor and transport; raw strip and
+tile clones are compared independently as well.
+
+The ordinary compatibility suite and the C ASan/UBSan/float-cast-overflow suite
+pass. A fresh clean merged coverage run exercises all 198 public symbols and
+all emitted production C code: **264/264 functions, 1,572/1,572 executable
+lines and 1,815/1,815 branch outcomes**, with no exclusions. Rust machine code,
+encoder correctness and the complete C/Rust/I/O composition remain outside
+those sanitizer and coverage claims and outside the decoder's Verus proof.

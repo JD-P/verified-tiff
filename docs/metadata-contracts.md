@@ -45,7 +45,8 @@ them. Setting NumberOfInks inconsistently fails and preserves the old metadata.
 Unsetting NumberOfInks while InkNames exists also fails; unsetting InkNames
 allows a standalone count. Without names, NumberOfInks must have one unsigned
 value representable as a uint16. Allocation and metadata/tag limits still apply.
-The same rules cover the metadata-only temporary writer used by read clients.
+The same rules cover temporary metadata assembled by the C adapter, including
+bounded writer directories.
 EXIF/GPS/custom directory namespaces do not acquire TIFF image ink semantics.
 
 The public getter is `TIFFGetField(t, TIFFTAG_INKNAMES, &names)` with a single

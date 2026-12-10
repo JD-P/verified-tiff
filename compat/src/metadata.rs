@@ -13,6 +13,9 @@ pub fn real(s:&[u8],at:usize,kind:u16,le:bool)->R<f64>{
 }
 impl Handle{
     pub fn put(&mut self,key:u16,kind:u16,count:usize,raw:&[u8])->R<()>{
+        if self.writing && self.writer.as_ref().is_some_and(|writer|writer.has_data()){
+            return Err((INVALID,"cannot change metadata after writing image data"));
+        }
         self.lerc_workspace=None;self.lerc_buffers=None;
         let w=container::field_size(kind);
         if w==0||raw.len()!=product(count,w)?{return Err((INVALID,"field storage size"));}
@@ -37,7 +40,7 @@ impl Handle{
             if self.directory_kind==0{normalize_inks(&mut data,&mut tags,self.meta.le,&self.limits)?;}
             let (_,mut m)=empty_metadata(&self.source.mem,self.header)?;m.tags=tags;m.off=self.meta.off;m.next=self.meta.next;(data,m)
         }else{assemble(data,tags,self.meta.off,self.meta.next,self.meta.le,&self.limits,self.chop,&self.source.mem)?};
-        self.converted=Buf::new(0,&self.source.mem)?;self.data=data;self.meta=meta;self.stream=None;self.cache=None;self.rendered=None;Ok(())
+        self.converted=Buf::new(0,&self.source.mem)?;self.data=data;self.meta=meta;self.stream=None;self.cache=None;self.rendered=None;self.writer=None;Ok(())
     }
     fn typed(&mut self,key:u32,kind:u16)->R<Option<(*const u8,usize)>>{
         if let Some(v)=self.converted.iter().find(|v|v.key==key&&v.kind==kind){return Ok(Some((v.data.as_ptr().cast(),v.n)));}

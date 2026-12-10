@@ -147,7 +147,7 @@ int main(int argc, char **argv) {
   assert(!TIFFSetField(t, TIFFTAG_IMAGEWIDTH, 7));
   assert(errno == ENOSYS);
   assert(!TIFFWriteDirectory(t));
-  assert(errno == ENOSYS);
+  assert(errno == EINVAL);
   char rgba_message[1024];
   TIFFRGBAImage image;
   assert(TIFFRGBAImageBegin(&image, t, 1, rgba_message));
@@ -220,7 +220,14 @@ int main(int argc, char **argv) {
   memcpy(comps, luv, 6);
   assert(comps[0] == 0 && comps[1] == 6913 && comps[2] == 15544);
   TIFFClose(t);
-  assert(!TIFFOpen(gray, "w") && errno == ENOSYS);
+  char write_path[128];
+  snprintf(write_path, sizeof(write_path), "/tmp/verified-tiff-api-%ld.tif",
+           (long)getpid());
+  t = TIFFOpen(write_path, "w");
+  assert(t);
+  int write_fd = TIFFFileno(t);
+  TIFFCleanup(t);
+  assert(close(write_fd) == 0 && unlink(write_path) == 0);
   assert(!TIFFOpen(gray, "r+") && errno == ENOSYS);
   TIFFOpenOptions *opt = TIFFOpenOptionsAlloc();
   assert(opt);

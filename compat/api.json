@@ -1279,49 +1279,43 @@
       "name": "TIFFWriteEncodedStrip",
       "result": "tmsize_t",
       "arguments": "TIFF *tif, uint32_t strip, void *data, tmsize_t cc",
-      "status": "not_implemented",
-      "implementation": "generated_stub",
-      "failure_return": "-1"
+      "status": "implemented_or_explicitly_restricted",
+      "implementation": "manual"
     },
     {
       "name": "TIFFWriteEncodedTile",
       "result": "tmsize_t",
       "arguments": "TIFF *tif, uint32_t tile, void *data, tmsize_t cc",
-      "status": "not_implemented",
-      "implementation": "generated_stub",
-      "failure_return": "-1"
+      "status": "implemented_or_explicitly_restricted",
+      "implementation": "manual"
     },
     {
       "name": "TIFFWriteRawStrip",
       "result": "tmsize_t",
       "arguments": "TIFF *tif, uint32_t strip, void *data, tmsize_t cc",
-      "status": "not_implemented",
-      "implementation": "generated_stub",
-      "failure_return": "-1"
+      "status": "implemented_or_explicitly_restricted",
+      "implementation": "manual"
     },
     {
       "name": "TIFFWriteRawTile",
       "result": "tmsize_t",
       "arguments": "TIFF *tif, uint32_t tile, void *data, tmsize_t cc",
-      "status": "not_implemented",
-      "implementation": "generated_stub",
-      "failure_return": "-1"
+      "status": "implemented_or_explicitly_restricted",
+      "implementation": "manual"
     },
     {
       "name": "TIFFWriteScanline",
       "result": "int",
       "arguments": "TIFF *tif, void *buf, uint32_t row, uint16_t sample",
-      "status": "not_implemented",
-      "implementation": "generated_stub",
-      "failure_return": "-1"
+      "status": "implemented_or_explicitly_restricted",
+      "implementation": "manual"
     },
     {
       "name": "TIFFWriteTile",
       "result": "tmsize_t",
       "arguments": "TIFF *tif, void *buf, uint32_t x, uint32_t y, uint32_t z, uint16_t s",
-      "status": "not_implemented",
-      "implementation": "generated_stub",
-      "failure_return": "-1"
+      "status": "implemented_or_explicitly_restricted",
+      "implementation": "manual"
     },
     {
       "name": "TIFFXYZToRGB",

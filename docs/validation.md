@@ -1,5 +1,12 @@
 # Recorded validation
 
+The bounded C writer has a separate current validation matrix: encoded
+scanline/strip/tile outputs and raw strip/tile clones are decoded independently
+by pinned libtiff 4.7.1, while hardening tests inject bridge, seek, short-write,
+truncate and allocation/work/output failures. Its exact supported subset and
+unverified boundary are recorded in [writer.md](writer.md); the historical
+reader checkpoints below do not imply a formally verified encoder.
+
 The latest [LERC throughput pass](lerc-throughput.md) has fresh whole-core proof,
 100 negative gates, 60 Rust and 97 Python tests, 63 normal and 63 sanitized C
 methods, 31 original fixtures, 20,000 mutation cases and all 96 exact before/after

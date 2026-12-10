@@ -9,9 +9,10 @@ deliberate-rejection entries: each class must name its boundary, rationale and
 explicit conformance disposition.
 
 The survey covers the verified-tiff C **reader** adapter against the
-checksum-pinned libtiff 4.7.1 reader. It is not a claim that the Rust core
-implements libtiff writing, every extension hook, or every permissive recovery
-policy.
+checksum-pinned libtiff 4.7.1 reader. It is not a writer-conformance fuzzer and
+does not claim that the Rust core implements libtiff writing, every extension
+hook, or every permissive recovery policy. The separate bounded C writer and
+its pinned-libtiff output matrix are documented in [writer.md](writer.md).
 
 ## Two lanes, two meanings
 
@@ -84,7 +85,7 @@ be rejected without failing conformance:
 | PackBits/subsampled-YCbCr row crossing | PackBits packets must end inside the adapter's decoded clump-row boundary. Some tiled YCbCr written by libtiff 4.7.1 crosses it; that permissive cross-row interpretation is rejected. |
 | Invalid TIFF structure | Cycles, duplicate recognized fields, malformed nonzero tombstones, invalid types/ranges, arithmetic overflow, out-of-file offsets, inconsistent strile arrays, missing planes and mixed strip/tile geometry. |
 | Configured resource excess | Inputs, dimensions, tags, directories, segments, output, allocations, traversal or abstract work above the caller's configured bounds. Bounded failure is the intended DoS-resistance behavior. |
-| Operations outside the read adapter | Encoding, external codec registration, tiled or vertically subsampled-YCbCr scanlines, custom RGBA callbacks and documented ENOSYS functions. |
+| Operations outside this differential reader target | Writer calls (including unsupported multipage/update and codec-encoder classes), external codec registration, tiled or vertically subsampled-YCbCr scanline reads, custom RGBA callbacks and documented ENOSYS functions. The bounded writer is tested separately rather than treated as a reader-conformance failure. |
 
 The JSON inventory is the canonical short-form list. When a new rejection
 policy is added, it must be added there and here; when a formerly rejected
