@@ -179,6 +179,24 @@ class Writer(unittest.TestCase):
                 self.run_app("writer-test", "limit-failure", kind, destination)
                 self.assertEqual(destination.read_bytes(), b"")
 
+    def test_partial_direct_scanlines_zero_missing_rows(self):
+        source = self.path / "partial-scanline.tif"
+        self.run_app("writer-test", "partial-scanline", source)
+        decoded = self.decode(source, "partial-scanline.raw")
+        self.assertEqual(
+            decoded,
+            b"\0" * 8
+            + b"\x11" * 8
+            + b"\0" * 8
+            + b"\x33" * 8
+            + b"\x44" * 8
+            + b"\0" * 8,
+        )
+
+    def test_sparse_direct_layout_zeroes_unreferenced_ranges(self):
+        destination = self.path / "sparse-padding.tif"
+        self.run_app("writer-test", "sparse-padding", destination)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

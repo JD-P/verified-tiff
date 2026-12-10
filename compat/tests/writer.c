@@ -124,6 +124,15 @@ static void save_memory(const char *path, const struct memory *memory) {
   assert(fclose(file) == 0);
 }
 
+static uint16_t little16(const uint8_t *bytes) {
+  return (uint16_t)bytes[0] | (uint16_t)bytes[1] << 8;
+}
+
+static uint32_t little32(const uint8_t *bytes) {
+  return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8 |
+         (uint32_t)bytes[2] << 16 | (uint32_t)bytes[3] << 24;
+}
+
 static int generate(int argc, char **argv) {
   assert(argc == 13);
   const char *path = argv[2], *transport = argv[3], *layout = argv[4];
@@ -338,6 +347,85 @@ static int limit_failure(int argc, char **argv) {
   return 0;
 }
 
+static int partial_scanline(int argc, char **argv) {
+  assert(argc == 3);
+  struct memory memory = {0};
+  memory.cap = 4096;
+  memory.data = malloc(memory.cap);
+  assert(memory.data);
+  memset(memory.data, 0xa5, memory.cap);
+  TIFF *tiff = open_writer(argv[2], "w", "callback", &memory);
+  assert(tiff);
+  assert(TIFFSetField(tiff, TIFFTAG_IMAGEWIDTH, (uint32_t)8));
+  assert(TIFFSetField(tiff, TIFFTAG_IMAGELENGTH, (uint32_t)6));
+  assert(TIFFSetField(tiff, TIFFTAG_BITSPERSAMPLE, 8));
+  assert(TIFFSetField(tiff, TIFFTAG_SAMPLESPERPIXEL, 1));
+  assert(TIFFSetField(tiff, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK));
+  assert(TIFFSetField(tiff, TIFFTAG_COMPRESSION, COMPRESSION_NONE));
+  assert(TIFFSetField(tiff, TIFFTAG_ROWSPERSTRIP, (uint32_t)3));
+  uint8_t row[8];
+  memset(row, 0x11, sizeof(row));
+  assert(TIFFWriteScanline(tiff, row, 1, 0) == 1);
+  memset(row, 0x33, sizeof(row));
+  assert(TIFFWriteScanline(tiff, row, 3, 0) == 1);
+  memset(row, 0x44, sizeof(row));
+  assert(TIFFWriteScanline(tiff, row, 4, 0) == 1);
+  assert(TIFFWriteDirectory(tiff));
+  TIFFClose(tiff);
+  assert(memory.closed == 1 && memory.len > 0);
+  save_memory(argv[2], &memory);
+  free(memory.data);
+  return 0;
+}
+
+static int sparse_padding(int argc, char **argv) {
+  assert(argc == 3);
+  struct memory memory = {0};
+  memory.cap = 4096;
+  memory.data = malloc(memory.cap);
+  assert(memory.data);
+  memset(memory.data, 0xa5, memory.cap);
+  TIFF *tiff = open_writer(argv[2], "wl", "callback", &memory);
+  assert(tiff);
+  assert(TIFFSetField(tiff, TIFFTAG_IMAGEWIDTH, (uint32_t)8));
+  assert(TIFFSetField(tiff, TIFFTAG_IMAGELENGTH, (uint32_t)6));
+  assert(TIFFSetField(tiff, TIFFTAG_BITSPERSAMPLE, 8));
+  assert(TIFFSetField(tiff, TIFFTAG_SAMPLESPERPIXEL, 1));
+  assert(TIFFSetField(tiff, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK));
+  assert(TIFFSetField(tiff, TIFFTAG_COMPRESSION, COMPRESSION_NONE));
+  assert(TIFFSetField(tiff, TIFFTAG_ROWSPERSTRIP, (uint32_t)2));
+  uint8_t row[8];
+  memset(row, 0x5a, sizeof(row));
+  assert(TIFFWriteScanline(tiff, row, 4, 0) == 1);
+  memset(row, 0x5b, sizeof(row));
+  assert(TIFFWriteScanline(tiff, row, 5, 0) == 1);
+  assert(TIFFWriteDirectory(tiff));
+  TIFFClose(tiff);
+  assert(memory.closed == 1 && memory.len > 0);
+
+  assert(memory.len >= 16 && memory.data[0] == 'I' && memory.data[1] == 'I');
+  size_t directory = little32(memory.data + 4);
+  assert(directory <= memory.len - 2);
+  uint16_t entries = little16(memory.data + directory);
+  assert((size_t)entries <= (memory.len - directory - 2) / 12);
+  uint32_t offsets_at = 0;
+  for (uint16_t i = 0; i < entries; i++) {
+    const uint8_t *entry = memory.data + directory + 2 + (size_t)i * 12;
+    if (little16(entry) == TIFFTAG_STRIPOFFSETS) {
+      assert(little16(entry + 2) == TIFF_LONG && little32(entry + 4) == 3);
+      offsets_at = little32(entry + 8);
+    }
+  }
+  assert(offsets_at && offsets_at <= memory.len - 12);
+  uint32_t third = little32(memory.data + offsets_at + 8);
+  assert(third >= 32 && third <= memory.len - 16);
+  for (uint32_t at = third - 32; at < third; at++)
+    assert(memory.data[at] == 0);
+  save_memory(argv[2], &memory);
+  free(memory.data);
+  return 0;
+}
+
 int main(int argc, char **argv) {
   TIFFSetErrorHandler(NULL);
   TIFFSetWarningHandler(NULL);
@@ -348,5 +436,9 @@ int main(int argc, char **argv) {
     return raw_clone(argc, argv);
   if (!strcmp(argv[1], "limit-failure"))
     return limit_failure(argc, argv);
+  if (!strcmp(argv[1], "partial-scanline"))
+    return partial_scanline(argc, argv);
+  if (!strcmp(argv[1], "sparse-padding"))
+    return sparse_padding(argc, argv);
   return 2;
 }

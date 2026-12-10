@@ -1,3 +1,18 @@
+# Bounded writer comparison
+
+The bounded-writer comparison is reproducible with:
+
+```bash
+python3 benchmarks/writer-bench.py
+```
+
+It builds the current compatibility library and pinned libtiff 4.7.1, then
+times eleven memory-backed strip, scanline, tile, raw and built-in-encoder
+workloads in shuffled pinned-CPU batches. The report records time and file-size
+ratios separately in `target/writer-benchmark/results.json`; see the
+[writer profile](../docs/writer.md#performance-against-c-libtiff) for the latest
+recorded result and its compression-density caveat.
+
 # image-rs comparison
 
 The [image-rs harness](image-rs/README.md) compares the public `image` 0.25.10

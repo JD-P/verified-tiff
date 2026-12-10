@@ -162,9 +162,12 @@ The compatibility library implements scanline, encoded strip/tile, raw
 strip/tile, and coordinate-tile writing for one image directory. Built-in
 encoding covers None, PackBits, bounded literal TIFF LZW, and stored-block zlib
 Deflate; Predictor 2 covers 8/16/32/64-bit LZW/Deflate samples. Raw writes can
-carry other independently encoded codecs, including JPEG. Complete metadata,
-payloads, strile tables, and the final file are privately staged under output,
-allocation, segment, and work limits before publication begins.
+carry other independently encoded codecs, including JPEG. Encoded and irregular
+payloads are privately staged under output, allocation, segment, and work
+limits. Identity uncompressed blocks and bounded scanlines can be written
+directly to prevalidated final offsets; successful-write bitmaps control which
+bytes the final strile tables advertise. Finalization publishes a checked
+scatter plan rather than copying a complete second file buffer.
 
 Metadata becomes immutable after the first pixel/raw write. Unsupported codec
 encoders, Predictor 3, multipage/append/update writing, and custom-directory

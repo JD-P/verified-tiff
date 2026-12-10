@@ -39,6 +39,13 @@ struct tiff {
   TIFFTagMethods methods;
   size_t field_count, tag_count, tag_list_charge;
   int field_error, directory_written, tag_list_valid;
+  vt_image_geometry write_geometry;
+  uint64_t writer_position,writer_base;
+  const size_t *writer_offsets;
+  uint8_t *writer_written;
+  size_t writer_direct_count;
+  tmsize_t writer_scanline_size;
+  int write_geometry_valid,writer_position_valid,writer_scanline_size_valid;
   uint16_t *default_transfer;size_t transfer_count;float default_reference[6];
 };
 union vt_value_storage {

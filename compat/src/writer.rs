@@ -1,29 +1,92 @@
 //! Bounded TIFF writer for the C compatibility API.
 //!
-//! Pixel input remains inside the memory-accounted Rust adapter until a complete
-//! header, directory, strile table, and payload image has been assembled. The C
-//! shim then publishes that private image through the configured seek/write
-//! callbacks. Codec encoding is deliberately limited to the lossless formats
-//! implemented here; raw strip/tile APIs can carry any caller-encoded codec.
+//! Encoded and irregular payloads remain in memory-accounted Rust buffers.
+//! Identity uncompressed blocks and bounded scanlines can instead be published
+//! directly at prevalidated offsets; completion bitmaps ensure that only
+//! successful writes enter the final strile tables. The C shim publishes the
+//! remaining scatter plan through the configured seek/write callbacks. Codec
+//! encoding is deliberately limited to the lossless formats implemented here;
+//! raw strip/tile APIs can carry any caller-encoded codec.
 use super::*;
 
 enum Segment {
     Plain(Buf<u8>),
+    Encoded(Buf<u8>),
     Raw(Buf<u8>),
+    PlainArena,
 }
 
 pub struct Writer {
     segments: Buf<Option<Segment>>,
+    offsets: Buf<usize>,
+    arena: Option<Buf<std::mem::MaybeUninit<u8>>>,
+    scanlines: Option<Buf<u8>>,
+    direct: Option<Direct>,
+    direct_scanline: Option<DirectScanline>,
+    plan: Option<Plan>,
 }
 
 impl Writer {
+    fn direct_written(&self, index: usize) -> bool {
+        self.direct
+            .as_ref()
+            .is_some_and(|direct| direct.written[index] != 0)
+    }
+
     pub fn has_data(&self) -> bool {
         self.segments.iter().any(Option::is_some)
+            || self.direct.as_ref().is_some_and(|direct| {
+                direct.written.iter().any(|value| *value != 0)
+                    || direct
+                        .scanlines
+                        .as_ref()
+                        .is_some_and(|rows| rows.iter().any(|value| *value != 0))
+            })
     }
 }
 
 struct Prepared {
     encoded: Buf<Option<Buf<u8>>>,
+}
+
+struct Plan {
+    prepared: Prepared,
+    prefix: Buf<u8>,
+    offsets: Buf<u64>,
+    lengths: Buf<usize>,
+    padding: Buf<ZeroPiece>,
+    zeroes: Buf<ZeroPiece>,
+    zero: Buf<u8>,
+    total: usize,
+}
+
+#[derive(Clone, Copy)]
+struct ZeroPiece {
+    offset: u64,
+    len: usize,
+}
+
+struct Direct {
+    base: u64,
+    written: Buf<u8>,
+    scanlines: Option<Buf<u8>>,
+}
+
+const DIRECT_SCANLINE_LIMIT: usize = 65_536;
+
+struct ScanlineResult {
+    index: usize,
+    direct: Option<(u64, usize)>,
+}
+
+#[derive(Clone, Copy)]
+struct DirectScanline {
+    row_bytes: usize,
+    height: usize,
+    channels: usize,
+    planar: usize,
+    block_height: usize,
+    per_plane: usize,
 }
 
 fn checked_add(a: usize, b: usize, message: &'static str) -> R<usize> {
@@ -85,7 +148,16 @@ fn packbits_row(input: &[u8], output: &mut Buf<u8>) -> R<()> {
     let mut at = 0usize;
     while at < input.len() {
         let mut run = 1usize;
-        while at + run < input.len() && input[at + run] == input[at] && run < 128 {
+        let limit = (input.len() - at).min(128);
+        let repeated = u64::from_ne_bytes([input[at]; 8]);
+        while run + 8 <= limit {
+            let word = u64::from_ne_bytes(input[at + run..at + run + 8].try_into().unwrap());
+            if word != repeated {
+                break;
+            }
+            run += 8;
+        }
+        while run < limit && input[at + run] == input[at] {
             run += 1;
         }
         if run >= 3 {
@@ -214,6 +286,17 @@ fn deflate_stored(input: &[u8], mem: &Mem) -> R<Buf<u8>> {
 }
 
 impl Handle {
+    fn transform_is_identity(&self) -> bool {
+        let bits = self.meta.bits;
+        let swapped_word =
+            matches!(bits, 16 | 24 | 32 | 64) && self.meta.le != cfg!(target_endian = "little");
+        self.meta.predictor == 1 && !swapped_word
+    }
+
+    fn plain_is_encoded(&self) -> bool {
+        self.meta.compression == 1 && self.meta.fill == 1 && self.transform_is_identity()
+    }
+
     fn write_check_with_work(&mut self, extra_work: usize) -> R<()> {
         if !self.writing {
             return Err((NOTIMPL, "reader is not writable"));
@@ -319,7 +402,22 @@ impl Handle {
         self.data = data;
         self.meta = meta;
         self.converted = converted;
-        self.writer = Some(Writer { segments });
+        let mut offsets = Buf::new(self.meta.offsets.len() + 1, &self.source.mem)?;
+        offsets.push(0)?;
+        let mut total = 0usize;
+        for index in 0..self.meta.offsets.len() {
+            total = checked_add(total, self.plain_extent(index)?.2, "writer arena overflow")?;
+            offsets.push(total)?;
+        }
+        self.writer = Some(Writer {
+            segments,
+            offsets,
+            arena: None,
+            scanlines: None,
+            direct: None,
+            direct_scanline: None,
+            plan: None,
+        });
         Ok(())
     }
 
@@ -334,6 +432,42 @@ impl Handle {
         let rows = self.meta.segment_rows(index)?;
         let (row, groups) = self.native_layout(self.meta.bw, rows)?;
         Ok((row, groups, product(row, groups)?))
+    }
+
+    fn segment_scanline_range(&self, index: usize) -> R<(usize, usize, usize)> {
+        if self.meta.tiled {
+            return Err((INVALID, "scanline range requested for tiled image"));
+        }
+        let (row, rows, _) = self.plain_extent(index)?;
+        let per_plane = (self.meta.height - 1) / self.meta.bh + 1;
+        let strip = index % per_plane;
+        let plane = if self.meta.planar == 2 {
+            index / per_plane
+        } else {
+            0
+        };
+        let first = checked_add(
+            product(plane, self.meta.height)?,
+            product(strip, self.meta.bh)?,
+            "writer scanline index overflow",
+        )?;
+        Ok((row, first, rows))
+    }
+
+    fn direct_segment(&self, index: usize) -> R<bool> {
+        let Some(direct) = self.writer.as_ref().unwrap().direct.as_ref() else {
+            return Ok(false);
+        };
+        if direct.written[index] != 0 {
+            return Ok(true);
+        }
+        let Some(scanlines) = direct.scanlines.as_ref() else {
+            return Ok(false);
+        };
+        let (_, first, rows) = self.segment_scanline_range(index)?;
+        Ok(scanlines[first..first + rows]
+            .iter()
+            .any(|value| *value != 0))
     }
 
     fn encoded_configuration(&self) -> R<()> {
@@ -361,6 +495,96 @@ impl Handle {
         }
     }
 
+    fn metadata_end(&self) -> R<usize> {
+        let big = self.header.big;
+        let header = if big { 16usize } else { 8usize };
+        let count_width = if big { 8usize } else { 2usize };
+        let entry_width = if big { 20usize } else { 12usize };
+        let slot = if big { 8usize } else { 4usize };
+        let mut cursor = checked_add(
+            checked_add(header, count_width, "writer directory overflow")?,
+            checked_add(
+                product(self.meta.tags.len(), entry_width)?,
+                slot,
+                "writer directory overflow",
+            )?,
+            "writer directory overflow",
+        )?;
+        for tag in self.meta.tags.iter() {
+            let bytes = product(tag.count, container::field_size(tag.kind))?;
+            if bytes > slot {
+                cursor = checked_add(align8(cursor)?, bytes, "writer metadata size overflow")?;
+            }
+        }
+        Ok(cursor)
+    }
+
+    fn ensure_direct_layout(&mut self) -> R<()> {
+        if self
+            .writer
+            .as_ref()
+            .is_some_and(|writer| writer.direct.is_some())
+        {
+            return Ok(());
+        }
+        let count = self.meta.offsets.len();
+        let metadata_end = self.metadata_end()?;
+        let logical_total = *self.writer.as_ref().unwrap().offsets.last().unwrap();
+        let cursor = checked_add(metadata_end, logical_total, "writer file size overflow")?;
+        if (!self.header.big && cursor > u32::MAX as usize) || cursor > self.limits.max_output {
+            return Err((LIMIT, "writer output byte limit"));
+        }
+        let written = Buf::zeros(count, self.limits.max_output, &self.source.mem)?;
+        self.writer.as_mut().unwrap().direct = Some(Direct {
+            base: metadata_end as u64,
+            written,
+            scanlines: None,
+        });
+        Ok(())
+    }
+
+    fn direct_extent(&self, index: usize) -> R<(u64, usize)> {
+        let writer = self.writer.as_ref().ok_or((5, "missing writer"))?;
+        let direct = writer.direct.as_ref().ok_or((5, "missing direct layout"))?;
+        let start = *writer
+            .offsets
+            .get(index)
+            .ok_or((INVALID, "writer direct index out of range"))?;
+        let end = *writer
+            .offsets
+            .get(index + 1)
+            .ok_or((INVALID, "writer direct index out of range"))?;
+        let length = end
+            .checked_sub(start)
+            .ok_or((5, "writer logical offsets are not monotonic"))?;
+        let offset = direct
+            .base
+            .checked_add(start as u64)
+            .ok_or((LIMIT, "writer direct offset overflow"))?;
+        Ok((offset, length))
+    }
+
+    pub fn write_direct(&mut self, index: usize, raw: bool, len: usize) -> R<Option<u64>> {
+        self.write_check_with_work(len)?;
+        if !self.plain_is_encoded() {
+            return Ok(None);
+        }
+        if !raw {
+            self.encoded_configuration()?;
+        }
+        let expected = self.plain_extent(index)?.2;
+        if len != expected {
+            if raw {
+                return Ok(None);
+            }
+            return Err((INVALID, "encoded-write input does not match segment extent"));
+        }
+        self.ensure_direct_layout()?;
+        self.writer.as_mut().unwrap().plan = None;
+        self.rendered = None;
+        Ok(Some(self.direct_extent(index)?.0))
+    }
+
     pub fn write_segment(&mut self, index: usize, raw: bool, input: &[u8]) -> R<()> {
         self.write_check_with_work(input.len())?;
         if !raw {
@@ -373,26 +597,109 @@ impl Handle {
         if !raw && input.len() != expected {
             return Err((INVALID, "encoded-write input does not match segment extent"));
         }
-        let mut bytes = Buf::new(input.len(), &self.source.mem)?;
-        bytes.extend(input)?;
-        let segment = if raw {
-            Segment::Raw(bytes)
+        let encoded = if raw {
+            None
         } else {
-            Segment::Plain(bytes)
+            let (row, rows, _) = self.plain_extent(index)?;
+            let mut remaining = self.work;
+            charge(&mut remaining, input.len())?;
+            Some(self.encode(input, row, rows, &mut remaining)?)
         };
-        self.writer.as_mut().unwrap().segments[index] = Some(segment);
+        let direct_rows = if self.meta.tiled {
+            None
+        } else {
+            let (_, first, rows) = self.segment_scanline_range(index)?;
+            Some((first, rows))
+        };
+        let writer = self.writer.as_mut().unwrap();
+        if let Some(direct) = writer.direct.as_mut() {
+            direct.written[index] = 0;
+            if let (Some(scanlines), Some((first, rows))) = (direct.scanlines.as_mut(), direct_rows)
+            {
+                scanlines[first..first + rows].fill(0);
+            }
+        }
+        if let Some(bytes) = encoded {
+            writer.segments[index] = Some(Segment::Encoded(bytes));
+        } else {
+            let mut bytes = Buf::new(input.len(), &self.source.mem)?;
+            bytes.extend(input)?;
+            writer.segments[index] = Some(Segment::Raw(bytes));
+        }
+        writer.plan = None;
         self.rendered = None;
         Ok(())
     }
 
-    pub fn write_scanline(&mut self, row_index: usize, sample: usize, input: &[u8]) -> R<usize> {
+    fn cached_direct_scanline(
+        &mut self,
+        row_index: usize,
+        sample: usize,
+        len: usize,
+    ) -> R<Option<ScanlineResult>> {
+        let Some(layout) = self.writer.as_ref().unwrap().direct_scanline else {
+            return Ok(None);
+        };
+        if row_index >= layout.height
+            || (layout.planar == 2 && sample >= layout.channels)
+            || (layout.planar == 1 && sample != 0)
+            || len != layout.row_bytes
+        {
+            return Err((INVALID, "invalid writer scanline row/plane/size"));
+        }
+        let index = row_index / layout.block_height
+            + if layout.planar == 2 {
+                sample * layout.per_plane
+            } else {
+                0
+            };
+        let writer = self.writer.as_ref().unwrap();
+        if writer.segments[index].is_some() {
+            return Ok(None);
+        }
+        if writer.direct_written(index) {
+            return Err((INVALID, "cannot mix direct segment and scanline writes"));
+        }
+        let within = product(row_index % layout.block_height, layout.row_bytes)?;
+        let row_slot = checked_add(
+            product(if layout.planar == 2 { sample } else { 0 }, layout.height)?,
+            row_index,
+            "writer scanline index overflow",
+        )?;
+        let offset = self
+            .direct_extent(index)?
+            .0
+            .checked_add(within as u64)
+            .ok_or((LIMIT, "writer scanline offset overflow"))?;
+        self.writer.as_mut().unwrap().plan = None;
+        self.rendered = None;
+        Ok(Some(ScanlineResult {
+            index,
+            direct: Some((offset, row_slot)),
+        }))
+    }
+
+    fn write_scanline(
+        &mut self,
+        row_index: usize,
+        sample: usize,
+        input: &[u8],
+    ) -> R<ScanlineResult> {
         self.write_check_with_work(input.len())?;
+        if let Some(result) = self.cached_direct_scanline(row_index, sample, input.len())? {
+            return Ok(result);
+        }
         self.encoded_configuration()?;
-        let meta = &self.meta;
-        if meta.tiled
-            || row_index >= meta.height
-            || (meta.planar == 2 && sample >= meta.ch)
-            || (meta.planar == 1 && sample != 0)
+        let tiled = self.meta.tiled;
+        let height = self.meta.height;
+        let planar = self.meta.planar;
+        let channels = self.meta.ch;
+        let block_height = self.meta.bh;
+        let width = self.meta.width;
+        if tiled
+            || row_index >= height
+            || (planar == 2 && sample >= channels)
+            || (planar == 1 && sample != 0)
         {
             return Err((INVALID, "invalid writer scanline row/plane"));
         }
@@ -402,33 +709,211 @@ impl Handle {
                 "subsampled YCbCr scanline writing is not implemented",
             ));
         }
-        let row_bytes = self.native_layout(meta.width, 1)?.0;
+        let row_bytes = self.native_layout(width, 1)?.0;
         if input.len() != row_bytes {
             return Err((INVALID, "writer scanline byte count"));
         }
-        let per_plane = (meta.height - 1) / meta.bh + 1;
-        let index = row_index / meta.bh
-            + if meta.planar == 2 {
-                sample * per_plane
-            } else {
-                0
-            };
+        let per_plane = (height - 1) / block_height + 1;
+        let index = row_index / block_height + if planar == 2 { sample * per_plane } else { 0 };
         let (_, _, expected) = self.plain_extent(index)?;
-        let within = product(row_index % meta.bh, row_bytes)?;
-        let slot = &mut self.writer.as_mut().unwrap().segments[index];
+        let within = product(row_index % block_height, row_bytes)?;
+        let plain_is_encoded = self.plain_is_encoded();
+        let scanline_count = product(height, if planar == 2 { channels } else { 1 })?;
+        if plain_is_encoded
+            && scanline_count <= DIRECT_SCANLINE_LIMIT
+            && self.writer.as_ref().unwrap().segments[index].is_none()
+        {
+            if self.writer.as_ref().unwrap().direct_written(index) {
+                return Err((INVALID, "cannot mix direct segment and scanline writes"));
+            }
+            self.ensure_direct_layout()?;
+            if self
+                .writer
+                .as_ref()
+                .unwrap()
+                .direct
+                .as_ref()
+                .unwrap()
+                .scanlines
+                .is_none()
+            {
+                let rows = Buf::zeros(scanline_count, self.limits.max_output, &self.source.mem);
+                if let Ok(rows) = rows {
+                    self.writer
+                        .as_mut()
+                        .unwrap()
+                        .direct
+                        .as_mut()
+                        .unwrap()
+                        .scanlines = Some(rows);
+                }
+            }
+            if self
+                .writer
+                .as_ref()
+                .unwrap()
+                .direct
+                .as_ref()
+                .unwrap()
+                .scanlines
+                .is_some()
+            {
+                let row_slot = checked_add(
+                    product(if planar == 2 { sample } else { 0 }, height)?,
+                    row_index,
+                    "writer scanline index overflow",
+                )?;
+                let offset = self
+                    .direct_extent(index)?
+                    .0
+                    .checked_add(within as u64)
+                    .ok_or((LIMIT, "writer scanline offset overflow"))?;
+                self.writer.as_mut().unwrap().plan = None;
+                self.writer.as_mut().unwrap().direct_scanline = Some(DirectScanline {
+                    row_bytes,
+                    height,
+                    channels,
+                    planar,
+                    block_height,
+                    per_plane,
+                });
+                self.rendered = None;
+                return Ok(ScanlineResult {
+                    index,
+                    direct: Some((offset, row_slot)),
+                });
+            }
+        }
+        let writer = self.writer.as_mut().unwrap();
+        if writer.arena.is_none() && plain_is_encoded {
+            let total = *writer.offsets.last().unwrap();
+            let planes = if planar == 2 { channels } else { 1 };
+            let scanline_count = product(height, planes)?;
+            let cumulative = checked_add(total, scanline_count, "writer scanline arena overflow")?;
+            if total <= self.limits.max_output
+                && scanline_count <= self.limits.max_output
+                && self.source.mem.fits(total.max(scanline_count), cumulative)
+            {
+                let arena = Buf::filled(total, std::mem::MaybeUninit::uninit(), &self.source.mem);
+                let scanlines =
+                    Buf::zeros(scanline_count, self.limits.max_output, &self.source.mem);
+                if let (Ok(arena), Ok(scanlines)) = (arena, scanlines) {
+                    writer.arena = Some(arena);
+                    writer.scanlines = Some(scanlines);
+                }
+            }
+        }
+        let writer = self.writer.as_mut().unwrap();
+        if writer.direct_written(index) {
+            return Err((INVALID, "cannot mix direct segment and scanline writes"));
+        }
+        let start = writer.offsets[index];
+        let slot = &mut writer.segments[index];
         if slot.is_none() {
-            *slot = Some(Segment::Plain(Buf::zeros(
-                expected,
-                self.limits.max_output,
-                &self.source.mem,
-            )?));
+            *slot = Some(if writer.arena.is_some() {
+                Segment::PlainArena
+            } else {
+                Segment::Plain(Buf::zeros(
+                    expected,
+                    self.limits.max_output,
+                    &self.source.mem,
+                )?)
+            });
         }
         match slot.as_mut().unwrap() {
             Segment::Plain(bytes) => bytes[within..within + row_bytes].copy_from_slice(input),
-            Segment::Raw(_) => return Err((INVALID, "cannot mix raw segment and scanline writes")),
+            Segment::PlainArena => {
+                let destination =
+                    &mut writer.arena.as_mut().unwrap()[start + within..start + within + row_bytes];
+                // The caller's source and private arena cannot overlap under
+                // the C API's exclusive-handle contract. Both ranges are bounded.
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        input.as_ptr(),
+                        destination.as_mut_ptr().cast::<u8>(),
+                        row_bytes,
+                    );
+                }
+                let row_slot = row_index
+                    + if planar == 2 {
+                        product(sample, height)?
+                    } else {
+                        0
+                    };
+                writer.scanlines.as_mut().unwrap()[row_slot] = 1;
+            }
+            Segment::Encoded(_) | Segment::Raw(_) => {
+                return Err((INVALID, "cannot mix raw segment and scanline writes"))
+            }
         }
+        writer.plan = None;
         self.rendered = None;
-        Ok(index)
+        Ok(ScanlineResult {
+            index,
+            direct: None,
+        })
+    }
+
+    fn complete_scanline_arena(&mut self, remaining: &mut usize) -> R<()> {
+        if !self
+            .writer
+            .as_ref()
+            .is_some_and(|writer| writer.arena.is_some())
+        {
+            return Ok(());
+        }
+        let per_plane = (self.meta.height - 1) / self.meta.bh + 1;
+        for index in 0..self.meta.offsets.len() {
+            if !matches!(
+                self.writer.as_ref().unwrap().segments[index],
+                Some(Segment::PlainArena)
+            ) {
+                continue;
+            }
+            let (row, rows, expected) = self.plain_extent(index)?;
+            if expected != product(row, rows)? {
+                return Err((5, "writer scanline arena layout mismatch"));
+            }
+            let strip = index % per_plane;
+            let plane = if self.meta.planar == 2 {
+                index / per_plane
+            } else {
+                0
+            };
+            let first_row = product(strip, self.meta.bh)?;
+            let start = self.writer.as_ref().unwrap().offsets[index];
+            for local in 0..rows {
+                let image_row = checked_add(first_row, local, "writer row overflow")?;
+                let row_slot = checked_add(
+                    product(plane, self.meta.height)?,
+                    image_row,
+                    "writer row overflow",
+                )?;
+                if self.writer.as_ref().unwrap().scanlines.as_ref().unwrap()[row_slot] != 0 {
+                    continue;
+                }
+                charge(remaining, row)?;
+                let at = checked_add(start, product(local, row)?, "writer row offset overflow")?;
+                let writer = self.writer.as_mut().unwrap();
+                // This row lies in the allocated MaybeUninit arena. Initializing
+                // it preserves the documented zero-fill rule for omitted rows.
+                unsafe {
+                    std::ptr::write_bytes(
+                        writer
+                            .arena
+                            .as_mut()
+                            .unwrap()
+                            .as_mut_ptr()
+                            .cast::<u8>()
+                            .add(at),
+                        0,
+                        row,
+                    );
+                }
+                writer.scanlines.as_mut().unwrap()[row_slot] = 1;
+            }
+        }
+        Ok(())
     }
 
     fn transformed(&self, input: &[u8], row: usize, rows: usize) -> R<Buf<u8>> {
@@ -471,6 +956,14 @@ impl Handle {
                 } else {
                     self.meta.ch
                 };
+                if bits == 8 {
+                    for line in output.chunks_exact_mut(row) {
+                        for i in (stride..line.len()).rev() {
+                            line[i] = line[i].wrapping_sub(line[i - stride]);
+                        }
+                    }
+                    return Ok(output);
+                }
                 let mask = if bits == 64 {
                     u64::MAX
                 } else {
@@ -501,16 +994,31 @@ impl Handle {
 
     fn encode(&self, input: &[u8], row: usize, rows: usize, remaining: &mut usize) -> R<Buf<u8>> {
         self.encoded_configuration()?;
+        if product(row, rows)? != input.len() {
+            return Err((INVALID, "writer segment layout mismatch"));
+        }
         charge(
             remaining,
             checked_add(product(input.len(), 8)?, 1_024, "writer work overflow")?,
         )?;
-        let transformed = self.transformed(input, row, rows)?;
+        let transformed = if self.transform_is_identity() {
+            None
+        } else {
+            Some(self.transformed(input, row, rows)?)
+        };
+        let source = transformed.as_deref().unwrap_or(input);
         let mut encoded = match self.meta.compression {
-            1 => transformed,
-            32773 => packbits(&transformed, row, rows, &self.source.mem)?,
-            5 => lzw_literals(&transformed, &self.source.mem)?,
-            8 | 32946 => deflate_stored(&transformed, &self.source.mem)?,
+            1 => match transformed {
+                Some(bytes) => bytes,
+                None => {
+                    let mut bytes = Buf::new(input.len(), &self.source.mem)?;
+                    bytes.extend(input)?;
+                    bytes
+                }
+            },
+            32773 => packbits(source, row, rows, &self.source.mem)?,
+            5 => lzw_literals(source, &self.source.mem)?,
+            8 | 32946 => deflate_stored(source, &self.source.mem)?,
             _ => {
                 return Err((
                     NOTIMPL,
@@ -529,17 +1037,49 @@ impl Handle {
     fn prepare(&self, remaining: &mut usize) -> R<Prepared> {
         let count = self.meta.offsets.len();
         let mut encoded = Buf::new(count, &self.source.mem)?;
+        let writer = self.writer.as_ref().unwrap();
         for index in 0..count {
-            let value = match self
-                .writer
-                .as_ref()
-                .and_then(|w| w.segments[index].as_ref())
-            {
-                Some(Segment::Plain(bytes)) => {
-                    let (row, rows, _) = self.plain_extent(index)?;
-                    Some(self.encode(bytes, row, rows, remaining)?)
+            let start = writer.offsets[index];
+            let end = writer.offsets[index + 1];
+            if self.direct_segment(index)? {
+                charge(remaining, self.direct_extent(index)?.1)?;
+                encoded.push(None)?;
+                continue;
+            }
+            let value = match writer.segments[index].as_ref() {
+                Some(Segment::Plain(_) | Segment::PlainArena) => {
+                    let bytes = match writer.segments[index].as_ref().unwrap() {
+                        Segment::Plain(bytes) => &bytes[..],
+                        Segment::PlainArena => unsafe {
+                            std::slice::from_raw_parts(
+                                writer
+                                    .arena
+                                    .as_ref()
+                                    .unwrap()
+                                    .as_ptr()
+                                    .cast::<u8>()
+                                    .add(start),
+                                end - start,
+                            )
+                        },
+                        _ => unreachable!(),
+                    };
+                    if self.plain_is_encoded() {
+                        charge(
+                            remaining,
+                            checked_add(product(bytes.len(), 8)?, 1_024, "writer work overflow")?,
+                        )?;
+                        None
+                    } else {
+                        let (row, rows, _) = self.plain_extent(index)?;
+                        Some(self.encode(bytes, row, rows, remaining)?)
+                    }
                 }
                 Some(Segment::Raw(bytes)) => {
+                    charge(remaining, bytes.len())?;
+                    None
+                }
+                Some(Segment::Encoded(bytes)) => {
                     charge(remaining, bytes.len())?;
                     None
                 }
@@ -554,13 +1094,35 @@ impl Handle {
         if let Some(bytes) = prepared.encoded[index].as_ref() {
             return Ok(bytes);
         }
-        match self
-            .writer
-            .as_ref()
-            .and_then(|w| w.segments[index].as_ref())
-        {
+        let writer = self.writer.as_ref().unwrap();
+        if self.direct_segment(index)? {
+            return Ok(&[]);
+        }
+        let start = writer.offsets[index];
+        let end = writer.offsets[index + 1];
+        match writer.segments[index].as_ref() {
             Some(Segment::Raw(bytes)) => Ok(bytes),
-            Some(Segment::Plain(_)) => Err((5, "missing prepared writer segment")),
+            Some(Segment::Encoded(bytes)) => Ok(bytes),
+            Some(Segment::Plain(bytes)) if self.plain_is_encoded() => Ok(bytes),
+            Some(Segment::PlainArena) if self.plain_is_encoded() => {
+                // directory_plan initializes every row of each touched arena
+                // segment before prepared_segment can expose it as bytes.
+                Ok(unsafe {
+                    std::slice::from_raw_parts(
+                        writer
+                            .arena
+                            .as_ref()
+                            .unwrap()
+                            .as_ptr()
+                            .cast::<u8>()
+                            .add(start),
+                        end - start,
+                    )
+                })
+            }
+            Some(Segment::Plain(_) | Segment::PlainArena) => {
+                Err((5, "missing prepared writer segment"))
+            }
             None => Ok(&[]),
         }
     }
@@ -602,7 +1164,198 @@ impl Handle {
         output.extend(&self.data[tag.at..end])
     }
 
-    fn serialize(&self, prepared: &Prepared, remaining: &mut usize) -> R<Buf<u8>> {
+    fn missing_direct_scanline_pieces(&self, remaining: &mut usize) -> R<(Buf<ZeroPiece>, usize)> {
+        const CHUNK: usize = 65_536;
+        let writer = self.writer.as_ref().unwrap();
+        let Some(direct) = writer.direct.as_ref() else {
+            return Ok((Buf::new(0, &self.source.mem)?, 0));
+        };
+        let Some(scanlines) = direct.scanlines.as_ref() else {
+            return Ok((Buf::new(0, &self.source.mem)?, 0));
+        };
+        charge(remaining, product(scanlines.len(), 2)?)?;
+        let mut count = 0usize;
+        let mut maximum = 0usize;
+        for index in 0..self.meta.offsets.len() {
+            if direct.written[index] != 0 {
+                continue;
+            }
+            let (row, first, rows) = self.segment_scanline_range(index)?;
+            let present = &scanlines[first..first + rows];
+            if !present.iter().any(|value| *value != 0) {
+                continue;
+            }
+            let mut local = 0usize;
+            while local < rows {
+                if present[local] != 0 {
+                    local += 1;
+                    continue;
+                }
+                let begin = local;
+                while local < rows && present[local] == 0 {
+                    local += 1;
+                }
+                let bytes = product(local - begin, row)?;
+                count = checked_add(
+                    count,
+                    checked_add(bytes, CHUNK - 1, "writer zero-piece overflow")? / CHUNK,
+                    "writer zero-piece overflow",
+                )?;
+                maximum = maximum.max(bytes.min(CHUNK));
+            }
+        }
+        charge(remaining, product(count, std::mem::size_of::<ZeroPiece>())?)?;
+        let mut zeroes = Buf::new(count, &self.source.mem)?;
+        for index in 0..self.meta.offsets.len() {
+            if direct.written[index] != 0 {
+                continue;
+            }
+            let (row, first, rows) = self.segment_scanline_range(index)?;
+            let present = &scanlines[first..first + rows];
+            if !present.iter().any(|value| *value != 0) {
+                continue;
+            }
+            let mut local = 0usize;
+            while local < rows {
+                if present[local] != 0 {
+                    local += 1;
+                    continue;
+                }
+                let begin = local;
+                while local < rows && present[local] == 0 {
+                    local += 1;
+                }
+                let mut bytes = product(local - begin, row)?;
+                let mut offset = self
+                    .direct_extent(index)?
+                    .0
+                    .checked_add(product(begin, row)? as u64)
+                    .ok_or((LIMIT, "writer zero-piece offset overflow"))?;
+                while bytes != 0 {
+                    let len = bytes.min(CHUNK);
+                    zeroes.push(ZeroPiece { offset, len })?;
+                    offset = offset
+                        .checked_add(len as u64)
+                        .ok_or((LIMIT, "writer zero-piece offset overflow"))?;
+                    bytes -= len;
+                }
+            }
+        }
+        if zeroes.len() != count {
+            return Err((5, "writer zero-piece count mismatch"));
+        }
+        Ok((zeroes, maximum))
+    }
+
+    fn padding_pieces(
+        &self,
+        offsets: &[u64],
+        lengths: &[usize],
+        start: usize,
+        total: usize,
+        remaining: &mut usize,
+    ) -> R<(Buf<ZeroPiece>, usize)> {
+        const CHUNK: usize = 65_536;
+        if offsets.len() != lengths.len() || start > total {
+            return Err((5, "writer padding layout mismatch"));
+        }
+        charge(remaining, offsets.len())?;
+        let mut contiguous = true;
+        let mut contiguous_end = start;
+        for index in 0..offsets.len() {
+            if lengths[index] == 0 {
+                continue;
+            }
+            let offset = usize::try_from(offsets[index])
+                .map_err(|_| (LIMIT, "writer padding offset overflow"))?;
+            let end = checked_add(offset, lengths[index], "writer padding range overflow")?;
+            if offset < start || end > total {
+                return Err((5, "writer padding range outside output"));
+            }
+            if offset != contiguous_end {
+                contiguous = false;
+            }
+            contiguous_end = end;
+        }
+        if contiguous && contiguous_end == total {
+            return Ok((Buf::new(0, &self.source.mem)?, 0));
+        }
+        let sort_passes = (usize::BITS - offsets.len().leading_zeros()) as usize;
+        charge(
+            remaining,
+            product(
+                offsets.len(),
+                checked_add(sort_passes, 2, "writer padding work overflow")?,
+            )?,
+        )?;
+        let mut ranges = Buf::new(offsets.len(), &self.source.mem)?;
+        for index in 0..offsets.len() {
+            if lengths[index] == 0 {
+                continue;
+            }
+            let offset = usize::try_from(offsets[index])
+                .map_err(|_| (LIMIT, "writer padding offset overflow"))?;
+            let end = checked_add(offset, lengths[index], "writer padding range overflow")?;
+            if offset < start || end > total {
+                return Err((5, "writer padding range outside output"));
+            }
+            ranges.push((offset, end))?;
+        }
+        ranges.sort_unstable_by_key(|range| range.0);
+        let mut cursor = start;
+        let mut count = 0usize;
+        let mut maximum = 0usize;
+        for &(offset, end) in ranges.iter() {
+            if offset < cursor {
+                return Err((5, "overlapping writer payload ranges"));
+            }
+            if offset != cursor {
+                maximum = maximum.max((offset - cursor).min(CHUNK));
+                count = checked_add(
+                    count,
+                    checked_add(offset - cursor, CHUNK - 1, "writer padding overflow")? / CHUNK,
+                    "writer padding overflow",
+                )?;
+            }
+            cursor = end;
+        }
+        if cursor < total {
+            maximum = maximum.max((total - cursor).min(CHUNK));
+            count = checked_add(
+                count,
+                checked_add(total - cursor, CHUNK - 1, "writer padding overflow")? / CHUNK,
+                "writer padding overflow",
+            )?;
+        }
+        charge(remaining, product(count, std::mem::size_of::<ZeroPiece>())?)?;
+        let mut pieces = Buf::new(count, &self.source.mem)?;
+        let mut cursor = start;
+        for &(offset, end) in ranges.iter() {
+            while cursor < offset {
+                let len = (offset - cursor).min(CHUNK);
+                pieces.push(ZeroPiece {
+                    offset: cursor as u64,
+                    len,
+                })?;
+                cursor += len;
+            }
+            cursor = end;
+        }
+        while cursor < total {
+            let len = (total - cursor).min(CHUNK);
+            pieces.push(ZeroPiece {
+                offset: cursor as u64,
+                len,
+            })?;
+            cursor += len;
+        }
+        if pieces.len() != count {
+            return Err((5, "writer padding piece count mismatch"));
+        }
+        Ok((pieces, maximum))
+    }
+
+    fn make_plan(&self, prepared: Prepared, remaining: &mut usize) -> R<Plan> {
         let big = self.header.big;
         let le = self.header.little_endian;
         let header = if big { 16usize } else { 8usize };
@@ -618,22 +1371,43 @@ impl Handle {
             )?,
             "writer directory overflow",
         )?;
-        let mut cursor = table;
+        let mut metadata_end = table;
         for tag in self.meta.tags.iter() {
             let bytes = product(tag.count, container::field_size(tag.kind))?;
             if bytes > slot {
-                cursor = checked_add(align8(cursor)?, bytes, "writer metadata size overflow")?;
+                metadata_end = checked_add(
+                    align8(metadata_end)?,
+                    bytes,
+                    "writer metadata size overflow",
+                )?;
+            }
+        }
+        let writer = self.writer.as_ref().unwrap();
+        let mut cursor = metadata_end;
+        if writer.direct.is_some() {
+            for index in 0..self.meta.offsets.len() {
+                if self.direct_segment(index)? {
+                    let (offset, length) = self.direct_extent(index)?;
+                    let offset = usize::try_from(offset)
+                        .map_err(|_| (LIMIT, "writer direct offset overflow"))?;
+                    cursor = cursor.max(checked_add(offset, length, "writer file size overflow")?);
+                }
             }
         }
         let mut offsets = Buf::new(self.meta.offsets.len(), &self.source.mem)?;
         let mut lengths = Buf::new(self.meta.offsets.len(), &self.source.mem)?;
         for index in 0..self.meta.offsets.len() {
-            let bytes = self.prepared_segment(prepared, index)?;
+            if self.direct_segment(index)? {
+                let (offset, length) = self.direct_extent(index)?;
+                offsets.push(offset)?;
+                lengths.push(length)?;
+                continue;
+            }
+            let bytes = self.prepared_segment(&prepared, index)?;
             lengths.push(bytes.len())?;
             if bytes.is_empty() {
                 offsets.push(0)?;
             } else {
-                cursor = align8(cursor)?;
                 offsets.push(cursor as u64)?;
                 cursor = checked_add(cursor, bytes.len(), "writer file size overflow")?;
             }
@@ -645,72 +1419,113 @@ impl Handle {
             return Err((LIMIT, "writer output byte limit"));
         }
         charge(remaining, cursor)?;
-        let mut output = Buf::new(cursor, &self.source.mem)?;
-        output.extend(if le { b"II" } else { b"MM" })?;
-        append_number(&mut output, if big { 43 } else { 42 }, 2, le)?;
+        let (zeroes, missing_maximum) = self.missing_direct_scanline_pieces(remaining)?;
+        let (padding, padding_maximum) =
+            self.padding_pieces(&offsets, &lengths, metadata_end, cursor, remaining)?;
+        let zero = Buf::zeros(
+            missing_maximum.max(padding_maximum),
+            self.limits.max_output,
+            &self.source.mem,
+        )?;
+        let mut prefix = Buf::new(metadata_end, &self.source.mem)?;
+        prefix.extend(if le { b"II" } else { b"MM" })?;
+        append_number(&mut prefix, if big { 43 } else { 42 }, 2, le)?;
         if big {
-            append_number(&mut output, 8, 2, le)?;
-            append_number(&mut output, 0, 2, le)?;
+            append_number(&mut prefix, 8, 2, le)?;
+            append_number(&mut prefix, 0, 2, le)?;
         }
-        append_number(&mut output, header as u64, slot, le)?;
-        append_number(&mut output, self.meta.tags.len() as u64, count_width, le)?;
+        append_number(&mut prefix, header as u64, slot, le)?;
+        append_number(&mut prefix, self.meta.tags.len() as u64, count_width, le)?;
         let mut payload_cursor = table;
         for tag in self.meta.tags.iter() {
             let bytes = product(tag.count, container::field_size(tag.kind))?;
-            append_number(&mut output, tag.key as u64, 2, le)?;
-            append_number(&mut output, tag.kind as u64, 2, le)?;
-            append_number(&mut output, tag.count as u64, slot, le)?;
+            append_number(&mut prefix, tag.key as u64, 2, le)?;
+            append_number(&mut prefix, tag.kind as u64, 2, le)?;
+            append_number(&mut prefix, tag.count as u64, slot, le)?;
             if bytes <= slot {
-                let before = output.len();
-                self.append_tag_payload(&mut output, *tag, &offsets, &lengths)?;
-                while output.len() - before < slot {
-                    output.push(0)?;
+                let before = prefix.len();
+                self.append_tag_payload(&mut prefix, *tag, &offsets, &lengths)?;
+                while prefix.len() - before < slot {
+                    prefix.push(0)?;
                 }
             } else {
                 payload_cursor = align8(payload_cursor)?;
-                append_number(&mut output, payload_cursor as u64, slot, le)?;
+                append_number(&mut prefix, payload_cursor as u64, slot, le)?;
                 payload_cursor =
                     checked_add(payload_cursor, bytes, "writer metadata size overflow")?;
             }
         }
-        append_number(&mut output, 0, slot, le)?;
+        append_number(&mut prefix, 0, slot, le)?;
         for tag in self.meta.tags.iter() {
             let bytes = product(tag.count, container::field_size(tag.kind))?;
             if bytes > slot {
-                while output.len() % 8 != 0 {
-                    output.push(0)?;
+                while prefix.len() % 8 != 0 {
+                    prefix.push(0)?;
                 }
-                self.append_tag_payload(&mut output, *tag, &offsets, &lengths)?;
+                self.append_tag_payload(&mut prefix, *tag, &offsets, &lengths)?;
             }
         }
-        for index in 0..self.meta.offsets.len() {
-            let bytes = self.prepared_segment(prepared, index)?;
-            if !bytes.is_empty() {
-                while output.len() % 8 != 0 {
-                    output.push(0)?;
-                }
-                if output.len() as u64 != offsets[index] {
-                    return Err((5, "writer offset assembly mismatch"));
-                }
-                output.extend(bytes)?;
-            }
+        if prefix.len() != metadata_end || payload_cursor != metadata_end {
+            return Err((5, "writer metadata assembly mismatch"));
         }
-        if output.len() != cursor {
-            return Err((5, "writer size assembly mismatch"));
-        }
-        Ok(output)
+        Ok(Plan {
+            prepared,
+            prefix,
+            offsets,
+            lengths,
+            padding,
+            zeroes,
+            zero,
+            total: cursor,
+        })
     }
 
-    fn directory_bytes(&mut self) -> R<()> {
-        if self.rendered.is_some() {
+    fn directory_plan(&mut self) -> R<()> {
+        if self
+            .writer
+            .as_ref()
+            .is_some_and(|writer| writer.plan.is_some())
+        {
             return Ok(());
         }
         self.write_check()?;
         let mut remaining = self.work;
+        self.complete_scanline_arena(&mut remaining)?;
         let prepared = self.prepare(&mut remaining)?;
-        let output = self.serialize(&prepared, &mut remaining)?;
-        self.rendered = Some(output);
+        let plan = self.make_plan(prepared, &mut remaining)?;
+        self.writer.as_mut().unwrap().plan = Some(plan);
         Ok(())
+    }
+
+    fn plan_piece(&self, index: usize) -> R<(u64, Option<&[u8]>, usize)> {
+        let writer = self.writer.as_ref().ok_or((5, "missing writer"))?;
+        let plan = writer.plan.as_ref().ok_or((5, "missing writer plan"))?;
+        if index == 0 {
+            return Ok((0, Some(&plan.prefix), plan.prefix.len()));
+        }
+        let segment = index - 1;
+        if segment >= plan.offsets.len() {
+            let zero = segment - plan.offsets.len();
+            let piece = if zero < plan.padding.len() {
+                &plan.padding[zero]
+            } else {
+                plan.zeroes
+                    .get(zero - plan.padding.len())
+                    .ok_or((INVALID, "writer piece index"))?
+            };
+            return Ok((piece.offset, Some(&plan.zero[..piece.len]), piece.len));
+        }
+        let bytes = self.prepared_segment(&plan.prepared, segment)?;
+        let external = self.direct_segment(segment)?;
+        Ok((
+            plan.offsets[segment],
+            if external || bytes.is_empty() {
+                None
+            } else {
+                Some(bytes)
+            },
+            plan.lengths[segment],
+        ))
     }
 }
 
@@ -721,7 +1536,6 @@ pub unsafe extern "C" fn vt_write_check(p: *mut c_void) -> i32 {
         Ok(1)
     })
 }
-
 #[no_mangle]
 pub unsafe extern "C" fn vt_write_segment(
     p: *mut c_void,
@@ -745,6 +1559,57 @@ pub unsafe extern "C" fn vt_write_segment(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn vt_write_direct(
+    p: *mut c_void,
+    index: u32,
+    raw: i32,
+    len: usize,
+    layout: *mut WriterDirect,
+) -> i32 {
+    guard(-1, || {
+        if layout.is_null() || len > isize::MAX as usize {
+            return Err((INVALID, "invalid direct writer input"));
+        }
+        let handle = handle(p)?;
+        match handle.write_direct(index as usize, raw != 0, len)? {
+            Some(_) => {
+                let writer = handle.writer.as_mut().unwrap();
+                let offsets = writer.offsets.as_ptr();
+                let count = writer.offsets.len() - 1;
+                let direct = writer.direct.as_mut().unwrap();
+                ptr::write(
+                    layout,
+                    WriterDirect {
+                        base: direct.base,
+                        offsets,
+                        written: direct.written.as_mut_ptr(),
+                        count,
+                    },
+                );
+                Ok(1)
+            }
+            None => Ok(0),
+        }
+    })
+}
+
+#[repr(C)]
+pub struct WriterDirect {
+    base: u64,
+    offsets: *const usize,
+    written: *mut u8,
+    count: usize,
+}
+
+#[repr(C)]
+pub struct WriterScanline {
+    offset: u64,
+    written: *mut u8,
+    slot: usize,
+    count: usize,
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn vt_write_scanline(
     p: *mut c_void,
     row: u32,
@@ -752,9 +1617,14 @@ pub unsafe extern "C" fn vt_write_scanline(
     input: *const u8,
     len: usize,
     segment: *mut u32,
+    direct_output: *mut WriterScanline,
 ) -> i32 {
     guard(0, || {
-        if segment.is_null() || len > isize::MAX as usize || (len != 0 && input.is_null()) {
+        if segment.is_null()
+            || direct_output.is_null()
+            || len > isize::MAX as usize
+            || (len != 0 && input.is_null())
+        {
             return Err((INVALID, "invalid writer scanline input"));
         }
         let bytes = if len == 0 {
@@ -762,22 +1632,81 @@ pub unsafe extern "C" fn vt_write_scanline(
         } else {
             std::slice::from_raw_parts(input, len)
         };
-        let index = handle(p)?.write_scanline(row as usize, sample as usize, bytes)?;
-        *segment = u32::try_from(index).map_err(|_| (LIMIT, "writer segment index overflow"))?;
+        let handle = handle(p)?;
+        let result = handle.write_scanline(row as usize, sample as usize, bytes)?;
+        *segment =
+            u32::try_from(result.index).map_err(|_| (LIMIT, "writer segment index overflow"))?;
+        if let Some((offset, slot)) = result.direct {
+            let scanlines = handle
+                .writer
+                .as_mut()
+                .unwrap()
+                .direct
+                .as_mut()
+                .unwrap()
+                .scanlines
+                .as_mut()
+                .unwrap();
+            ptr::write(
+                direct_output,
+                WriterScanline {
+                    offset,
+                    written: scanlines.as_mut_ptr(),
+                    slot,
+                    count: scanlines.len(),
+                },
+            );
+            Ok(2)
+        } else {
+            Ok(1)
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn vt_directory_plan(
+    p: *mut c_void,
+    total: *mut usize,
+    pieces: *mut usize,
+) -> i32 {
+    guard(0, || {
+        if total.is_null() || pieces.is_null() {
+            return Err((INVALID, "null writer plan output"));
+        }
+        let handle = handle(p)?;
+        handle.directory_plan()?;
+        let plan = handle.writer.as_ref().unwrap().plan.as_ref().unwrap();
+        *total = plan.total;
+        *pieces = checked_add(
+            checked_add(
+                checked_add(plan.offsets.len(), 1, "writer piece count overflow")?,
+                plan.padding.len(),
+                "writer piece count overflow",
+            )?,
+            plan.zeroes.len(),
+            "writer piece count overflow",
+        )?;
         Ok(1)
     })
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn vt_directory_bytes(p: *mut c_void, n: *mut usize) -> *const u8 {
-    guard(ptr::null(), || {
-        if n.is_null() {
-            return Err((INVALID, "null directory output"));
+pub unsafe extern "C" fn vt_directory_piece(
+    p: *mut c_void,
+    index: usize,
+    offset: *mut u64,
+    data: *mut *const u8,
+    len: *mut usize,
+) -> i32 {
+    guard(0, || {
+        if offset.is_null() || data.is_null() || len.is_null() {
+            return Err((INVALID, "null writer piece output"));
         }
         let handle = handle(p)?;
-        handle.directory_bytes()?;
-        let bytes = handle.rendered.as_ref().unwrap();
-        *n = bytes.len();
-        Ok(bytes.as_ptr())
+        let (at, bytes, count) = handle.plan_piece(index)?;
+        *offset = at;
+        *data = bytes.map_or(ptr::null(), <[u8]>::as_ptr);
+        *len = count;
+        Ok(1)
     })
 }

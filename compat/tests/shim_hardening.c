@@ -58,8 +58,10 @@ WRAP_INT1(vt_next) WRAP_INT1(vt_free_directory) WRAP_INT1(vt_write_check) WRAP_I
 WRAP_INT2(vt_select,uint32_t) WRAP_INT2(vt_set_offset,uint64_t) WRAP_INT2(vt_mem_claim,size_t) WRAP_INT2(vt_unset,uint32_t) WRAP_INT2(vt_clientdata,thandle_t)
 int64_t __real_vt_write_segment(void*,uint32_t,int,const uint8_t*,size_t);
 int64_t __wrap_vt_write_segment(void*p,uint32_t k,int r,const uint8_t*b,size_t n){return injecting("vt_write_segment",0)?fault_rc:__real_vt_write_segment(p,k,r,b,n);}
-int __real_vt_write_scanline(void*,uint32_t,uint16_t,const uint8_t*,size_t,uint32_t*);
-int __wrap_vt_write_scanline(void*p,uint32_t y,uint16_t s,const uint8_t*b,size_t n,uint32_t*k){return injecting("vt_write_scanline",0)?fault_rc:__real_vt_write_scanline(p,y,s,b,n,k);}
+int __real_vt_write_direct(void*,uint32_t,int,size_t,vt_writer_direct*);
+int __wrap_vt_write_direct(void*p,uint32_t k,int r,size_t n,vt_writer_direct*d){if(injecting("vt_write_direct",0)){size_t*o=(size_t*)scratch.bytes;o[0]=fault_kind==2?1:fault_kind==4?2:(size_t)fault_value;o[1]=fault_kind==4?o[0]-1:o[0]+(fault_kind==5?n+1:n);d->base=fault_kind==2?UINT64_MAX:0;d->offsets=fault_kind==1?NULL:o;d->written=fault_kind==3?NULL:scratch.bytes+131072;d->count=fault_len?fault_len:1;return fault_rc;}return __real_vt_write_direct(p,k,r,n,d);}
+int __real_vt_write_scanline(void*,uint32_t,uint16_t,const uint8_t*,size_t,uint32_t*,vt_writer_scanline*);
+int __wrap_vt_write_scanline(void*p,uint32_t y,uint16_t s,const uint8_t*b,size_t n,uint32_t*k,vt_writer_scanline*d){if(injecting("vt_write_scanline",0)){d->offset=fault_value;d->written=fault_kind==1?NULL:scratch.bytes;d->slot=fault_kind==2?1:0;d->count=fault_len?fault_len:1;return fault_rc;}return __real_vt_write_scanline(p,y,s,b,n,k,d);}
 static int os_write_fault,truncate_fault;
 ssize_t __real_write(int,const void*,size_t);
 ssize_t __wrap_write(int fd,const void*p,size_t n){int f=os_write_fault;if(f==1){os_write_fault=0;errno=EINTR;return -1;}if(f==2){errno=EIO;return -1;}if(f==3)return 0;if(f==4)return (ssize_t)n+1;return __real_write(fd,p,n);}
@@ -123,8 +125,10 @@ int __real_vt_mode(void*,uint32_t,int);
 int __wrap_vt_mode(void*p,uint32_t k,int v){return injecting("vt_mode",k)?fault_rc:__real_vt_mode(p,k,v);}
 int __real_vt_custom_dir(void*,uint64_t,uint32_t);
 int __wrap_vt_custom_dir(void*p,uint64_t o,uint32_t k){return injecting("vt_custom_dir",0)?fault_rc:__real_vt_custom_dir(p,o,k);}
-const uint8_t *__real_vt_directory_bytes(void*,size_t*);
-const uint8_t *__wrap_vt_directory_bytes(void*p,size_t*n){if(injecting("vt_directory_bytes",0)){*n=fault_len;return fault_rc?scratch.bytes:NULL;}return __real_vt_directory_bytes(p,n);}
+int __real_vt_directory_plan(void*,size_t*,size_t*);
+int __wrap_vt_directory_plan(void*p,size_t*n,size_t*c){if(injecting("vt_directory_plan",0)){*n=fault_len;*c=1;return fault_rc;}return __real_vt_directory_plan(p,n,c);}
+int __real_vt_directory_piece(void*,size_t,uint64_t*,const uint8_t**,size_t*);
+int __wrap_vt_directory_piece(void*p,size_t i,uint64_t*o,const uint8_t**d,size_t*n){if(injecting("vt_directory_plan",0)){*o=0;*d=scratch.bytes;*n=fault_len;return 1;}if(injecting("vt_directory_piece",i)){*o=fault_value;*d=fault_kind?scratch.bytes:NULL;*n=fault_len;return fault_rc;}return __real_vt_directory_piece(p,i,o,d,n);}
 int __real_vt_read_buffer(void*,uint8_t*,size_t);
 int __wrap_vt_read_buffer(void*p,uint8_t*b,size_t n){return injecting("vt_read_buffer",0)?fault_rc:__real_vt_read_buffer(p,b,n);}
 static const char *gray_path,*tile_path;
@@ -329,9 +333,9 @@ static void callbacks_test(void){
  load_mem(m);t=client(m,"rc");assert(t);assert(TIFFGetWriteProc(t)==memwrite&&TIFFGetCloseProc(t)==memclose&&TIFFGetSizeProc(t)==memsize);t->close=NULL;TIFFClose(t);assert(!m->closed);
  load_mem(m);t=client(m,"w8b");assert(t);uint32_t w=2,h=1;assert(TIFFSetField(t,256,w)&&TIFFSetField(t,257,h)&&TIFFSetField(t,258,8)&&TIFFSetField(t,277,1)&&TIFFSetField(t,262,1));assert(TIFFWriteCheck(t,0,NULL));assert(!TIFFWriteCheck(t,1,NULL));inject("vt_write_check",0);assert(!TIFFWriteCheck(t,0,NULL));clear_fault();
  TIFFReadWriteProc wr=t->write;t->write=NULL;assert(!TIFFWriteDirectory(t));t->write=wr;TIFFSeekProc sk=t->seek;t->seek=NULL;assert(!TIFFWriteDirectory(t));t->seek=sk;
- inject("vt_directory_bytes",0);assert(!TIFFWriteDirectory(t));clear_fault();m->seek_fail=1;assert(!TIFFWriteDirectory(t));m->seek_fail=0;
+ inject("vt_directory_plan",0);assert(!TIFFWriteDirectory(t));clear_fault();m->seek_fail=1;assert(!TIFFWriteDirectory(t));m->seek_fail=0;
  for(int i=1;i<=3;i++){m->write_fail=i;assert(!TIFFWriteDirectory(t));}m->write_fail=0;
- inject("vt_directory_bytes",1);fault_len=131073;m->chunk=17000;memset(scratch.bytes,17,fault_len);assert(TIFFWriteDirectory(t)&&m->writes>7&&m->len==fault_len&&!memcmp(m->data,scratch.bytes,fault_len));clear_fault();assert(TIFFFlush(t));t->directory_written=0;assert(TIFFFlush(t));t->directory_written=0;TIFFClose(t);assert(m->closed==1);free(m);
+ inject("vt_directory_plan",1);fault_len=131073;m->chunk=17000;memset(scratch.bytes,17,fault_len);assert(TIFFWriteDirectory(t)&&m->writes>7&&m->len==fault_len&&!memcmp(m->data,scratch.bytes,fault_len));clear_fault();assert(TIFFFlush(t));t->directory_written=0;assert(TIFFFlush(t));t->directory_written=0;TIFFClose(t);assert(m->closed==1);free(m);
 }
 static TIFF *hard_writer(char*path,size_t n,int tiled){
  snprintf(path,n,"/tmp/verified-tiff-writer-%ld-%d.tif",(long)getpid(),tiled);TIFF*t=TIFFOpen(path,"w");assert(t);
@@ -339,18 +343,41 @@ static TIFF *hard_writer(char*path,size_t n,int tiled){
  if(tiled)assert(TIFFSetField(t,TIFFTAG_TILEWIDTH,w)&&TIFFSetField(t,TIFFTAG_TILELENGTH,h));else assert(TIFFSetField(t,TIFFTAG_ROWSPERSTRIP,h));return t;
 }
 static void writer_failures_test(void){
- uint8_t b[256]={1,2};TIFF*r=gray();assert(!TIFFWriteCheck(r,0,NULL));TIFFClose(r);
- char path[160];TIFF*t=hard_writer(path,sizeof(path),0);assert(!writer_publish(t,b,SIZE_MAX));
+ uint8_t b[256]={1,2};TIFF*r=gray();assert(!TIFFWriteCheck(r,0,NULL)&&TIFFWriteScanline(r,b,0,0)==-1);TIFFClose(r);
+ char path[160];TIFF*t=hard_writer(path,sizeof(path),0);inject("vt_directory_plan",1);fault_len=SIZE_MAX;assert(!writer_publish(t));clear_fault();
+ assert(!writer_at(t,UINT64_MAX,b,1,"test")&&!writer_at(t,INT64_MAX,b,2,"test"));
+ int live=t->fd;t->fd=-1;t->writer_position_valid=0;assert(!writer_at(t,0,b,1,"test"));t->fd=live;
+ inject("vt_directory_piece",0);assert(!writer_publish(t));clear_fault();
+ inject("vt_directory_piece",1);fault_value=UINT64_MAX;fault_len=1;assert(!writer_publish(t));clear_fault();
+ inject("vt_directory_piece",1);fault_len=SIZE_MAX;assert(!writer_publish(t));clear_fault();
  assert(TIFFWriteEncodedStrip(t,0,b,-1)==-1&&TIFFWriteEncodedStrip(t,0,NULL,1)==-1&&TIFFWriteEncodedStrip(t,0,NULL,0)==-1);
  inject("vt_geometry",0);assert(TIFFWriteEncodedStrip(t,0,b,2)==-1);clear_fault();
  assert(TIFFWriteEncodedTile(t,0,b,2)==-1&&TIFFWriteRawTile(t,0,b,2)==-1&&TIFFWriteEncodedStrip(t,1,b,2)==-1&&TIFFWriteEncodedStrip(t,0,b,1)==-1);
- inject("vt_write_segment",-1);assert(TIFFWriteEncodedStrip(t,0,b,2)==-1);clear_fault();assert(TIFFWriteRawStrip(t,0,b,2)==2&&TIFFWriteEncodedStrip(t,0,b,2)==2);assert(!TIFFSetField(t,TIFFTAG_IMAGEWIDTH,(uint32_t)3)&&!TIFFUnsetField(t,TIFFTAG_ROWSPERSTRIP));TIFFFreeDirectory(t);
+ for(uint16_t kind=1;kind<=4;kind++){inject("vt_write_direct",1);fault_kind=kind;assert(TIFFWriteEncodedStrip(t,0,b,2)==-1);clear_fault();}
+ inject("vt_write_direct",1);fault_len=2;assert(TIFFWriteEncodedStrip(t,0,b,2)==-1);clear_fault();
+ inject("vt_write_direct",1);fault_kind=5;assert(TIFFWriteEncodedStrip(t,0,b,2)==-1);clear_fault();
+ size_t*bad_offsets=(size_t*)scratch.bytes;t->writer_offsets=bad_offsets;t->writer_written=scratch.bytes+131072;t->writer_direct_count=1;
+ bad_offsets[0]=2;bad_offsets[1]=1;assert(TIFFWriteEncodedStrip(t,0,b,2)==-1);
+ bad_offsets[0]=0;bad_offsets[1]=1;assert(TIFFWriteEncodedStrip(t,0,b,2)==-1);
+ bad_offsets[0]=1;bad_offsets[1]=3;t->writer_base=UINT64_MAX;assert(TIFFWriteEncodedStrip(t,0,b,2)==-1);
+ t->writer_base=0;t->writer_offsets=NULL;t->writer_written=NULL;t->writer_direct_count=0;
+ inject("vt_write_direct",-1);assert(TIFFWriteEncodedStrip(t,0,b,2)==-1);clear_fault();inject("vt_write_segment",-1);assert(TIFFWriteRawStrip(t,0,b,1)==-1);clear_fault();
+ inject("vt_geometry",0);assert(TIFFWriteScanline(t,b,0,0)==-1);clear_fault();
  inject("vt_size",1);fault_tag=0;fault_value=0;assert(TIFFWriteScanline(t,b,0,0)==-1);clear_fault();assert(TIFFWriteScanline(t,NULL,0,0)==-1&&TIFFWriteScanline(t,b,1,0)==-1&&TIFFWriteScanline(t,b,0,1)==-1);
  inject("vt_write_scanline",0);assert(TIFFWriteScanline(t,b,0,0)==-1);clear_fault();assert(TIFFWriteScanline(t,b,0,0)==1);
- inject("vt_directory_bytes",1);fault_len=131073;memset(scratch.bytes,29,fault_len);os_write_fault=1;assert(TIFFWriteDirectory(t));t->directory_written=0;for(int i=2;i<=4;i++){os_write_fault=i;assert(!TIFFWriteDirectory(t));t->directory_written=0;}os_write_fault=0;truncate_fault=1;assert(!TIFFWriteDirectory(t));truncate_fault=0;t->directory_written=0;assert(TIFFWriteDirectory(t));clear_fault();TIFFClose(t);assert(!unlink(path));
+ t->write_geometry_valid=0;t->writer_scanline_size_valid=0;
+ inject("vt_write_scanline",2);fault_kind=1;assert(TIFFWriteScanline(t,b,0,0)==-1);clear_fault();
+ inject("vt_write_scanline",2);fault_kind=2;assert(TIFFWriteScanline(t,b,0,0)==-1);clear_fault();
+ inject("vt_write_scanline",2);fault_value=UINT64_MAX;assert(TIFFWriteScanline(t,b,0,0)==-1);clear_fault();
+ inject("vt_write_scanline",2);fault_value=INT64_MAX;assert(TIFFWriteScanline(t,b,0,0)==-1);clear_fault();
+ inject("vt_write_scanline",3);assert(TIFFWriteScanline(t,b,0,0)==-1);clear_fault();
+ assert(TIFFWriteRawStrip(t,0,b,2)==2&&TIFFWriteEncodedStrip(t,0,b,2)==2&&TIFFWriteEncodedStrip(t,0,b,1)==-1);assert(!TIFFSetField(t,TIFFTAG_IMAGEWIDTH,(uint32_t)3)&&!TIFFUnsetField(t,TIFFTAG_ROWSPERSTRIP));TIFFFreeDirectory(t);
+ inject("vt_directory_plan",1);fault_len=131073;memset(scratch.bytes,29,fault_len);os_write_fault=1;assert(TIFFWriteDirectory(t));t->directory_written=0;for(int i=2;i<=4;i++){os_write_fault=i;assert(!TIFFWriteDirectory(t));t->directory_written=0;}os_write_fault=0;truncate_fault=1;assert(!TIFFWriteDirectory(t));truncate_fault=0;t->directory_written=0;assert(TIFFWriteDirectory(t));clear_fault();TIFFClose(t);assert(!unlink(path));
  t=hard_writer(path,sizeof(path),0);int closed=t->fd;assert(close(closed)==0);assert(!TIFFWriteDirectory(t));t->directory_written=1;TIFFCleanup(t);assert(!unlink(path));
+ t=hard_writer(path,sizeof(path),0);closed=t->fd;assert(close(closed)==0);assert(TIFFWriteEncodedStrip(t,0,b,2)==-1&&!t->writer_direct_count);TIFFFreeDirectory(t);uint32_t gone=0;assert(!TIFFGetField(t,TIFFTAG_IMAGEWIDTH,&gone));t->directory_written=1;TIFFCleanup(t);assert(!unlink(path));
+ t=hard_writer(path,sizeof(path),0);assert(TIFFSetField(t,TIFFTAG_IMAGELENGTH,(uint32_t)2));t->writer_direct_count=1;assert(TIFFWriteEncodedStrip(t,1,b,2)==-1);t->writer_direct_count=0;TIFFClose(t);assert(!unlink(path));
  t=hard_writer(path,sizeof(path),1);assert(TIFFWriteScanline(t,b,0,0)==-1&&TIFFWriteTile(t,b,16,0,0,0)==-1);
- inject("vt_size",1);fault_tag=3;fault_value=0;assert(TIFFWriteTile(t,b,0,0,0,0)==-1&&TIFFWriteEncodedTile(t,0,b,-1)==-1);clear_fault();inject("vt_write_segment",-1);assert(TIFFWriteTile(t,b,0,0,0,0)==-1);clear_fault();assert(TIFFWriteTile(t,b,0,0,0,0)==256);assert(TIFFWriteEncodedTile(t,0,b,-1)==256&&TIFFWriteEncodedTile(t,0,b,257)==256);assert(TIFFWriteRawTile(t,0,b,2)==2);TIFFClose(t);assert(!unlink(path));
+ inject("vt_size",1);fault_tag=3;fault_value=0;assert(TIFFWriteTile(t,b,0,0,0,0)==-1&&TIFFWriteEncodedTile(t,0,b,-1)==-1);clear_fault();inject("vt_write_direct",-1);assert(TIFFWriteTile(t,b,0,0,0,0)==-1);clear_fault();inject("vt_write_segment",-1);assert(TIFFWriteRawTile(t,0,b,2)==-1);clear_fault();assert(TIFFWriteTile(t,b,0,0,0,0)==256);assert(TIFFWriteEncodedTile(t,0,b,-1)==256&&TIFFWriteEncodedTile(t,0,b,257)==256);assert(TIFFWriteRawTile(t,0,b,2)==2);TIFFClose(t);assert(!unlink(path));
 }
 static int call_default_set(TIFF*t,uint32_t tag,...){va_list ap;va_start(ap,tag);int r=default_setfield(t,tag,ap);va_end(ap);return r;}
 static int call_publish(TIFF*t,const TIFFField*f,const struct vt_public_value*v,int def,...){va_list ap;va_start(ap,def);int r=publish_field_value(t,f,v,ap,def,"test publish");va_end(ap);return r;}

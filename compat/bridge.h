@@ -22,9 +22,13 @@ int vt_put_real(void *,uint32_t,uint16_t,uint16_t,size_t,const void *);
 int vt_put(void *, uint32_t, uint16_t, size_t, const uint8_t *);
 const uint8_t *vt_user_buffer(void *,uint32_t,const uint8_t *,size_t,size_t);
 int vt_write_check(void *);
-const uint8_t *vt_directory_bytes(void *,size_t *);
+int vt_directory_plan(void *,size_t *,size_t *);
+int vt_directory_piece(void *,size_t,uint64_t *,const uint8_t **,size_t *);
 int64_t vt_write_segment(void *,uint32_t,int,const uint8_t *,size_t);
-int vt_write_scanline(void *,uint32_t,uint16_t,const uint8_t *,size_t,uint32_t *);
+typedef struct {uint64_t base;const size_t *offsets;uint8_t *written;size_t count;} vt_writer_direct;
+int vt_write_direct(void *,uint32_t,int,size_t,vt_writer_direct *);
+typedef struct {uint64_t offset;uint8_t *written;size_t slot,count;} vt_writer_scanline;
+int vt_write_scanline(void *,uint32_t,uint16_t,const uint8_t *,size_t,uint32_t *,vt_writer_scanline *);
 typedef struct {const uint8_t *data;size_t count;uint64_t inline_value;uint8_t plan;} vt_field_view;
 typedef struct {
     uint64_t width, height, block_width, block_height;
